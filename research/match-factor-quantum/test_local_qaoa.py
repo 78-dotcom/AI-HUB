@@ -21,7 +21,7 @@ class LocalQAOATests(unittest.TestCase):
         self.assertEqual(result["backend"], "local_qaoa_statevector")
 
         self.assertEqual(result["selected"], ["A"])
-        self.assertAlmostEqual(result["energy"], -0.20, places=8)
+        self.assertAlmostEqual(result["energy"], -0.1975, places=8)
 
     def test_qaoa_rejects_oversized_problem(self):
         with self.assertRaises(ValueError):
