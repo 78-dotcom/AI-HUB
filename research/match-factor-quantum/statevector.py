@@ -6,14 +6,17 @@ of quantum states, not quantum hardware.
 """
 from __future__ import annotations
 
+import heapq
 import math
 import random
+from array import array
 from typing import Any
 
 MAX_QUBITS = 20
 MAX_GATES = 1000
 MAX_SHOTS = 10_000
-MAX_STATE_BYTES = 64 * 1024 * 1024  # conservative Python-object budget
+MAX_STATE_BYTES = 64 * 1024 * 1024  # conservative state-vector budget
+MAX_AMPLITUDE_OPS = 25_000_000  # bound CPU work on the small Render instance
 
 
 def memory_estimate_bytes(qubits: int) -> int:
@@ -76,6 +79,8 @@ def simulate_circuit(qubits: int, gates: list[dict[str, Any]],
         raise ValueError("requested state exceeds the simulator memory budget")
     if not isinstance(gates, list) or len(gates) > MAX_GATES:
         raise ValueError(f"gates must be a list of at most {MAX_GATES} operations")
+    if len(gates) * (1 << qubits) > MAX_AMPLITUDE_OPS:
+        raise ValueError("circuit exceeds the per-request simulation work budget")
     if not isinstance(shots, int) or isinstance(shots, bool) or not 1 <= shots <= MAX_SHOTS:
         raise ValueError(f"shots must be an integer from 1 to {MAX_SHOTS}")
     if not isinstance(seed, int) or isinstance(seed, bool) or not 0 <= seed <= 2**31 - 1:
@@ -121,14 +126,14 @@ def simulate_circuit(qubits: int, gates: list[dict[str, Any]],
             _single_gate(state, qubits, target, matrix)
         applied.append({"gate": name, **{k: v for k, v in operation.items() if k != "gate"}})
 
-    probabilities = [abs(amplitude) ** 2 for amplitude in state]
+    probabilities = array("d", (abs(amplitude) ** 2 for amplitude in state))
     total = sum(probabilities)
     if not math.isfinite(total) or abs(total - 1.0) > 1e-8:
         raise ArithmeticError(f"state normalization failed: norm={total}")
-    probabilities = [p / total for p in probabilities]
+    probabilities = array("d", (p / total for p in probabilities))
 
     rng = random.Random(seed)
-    cumulative = []
+    cumulative = array("d")
     running = 0.0
     for probability in probabilities:
         running += probability
@@ -146,11 +151,14 @@ def simulate_circuit(qubits: int, gates: list[dict[str, Any]],
         bitstring = format(min(lo, len(state) - 1), f"0{qubits}b")
         counts[bitstring] = counts.get(bitstring, 0) + 1
 
+    top_states = heapq.nlargest(
+        257, enumerate(probabilities), key=lambda item: item[1]
+    )
     nonzero = [
         {"state": format(i, f"0{qubits}b"), "probability": round(p, 12)}
-        for i, p in enumerate(probabilities) if p > 1e-12
-    ]
-    nonzero.sort(key=lambda item: item["probability"], reverse=True)
+        for i, p in top_states if p > 1e-12
+    ][:256]
+    nonzero_count = sum(1 for p in probabilities if p > 1e-12)
     return {
         "simulator": "MFQ dense state-vector (classical simulation)",
         "qubits": qubits,
@@ -162,7 +170,7 @@ def simulate_circuit(qubits: int, gates: list[dict[str, Any]],
         "state_norm": total,
         "counts": counts,
         "probabilities": nonzero[:256],
-        "probabilities_truncated": len(nonzero) > 256,
+        "probabilities_truncated": nonzero_count > 256,
         "qubit_bit_order": "q0 is the least-significant bit (rightmost in bitstrings)",
         "hardware_qpu": False,
     }
