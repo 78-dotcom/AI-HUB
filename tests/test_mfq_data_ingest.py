@@ -52,6 +52,13 @@ class DataIngestionTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 ingest.import_normalized_csv(path,'NBA',Path(td)/'db.sqlite')
 
+    def test_csv_import_blocks_nba_com_for_betting_use_even_if_flags_say_yes(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/'events.csv'
+            path.write_text('source_event_id,start_time_utc,home_name,away_name,source,license_name,license_url,rights_for_betting,rights_for_storage,rights_for_public_commercial_use\\nx,2026-12-03T19:00:00Z,A,B,nba.com,Terms,https://www.nba.com/termsofuse,yes,yes,yes\\n',encoding='utf-8')
+            with self.assertRaises(PermissionError):
+                ingest.import_normalized_csv(path,'NBA',Path(td)/'db.sqlite')
+
     def test_csv_import_accepts_explicitly_cleared_rights_and_archives_them(self):
         with tempfile.TemporaryDirectory() as td:
             path=Path(td)/'events.csv'; db=Path(td)/'db.sqlite'
