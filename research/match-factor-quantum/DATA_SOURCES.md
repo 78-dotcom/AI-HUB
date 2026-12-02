@@ -93,5 +93,59 @@ optional probability haircut, and the uncapped Kelly fraction for reference.
 The actual suggested stake is a fixed cap (default 1% of bankroll) only when
 conservative EV remains positive; otherwise the result is PASS. This avoids
 using full Kelly as a stake recommendation and prevents negative-edge bets.
-The module does not account for correlated positions or portfolio-level
-exposure yet; candidates must not be combined as if independent.
+The decision module evaluates single candidates. Use the separate
+`quantum_optimizer.py` portfolio layer to account for supplied pairwise
+correlations and risk when selecting a group; this is not yet a full bankroll
+allocation or settlement simulator.
+
+
+## Quantum and quantum-inspired portfolio optimization
+
+`quantum_optimizer.py` formulates portfolio selection as a QUBO:
+maximize supplied positive conservative EV while penalizing individual
+variance and pairwise correlated exposure, subject to selecting exactly K
+candidates. Inputs are already-computed candidate estimates; this module does
+not create or validate match probabilities.
+
+Three solver paths are available:
+
+- Classical exact enumeration: global optimum for up to 24 candidates; used as
+  the ground-truth baseline on small instances.
+- Classical simulated annealing: dependency-free heuristic baseline.
+- D-Wave QPU: optional quantum annealing through `dwave-system` and
+  `EmbeddingComposite(DWaveSampler)`. Requires a D-Wave Leap account, API
+  token in `DWAVE_API_TOKEN`, an available QPU solver, and paid/credited
+  access as applicable. Returned samples are filtered for the required
+  portfolio cardinality; a run with no feasible sample fails closed.
+
+Install optional dependency: `pip install -r requirements-quantum.txt`.
+
+Classical comparison:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare`
+
+QPU execution:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend dwave-qpu --reads 500`
+
+Example input shape:
+
+```json
+{
+  "max_picks": 2,
+  "candidates": [
+    {"id": "match-a", "ev": 0.08, "variance": 0.15,
+     "correlations": {"match-b": 0.75}},
+    {"id": "match-b", "ev": 0.10, "variance": 0.20,
+     "correlations": {"match-a": 0.75}},
+    {"id": "match-c", "ev": 0.06, "variance": 0.10, "correlations": {}}
+  ]
+}
+```
+
+This is a genuine quantum-annealing execution path, not a claim that the
+hardware has been accessed or that it outperforms classical solvers. No QPU
+job is submitted unless the user configures credentials and explicitly runs
+the `dwave-qpu` backend. Benchmark objective energy, feasibility, wall-clock
+time, provider-reported QPU timing, repeatability and solution quality against
+the classical baselines on identical QUBO instances. Current quantum
+advantage is unproven for this workload; exact enumeration is expected to win
+on small instances. Portfolio optimization is separate from event prediction.
