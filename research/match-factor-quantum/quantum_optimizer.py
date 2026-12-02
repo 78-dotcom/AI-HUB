@@ -227,6 +227,99 @@ def qubo_to_ising(qubo: dict, offset: float = 0.0) -> dict:
     return {"constant": constant, "linear": linear, "quadratic": quadratic}
 
 
+def qaoa_statevector_solve(qubo: dict, offset: float,
+                            candidate_ids: list[str], max_picks: int,
+                            shots: int = 1024, reps: int = 1,
+                            maxiter: int = 20, seed: int = 42) -> dict:
+    """Execute the same QAOA circuit on Qiskit's local statevector simulator.
+
+    This is a classical simulation of a quantum circuit, not quantum hardware.
+    It is useful for validating circuit construction and establishing a
+    simulator baseline before any chargeable QPU submission.
+    """
+    try:
+        import numpy as np
+        from scipy.optimize import minimize
+        from qiskit.circuit.library import QAOAAnsatz
+        from qiskit.primitives import StatevectorSampler
+        from qiskit.quantum_info import SparsePauliOp
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install requirements-qaoa-sim.txt to enable local QAOA simulation"
+        ) from exc
+    if len(candidate_ids) > 24:
+        raise ValueError("Statevector QAOA is limited to 24 candidate qubits")
+    if shots < 1 or reps < 1 or maxiter < 1:
+        raise ValueError("shots, reps and maxiter must be positive")
+
+    ising = qubo_to_ising(qubo, offset)
+    n = len(candidate_ids)
+    terms = []
+    for cid, coefficient in ising["linear"].items():
+        label = ["I"] * n
+        label[n - 1 - candidate_ids.index(cid)] = "Z"
+        terms.append(("".join(label), coefficient))
+    for (left, right), coefficient in ising["quadratic"].items():
+        label = ["I"] * n
+        label[n - 1 - candidate_ids.index(left)] = "Z"
+        label[n - 1 - candidate_ids.index(right)] = "Z"
+        terms.append(("".join(label), coefficient))
+    if not terms:
+        raise ValueError("QUBO has no non-constant terms")
+    circuit = QAOAAnsatz(cost_operator=SparsePauliOp.from_list(terms), reps=reps)
+    circuit.measure_all()
+    parameters = list(circuit.parameters)
+    sampler = StatevectorSampler(
+        default_shots=shots, seed=np.random.default_rng(seed)
+    )
+    rng = np.random.default_rng(seed)
+    initial = rng.uniform(-np.pi, np.pi, len(parameters))
+
+    def objective(values):
+        result = sampler.run(
+            [(circuit, np.asarray(values))], shots=shots
+        ).result()[0]
+        bitstrings = result.data.meas.get_bitstrings()
+        if not bitstrings:
+            raise RuntimeError("StatevectorSampler returned no bitstrings")
+        energies = []
+        for bitstring in bitstrings:
+            sample = {cid: int(bit) for cid, bit in
+                      zip(candidate_ids, bitstring[::-1])}
+            energies.append(qubo_energy(sample, qubo, offset))
+        return float(np.mean(energies))
+
+    started = time.perf_counter()
+    optimized = minimize(objective, initial, method="COBYLA",
+                         options={"maxiter": maxiter, "rhobeg": 0.5})
+    final = sampler.run(
+        [(circuit, np.asarray(optimized.x))], shots=shots
+    ).result()[0]
+    feasible = []
+    for bitstring in final.data.meas.get_bitstrings():
+        sample = {cid: int(bit) for cid, bit in
+                  zip(candidate_ids, bitstring[::-1])}
+        if sum(sample.values()) == max_picks:
+            feasible.append((qubo_energy(sample, qubo, offset), sample))
+    elapsed = time.perf_counter() - started
+    if not feasible:
+        raise RuntimeError(
+            "Statevector QAOA returned no feasible sample of the required size"
+        )
+    energy, best_sample = min(feasible, key=lambda row: row[0])
+    selected = sorted(cid for cid in candidate_ids if best_sample[cid])
+    return {
+        "backend": "qaoa_statevector_simulator", "selected": selected,
+        "feasible": True, "energy": float(energy), "shots": shots,
+        "reps": reps, "maxiter": maxiter,
+        "optimizer_success": bool(optimized.success),
+        "feasible_samples": len(feasible),
+        "elapsed_seconds": round(elapsed, 3),
+        "optimality": "statevector-simulated QAOA sample; not guaranteed globally optimal",
+        "hardware": False,
+    }
+
+
 def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
                    max_picks: int, shots: int = 1024, reps: int = 1,
                    maxiter: int = 20, seed: int = 42,
@@ -346,7 +439,8 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
                        include_ibm_qaoa: bool = False,
                        qaoa_shots: int = 1024,
                        qaoa_reps: int = 1,
-                       qaoa_maxiter: int = 20) -> dict:
+                       qaoa_maxiter: int = 20,
+                       include_qaoa_simulator: bool = False) -> dict:
     qubo, offset = build_qubo(candidates, max_picks, risk_aversion, cardinality_penalty)
     ids = [str(c["id"]) for c in candidates]
     results = []
@@ -360,6 +454,11 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
         results.append(ibm_qaoa_solve(
             qubo, offset, ids, max_picks, shots=qaoa_shots,
             reps=qaoa_reps, maxiter=qaoa_maxiter
+        ))
+    if include_qaoa_simulator:
+        results.append(qaoa_statevector_solve(
+            qubo, offset, ids, max_picks, shots=qaoa_shots,
+            reps=qaoa_reps, maxiter=qaoa_maxiter, seed=seed
         ))
     energy_by_backend = {r["backend"]: r["energy"] for r in results}
     return {"problem": "risk_adjusted_bet_portfolio_selection",
@@ -382,7 +481,10 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
                     if include_dwave else None,
                 "exact_vs_ibm_qaoa_energy_gap":
                     round(energy_by_backend["ibm_qaoa"] - energy_by_backend["classical_exact"], 10)
-                    if include_exact and include_ibm_qaoa else None
+                    if include_exact and include_ibm_qaoa else None,
+                "exact_vs_qaoa_simulator_energy_gap":
+                    round(energy_by_backend["qaoa_statevector_simulator"] - energy_by_backend["classical_exact"], 10)
+                    if include_exact and include_qaoa_simulator else None
             },
             "warning": "QUBO optimizes supplied EV/risk/correlation inputs only. It does not improve or validate the underlying match probabilities."}
 
@@ -395,7 +497,8 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
                       include_ibm_qaoa: bool = False,
                       qaoa_shots: int = 1024,
                       qaoa_reps: int = 1,
-                      qaoa_maxiter: int = 20) -> dict:
+                      qaoa_maxiter: int = 20,
+                      include_qaoa_simulator: bool = False) -> dict:
     """Repeat identical QUBO trials and report quality, feasibility and runtime.
 
     Exact enumeration is run once as the small-instance optimum. Classical
@@ -438,6 +541,16 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
             )
             result["wall_clock_seconds"] = round(time.perf_counter() - started, 6)
             trials["ibm_qaoa"].append(result)
+    if include_qaoa_simulator:
+        trials["qaoa_statevector_simulator"] = []
+        for index in range(repeats):
+            started = time.perf_counter()
+            result = qaoa_statevector_solve(
+                qubo, offset, ids, max_picks, shots=qaoa_shots,
+                reps=qaoa_reps, maxiter=qaoa_maxiter, seed=seed + index
+            )
+            result["wall_clock_seconds"] = round(time.perf_counter() - started, 6)
+            trials["qaoa_statevector_simulator"].append(result)
 
     summary = {}
     for backend, rows in trials.items():
@@ -486,7 +599,7 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
 def main():
     parser = argparse.ArgumentParser(description="Compare classical and quantum portfolio optimizers")
     parser.add_argument("--input", required=True, help="JSON with candidates and max_picks")
-    parser.add_argument("--backend", choices=("compare", "dwave-qpu", "ibm-qaoa"), default="compare")
+    parser.add_argument("--backend", choices=("compare", "dwave-qpu", "ibm-qaoa", "qaoa-simulator"), default="compare")
     parser.add_argument("--reads", type=int, default=100)
     parser.add_argument("--sweeps", type=int, default=2000)
     parser.add_argument("--benchmark-repeats", type=int, default=10,
@@ -496,7 +609,9 @@ def main():
     parser.add_argument("--include-dwave", action="store_true",
                         help="Explicitly submit D-Wave QPU jobs; requires DWAVE_API_TOKEN and may incur charges")
     parser.add_argument("--include-ibm-qaoa", action="store_true",
-                        help="Explicitly submit IBM QAOA jobs; requires IBM Quantum access and may incur charges")
+                        help="Explicitly submit IBM QAOA hardware jobs; requires IBM Quantum access and may incur charges")
+    parser.add_argument("--include-qaoa-simulator", action="store_true",
+                        help="Run QAOA locally with a classical statevector simulator; no QPU or credentials")
     parser.add_argument("--qaoa-reps", type=int, default=1)
     parser.add_argument("--qaoa-maxiter", type=int, default=20)
     parser.add_argument("--benchmark", action="store_true",
@@ -519,7 +634,8 @@ def main():
             include_dwave=args.include_dwave, qpu_reads=args.reads,
             include_ibm_qaoa=args.include_ibm_qaoa,
             qaoa_shots=args.reads, qaoa_reps=args.qaoa_reps,
-            qaoa_maxiter=args.qaoa_maxiter
+            qaoa_maxiter=args.qaoa_maxiter,
+            include_qaoa_simulator=args.include_qaoa_simulator
         )
     elif args.backend == "compare":
         result = optimize_portfolio(candidates, k, args.risk_aversion,
@@ -530,7 +646,8 @@ def main():
                                     include_ibm_qaoa=args.include_ibm_qaoa,
                                     qaoa_shots=args.reads,
                                     qaoa_reps=args.qaoa_reps,
-                                    qaoa_maxiter=args.qaoa_maxiter)
+                                    qaoa_maxiter=args.qaoa_maxiter,
+                                    include_qaoa_simulator=args.include_qaoa_simulator)
     elif args.backend == "dwave-qpu":
         if args.include_ibm_qaoa:
             parser.error("--include-ibm-qaoa is only valid with --backend compare")
@@ -539,7 +656,7 @@ def main():
         result = {"problem": "risk_adjusted_bet_portfolio_selection",
                   "qubo_offset": offset,
                   "result": dwave_qpu_solve(qubo, ids, k, args.reads)}
-    else:
+    elif args.backend == "ibm-qaoa":
         if args.include_dwave:
             parser.error("--include-dwave is only valid with --backend compare")
         qubo, offset = build_qubo(candidates, k, args.risk_aversion)
@@ -549,6 +666,18 @@ def main():
                   "result": ibm_qaoa_solve(
                       qubo, offset, ids, k, shots=args.reads,
                       reps=args.qaoa_reps, maxiter=args.qaoa_maxiter
+                  )}
+    else:
+        if args.include_dwave or args.include_ibm_qaoa:
+            parser.error("Hardware flags are not valid with --backend qaoa-simulator")
+        qubo, offset = build_qubo(candidates, k, args.risk_aversion)
+        ids = [str(c["id"]) for c in candidates]
+        result = {"problem": "risk_adjusted_bet_portfolio_selection",
+                  "qubo_offset": offset,
+                  "result": qaoa_statevector_solve(
+                      qubo, offset, ids, k, shots=args.reads,
+                      reps=args.qaoa_reps, maxiter=args.qaoa_maxiter,
+                      seed=args.seed
                   )}
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
