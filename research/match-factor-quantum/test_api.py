@@ -95,6 +95,23 @@ class QuantumLabAPITests(unittest.TestCase):
         })
         self.assertEqual(cardinality.status_code, 422)
 
+    def test_local_qaoa_endpoint_is_explicitly_classical(self):
+        response = self.client.post("/api/quantum/qaoa", json={
+            "max_picks": 1,
+            "candidates": [
+                {"id": "A", "ev": 0.20, "variance": 0.01},
+                {"id": "B", "ev": 0.10, "variance": 0.01},
+            ],
+            "grid_size": 4,
+            "shots": 128,
+            "seed": 7,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["mode"], "research-paper-only")
+        self.assertFalse(payload["local_qaoa_statevector"]["hardware_qpu"])
+        self.assertEqual(payload["exact_classical"]["selected"], ["A"])
+
     def test_busy_engine_returns_429(self):
         with patch.object(mfq_quantum_lab, "QUANTUM_SLOT", BusySlot()):
             response = self.client.post("/api/quantum/simulate", json={
