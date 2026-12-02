@@ -65,6 +65,16 @@ class QuantumLabAPITests(unittest.TestCase):
         )
         self.assertFalse(payload["hardware_qpu"])
 
+
+    def test_benchmark_suite_endpoint_runs_bounded_sweep(self):
+        response = self.client.get("/api/quantum/benchmark-suite?repeats=1")
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["cases"], 12)
+        self.assertTrue(payload["all_passed"])
+        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10})
+        self.assertTrue(all(row["states_compared"] == 1 << row["qubits"] for row in payload["results"]))
+
     def test_benchmark_api_algorithms_at_4_6_8_10_qubits(self):
         for qubits in (4, 6, 8, 10):
             for algorithm in ("ghz", "qft", "grover"):
