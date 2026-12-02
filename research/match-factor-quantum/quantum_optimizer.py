@@ -139,7 +139,7 @@ def simulated_annealing(qubo: dict, offset: float, candidate_ids: list[str],
         for step in range(sweeps):
             if max_picks == n:
                 break
-            out_id = rng.choice(tuple(selected))
+            out_id = rng.choice(sorted(selected))
             in_pool = [cid for cid in candidate_ids if cid not in selected]
             in_id = rng.choice(in_pool)
             proposal = dict(current)
