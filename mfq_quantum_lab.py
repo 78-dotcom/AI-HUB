@@ -37,7 +37,7 @@ QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
 app = FastAPI(
     title="MFQ Quantum Lab",
-    version="0.1.0",
+    version="0.2.0",
     description=(
         "Isolated research lab with a dense state-vector quantum circuit simulator, "
         "local QAOA emulation and classical portfolio baselines. No live betting or QPU calls."
@@ -147,7 +147,7 @@ def status() -> dict[str, Any]:
         "name": "MFQ Quantum Lab",
         "version": app.version,
         "portfolio_optimizer": "QUBO",
-        "backends": ["dense_statevector", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
+        "backends": ["dense_statevector", "noisy_quantum_trajectories", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
         "prediction_engine": "not included; inputs are supplied by the operator",
@@ -163,6 +163,9 @@ def status() -> dict[str, Any]:
             "qaoa_candidate_qubits": 12,
             "qaoa_grid_size": 16,
             "qaoa_shots": 5000,
+            "noisy_qubits": 8,
+            "noisy_gates": 100,
+            "noisy_shots": 512,
         },
     }
 
