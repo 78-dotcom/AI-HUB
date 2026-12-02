@@ -23,6 +23,7 @@ from quantum_optimizer import (  # noqa: E402
     exact_solve,
     simulated_annealing,
 )
+from engine import Candidate, metrics  # noqa: E402
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -39,6 +40,10 @@ class CandidateInput(BaseModel):
     ev: float = Field(gt=0, le=5)
     variance: float = Field(default=0.0, ge=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
+
+
+class EvaluationRequest(BaseModel):
+    rows: list[dict[str, Any]] = Field(min_length=1, max_length=5000)
 
 
 class OptimizeRequest(BaseModel):
@@ -106,6 +111,53 @@ def optimize(request: OptimizeRequest) -> dict[str, Any]:
         }
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/evaluate")
+def evaluate(request: EvaluationRequest) -> dict[str, Any]:
+    """Validate pre-match snapshots and score settled historical forecasts."""
+    parsed = []
+    try:
+        for index, row in enumerate(request.rows):
+            candidate = Candidate(**row)
+            candidate.validate()
+            parsed.append(candidate)
+    except (TypeError, ValueError, KeyError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Invalid row {len(parsed) + 1}: {exc}",
+        ) from exc
+
+    settled = sum(item.outcome is not None for item in parsed)
+    response: dict[str, Any] = {
+        "mode": "research-paper-only",
+        "rows_received": len(parsed),
+        "settled_rows": settled,
+        "unsettled_rows": len(parsed) - settled,
+        "metrics": metrics(parsed) if settled else None,
+        "candidates": [
+            {
+                "event_id": item.event_id,
+                "sport": item.sport,
+                "market": item.market,
+                "selection": item.selection,
+                "odds": item.odds,
+                "model_probability": item.probability,
+                "fair_odds": round(item.fair_odds, 4),
+                "raw_ev": round(item.ev, 6),
+                "conservative_probability": round(item.conservative_probability, 6),
+                "conservative_ev": round(item.conservative_ev, 6),
+                "eligible_by_conservative_ev": item.conservative_ev > 0,
+            }
+            for item in parsed
+        ],
+        "notice": (
+            "Historical metrics are descriptive, not proof of predictive edge. "
+            "Snapshots at or after event start are rejected. No data is fetched "
+            "and no bets are placed."
+        ),
+    }
+    return response
 
 
 @app.get("/", response_class=HTMLResponse)
