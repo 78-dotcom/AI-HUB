@@ -121,6 +121,8 @@ class QuantumLabAPITests(unittest.TestCase):
             "id": "score-1",
             "sport": "NHL",
             "event_id": "game-1",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
             "factors": {
                 "statistics_form": 8, "lineups_injuries": 8,
                 "tactics_opponent": 8, "motivation_psychology": 8,
@@ -151,6 +153,8 @@ class QuantumLabAPITests(unittest.TestCase):
     def test_hybrid_endpoint_requires_classical_evidence_and_positive_ev(self):
         candidate = {
             "id": "hybrid-1", "sport": "NHL", "event_id": "game-1",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
             "market": "moneyline", "selection": "home", "odds": 2.0,
             "classical_probability": 0.60, "probability_uncertainty": 0.02,
             "variance": 0.01,
