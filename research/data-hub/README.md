@@ -39,7 +39,7 @@ See [catalog.json](./catalog.json). Best initial bulk test set:
 - Olympic multi-sport athlete-event archive
 - OpenPowerlifting CSV
 
-These deliberately cover flat CSV, compressed archives, nested JSON and event-level data. After ingestion benchmarks, add more sports from SCORE and SportsDataverse indexes.
+These deliberately cover flat CSV, compressed archives, nested JSON and event-level data. SportsDataverse is the first broad warehouse target: it currently advertises 1,262M+ rows and 29 open-source packages spanning college/pro football, basketball, hockey, soccer, baseball and softball. Use its R/Python/Node loaders rather than trying to scrape individual sites. Its underlying feeds still have different licences and terms. After ingestion benchmarks, expand through SCORE and other open-data indexes.
 
 ## Rights and reliability
 
