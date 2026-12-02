@@ -70,5 +70,36 @@ class StateVectorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             simulate_circuit(20, [{"gate": "H", "target": 0}] * 25)
 
+
+    def test_numpy_backend_matches_python_bell_probabilities(self):
+        try:
+            import numpy  # noqa: F401
+            from statevector import simulate_circuit
+        except ImportError:
+            self.skipTest("NumPy is not installed")
+        gates = [
+            {"gate": "H", "target": 0},
+            {"gate": "CNOT", "control": 0, "target": 1},
+        ]
+        fast = simulate_circuit(2, gates, shots=512, seed=19, backend="numpy")
+        safe = simulate_circuit(2, gates, shots=512, seed=19, backend="python")
+        self.assertEqual(fast["probabilities"], safe["probabilities"])
+        self.assertEqual(fast["backend"], "numpy")
+        self.assertEqual(fast["counts"], safe["counts"])
+
+    def test_numpy_backend_rotations_and_swap(self):
+        try:
+            import numpy  # noqa: F401
+        except ImportError:
+            self.skipTest("NumPy is not installed")
+        import math
+        from statevector import simulate_circuit
+        result = simulate_circuit(2, [
+            {"gate": "X", "target": 0},
+            {"gate": "SWAP", "target": 0, "other": 1},
+            {"gate": "RY", "target": 1, "theta": math.pi},
+        ], shots=16, backend="numpy")
+        self.assertEqual(result["counts"], {"01": 16})
+
 if __name__ == "__main__":
     unittest.main()
