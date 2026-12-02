@@ -13,7 +13,7 @@ import json
 import math
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 SCHEMA = """
@@ -144,8 +144,13 @@ def add_prediction(db_path: str, record: dict) -> str:
             raise ValueError("A data source snapshot cannot be captured after prediction time")
         if source.get("rights_verified") is not True:
             raise ValueError("Data source rights must be explicitly verified before archiving")
+    created_dt = datetime.now(timezone.utc)
+    if created_dt >= kickoff:
+        raise ValueError("Backfilled predictions are prohibited: archive write must occur before kickoff")
+    if predicted > created_dt + timedelta(seconds=30):
+        raise ValueError("Prediction timestamp cannot be in the future")
     prediction_id = str(record.get("prediction_id") or uuid.uuid4())
-    created = utc_now()
+    created = created_dt.isoformat()
     with connect(db_path) as con:
         con.execute("""INSERT INTO predictions
           (prediction_id,event_id,sport,market,kickoff_utc,prediction_time_utc,
@@ -165,20 +170,26 @@ def add_odds(db_path: str, prediction_id: str, bookmaker: str,
     if not all(str(x).strip() for x in (prediction_id, bookmaker, source_name)):
         raise ValueError("prediction_id, bookmaker and source_name are required")
     captured = parse_utc(captured_at_utc)
+    created_dt = datetime.now(timezone.utc)
     snapshot_id = str(uuid.uuid4())
     with connect(db_path) as con:
         row = con.execute("SELECT kickoff_utc, probabilities_json FROM predictions WHERE prediction_id=?",
                           (prediction_id,)).fetchone()
         if row is None:
             raise KeyError(f"Unknown prediction_id: {prediction_id}")
-        if captured >= parse_utc(row["kickoff_utc"]):
+        kickoff = parse_utc(row["kickoff_utc"])
+        if created_dt >= kickoff:
+            raise ValueError("Backfilled odds are prohibited: archive write must occur before kickoff")
+        if captured >= kickoff:
             raise ValueError("Odds snapshot must be captured before kickoff")
+        if captured > created_dt + timedelta(seconds=30):
+            raise ValueError("Odds capture timestamp cannot be in the future")
         checked = validate_odds(odds, set(json.loads(row["probabilities_json"])))
         con.execute("""INSERT INTO odds_snapshots
           (odds_snapshot_id,prediction_id,bookmaker,captured_at_utc,odds_json,
            source_name,source_url,created_at_utc) VALUES(?,?,?,?,?,?,?,?)""",
           (snapshot_id, prediction_id, bookmaker, captured.isoformat(),
-           canonical_json(checked), source_name, source_url, utc_now()))
+           canonical_json(checked), source_name, source_url, created_dt.isoformat()))
     return snapshot_id
 
 def settle_prediction(db_path: str, prediction_id: str, actual: str,
