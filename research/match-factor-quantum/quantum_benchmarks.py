@@ -30,14 +30,8 @@ def build_benchmark(algorithm: str, qubits: int, target: int = 0) -> dict[str, A
             gates.append({"gate": "H", "target": j})
             for k in range(j):
                 angle = math.pi / (2 ** (j - k))
-                # Controlled phase decomposition, up to an irrelevant global phase.
-                gates.extend([
-                    {"gate": "RZ", "target": j, "theta": angle / 2},
-                    {"gate": "CNOT", "control": k, "target": j},
-                    {"gate": "RZ", "target": j, "theta": -angle / 2},
-                    {"gate": "CNOT", "control": k, "target": j},
-                    {"gate": "RZ", "target": k, "theta": angle / 2},
-                ])
+                # Exact controlled-phase macro (global phase is irrelevant).
+                gates.append({"gate": "CPHASE", "control": k, "target": j, "theta": angle})
         for q in range(qubits // 2):
             gates.append({"gate": "SWAP", "target": q, "other": qubits - 1 - q})
         expected = {"type": "uniform", "probability_each": 1.0 / size}
