@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from threading import BoundedSemaphore
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, model_validator
@@ -37,6 +38,27 @@ class SportsIntelligenceCandidate(HybridCandidate):
             raise ValueError("all market odds must be finite decimal odds greater than 1")
         if not self.market_bookmaker.strip() or not self.market_source.strip():
             raise ValueError("market_bookmaker and market_source are required with market_odds")
+        if self.factors is not None and self.upset_scenario is not None:
+            required = (
+                "statistics_form", "lineups_injuries", "tactics_opponent",
+                "motivation_psychology", "fatigue_schedule", "odds_movement",
+            )
+            refs = [
+                str(self.evidence_refs.get(name, "")).strip()
+                for name in required
+                if str(self.evidence_refs.get(name, "")).strip()
+            ]
+            if len(refs) == len(required):
+                hosts = {
+                    urlsplit(ref).netloc.lower()
+                    for ref in refs
+                    if urlsplit(ref).scheme in ("http", "https") and urlsplit(ref).netloc
+                }
+                distinct_refs = len(hosts) if hosts else len(set(refs))
+                if distinct_refs < 2:
+                    raise ValueError(
+                        "six-factor evidence must include at least two distinct source references"
+                    )
         return self
 
 
