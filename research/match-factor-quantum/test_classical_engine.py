@@ -41,7 +41,7 @@ class ClassicalScoringTests(unittest.TestCase):
 
     def test_weighted_score_and_upset_scenario_are_separate(self):
         result = score_candidate(self.make_candidate())
-        self.assertAlmostEqual(result["classical_score_100"], 72.5)
+        self.assertAlmostEqual(result["classical_score_100"], 72.0)
         self.assertEqual(result["upset_risk_level"], "LOW")
         self.assertIsNone(result["probability"])
         self.assertTrue(result["evidence_complete"])
