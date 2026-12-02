@@ -351,6 +351,10 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
         )
         summary = result["distribution_summary"]
         expected = circuit["expected"]
+        amplitudes = (
+            [complex(*pair) for pair in result["amplitudes"]]
+            if request.qubits <= 18 else None
+        )
         if expected["type"] == "ghz" and request.qubits == 20:
             sparse = {row["state"]: row["probability"] for row in result["probabilities"]}
             zero_state, one_state = "0" * request.qubits, "1" * request.qubits
@@ -362,7 +366,6 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
                 "rule": "sparse GHZ output contains only |0...0> and |1...1> at probability 0.5",
             }
         elif expected["type"] == "ghz":
-            amplitudes = [complex(*pair) for pair in result["amplitudes"]]
             validation = {
                 "passed": summary["nonzero_states"] == 2
                     and abs(amplitudes[0] - 2 ** -0.5) <= 1e-9
