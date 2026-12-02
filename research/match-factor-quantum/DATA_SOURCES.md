@@ -83,3 +83,15 @@ Poisson model to unlike sports:
 These are research prototypes only. Inputs must be estimated from verified
 pre-match data, not guessed. Calibration and out-of-sample backtests are
 required before using outputs for decisions.
+
+
+## Candidate value and risk gate
+
+`decision.py` evaluates only supplied, verified pre-match probabilities and
+decimal prices. It reports fair odds, raw EV, a conservative EV after an
+optional probability haircut, and the uncapped Kelly fraction for reference.
+The actual suggested stake is a fixed cap (default 1% of bankroll) only when
+conservative EV remains positive; otherwise the result is PASS. This avoids
+using full Kelly as a stake recommendation and prevents negative-edge bets.
+The module does not account for correlated positions or portfolio-level
+exposure yet; candidates must not be combined as if independent.
