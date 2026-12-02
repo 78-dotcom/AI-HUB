@@ -34,7 +34,6 @@ from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E4
 from hybrid_engine import create_hybrid_router  # noqa: E402
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
-app.include_router(create_hybrid_router(QUANTUM_SLOT))
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -44,6 +43,7 @@ app = FastAPI(
         "local QAOA emulation and classical portfolio baselines. No live betting or QPU calls."
     ),
 )
+app.include_router(create_hybrid_router(QUANTUM_SLOT))
 
 
 class CandidateInput(BaseModel):
