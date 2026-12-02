@@ -37,11 +37,9 @@ def main() -> None:
     backends = ("python", "numpy") if args.backend == "both" else (args.backend,)
     rows = []
     for qubits in range(8, args.max_qubits + 1, 2):
-        gates = [
-            {"gate": "H", "target": 0},
-            {"gate": "RY", "target": qubits // 2, "theta": 0.37},
-            {"gate": "CNOT", "control": 0, "target": qubits - 1},
-        ]
+        # A Hadamard on every qubit populates all 2**n amplitudes, making
+        # this a dense-state stress test rather than a sparse-circuit timing.
+        gates = [{"gate": "H", "target": q} for q in range(qubits)]
         for backend in backends:
             started = time.perf_counter()
             try:
@@ -55,6 +53,7 @@ def main() -> None:
                     "peak_rss_mib": peak_rss_mib(),
                     "state_norm": result["state_norm"],
                     "states_reported": len(result["probabilities"]),
+                    "probabilities_truncated": result["probabilities_truncated"],
                 })
             except Exception as exc:
                 rows.append({
@@ -66,7 +65,7 @@ def main() -> None:
                 })
     print(json.dumps({
         "benchmark": "MFQ state-vector CPU benchmark",
-        "note": "Classical simulation; timings depend on Render load and are not quantum advantage.",
+        "note": "Dense Hadamard stress test; CI timings are not Render measurements or quantum advantage.",
         "results": rows,
     }, indent=2))
 
