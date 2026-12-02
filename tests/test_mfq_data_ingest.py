@@ -1,3 +1,4 @@
+import csv
 import importlib.util
 import sys
 import tempfile
@@ -12,6 +13,12 @@ sys.modules[SPEC.name] = ingest
 SPEC.loader.exec_module(ingest)
 
 class DataIngestionTests(unittest.TestCase):
+    def write_csv(self, path, headers, row):
+        with path.open('w', newline='', encoding='utf-8') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(headers)
+            writer.writerow(row)
+
     def test_timezone_requires_offset(self):
         self.assertEqual(ingest.parse_utc('2026-12-02T18:00:00Z'), '2026-12-02T18:00:00+00:00')
         with self.assertRaises(ValueError): ingest.parse_utc('2026-12-02T18:00:00')
@@ -27,12 +34,13 @@ class DataIngestionTests(unittest.TestCase):
 
     def test_football_live_ingestion_requires_license_approval(self):
         import os
-        previous=os.environ.pop('FOOTBALL_DATA_USE_APPROVED',None)
+        previous = os.environ.pop('FOOTBALL_DATA_USE_APPROVED', None)
         try:
             with self.assertRaises(PermissionError):
-                ingest.sync_football('2026-12-02','unused.sqlite','dummy-token')
+                ingest.sync_football('2026-12-02', 'unused.sqlite', 'dummy-token')
         finally:
-            if previous is not None: os.environ['FOOTBALL_DATA_USE_APPROVED']=previous
+            if previous is not None:
+                os.environ['FOOTBALL_DATA_USE_APPROVED'] = previous
 
     def test_football_normalization(self):
         row = ingest.normalize_football_match({'id': 7, 'utcDate': '2026-12-02T18:00:00Z', 'status': 'FINISHED', 'homeTeam': {'name': 'A'}, 'awayTeam': {'name': 'B'}, 'score': {'fullTime': {'home': 2, 'away': 1}}}, '2026-12-02T17:00:00+00:00')
@@ -40,33 +48,50 @@ class DataIngestionTests(unittest.TestCase):
 
     def test_csv_import_requires_rights_columns(self):
         with tempfile.TemporaryDirectory() as td:
-            path=Path(td)/'events.csv'
-            path.write_text('source_event_id,start_time_utc,home_name,away_name\nx,2026-12-03T19:00:00Z,A,B\n',encoding='utf-8')
+            path = Path(td) / 'events.csv'
+            self.write_csv(path, ['source_event_id', 'start_time_utc', 'home_name', 'away_name'],
+                           ['x', '2026-12-03T19:00:00Z', 'A', 'B'])
             with self.assertRaises(ValueError):
-                ingest.import_normalized_csv(path,'NBA',Path(td)/'db.sqlite')
+                ingest.import_normalized_csv(path, 'NBA', Path(td) / 'db.sqlite')
 
     def test_csv_import_rejects_unlicensed_betting_use(self):
         with tempfile.TemporaryDirectory() as td:
-            path=Path(td)/'events.csv'
-            path.write_text('source_event_id,start_time_utc,home_name,away_name,license_name,license_url,rights_for_betting,rights_for_storage,rights_for_public_commercial_use\nx,2026-12-03T19:00:00Z,A,B,Terms,https://example.org/terms,no,yes,yes\n',encoding='utf-8')
+            path = Path(td) / 'events.csv'
+            headers = ['source_event_id', 'start_time_utc', 'home_name', 'away_name',
+                       'license_name', 'license_url', 'rights_for_betting',
+                       'rights_for_storage', 'rights_for_public_commercial_use']
+            self.write_csv(path, headers,
+                           ['x', '2026-12-03T19:00:00Z', 'A', 'B', 'Terms',
+                            'https://example.org/terms', 'no', 'yes', 'yes'])
             with self.assertRaises(PermissionError):
-                ingest.import_normalized_csv(path,'NBA',Path(td)/'db.sqlite')
+                ingest.import_normalized_csv(path, 'NBA', Path(td) / 'db.sqlite')
 
     def test_csv_import_blocks_nba_com_for_betting_use_even_if_flags_say_yes(self):
         with tempfile.TemporaryDirectory() as td:
-            path=Path(td)/'events.csv'
-            path.write_text('source_event_id,start_time_utc,home_name,away_name,source,license_name,license_url,rights_for_betting,rights_for_storage,rights_for_public_commercial_use\\nx,2026-12-03T19:00:00Z,A,B,nba.com,Terms,https://www.nba.com/termsofuse,yes,yes,yes\\n',encoding='utf-8')
+            path = Path(td) / 'events.csv'
+            headers = ['source_event_id', 'start_time_utc', 'home_name', 'away_name',
+                       'source', 'license_name', 'license_url', 'rights_for_betting',
+                       'rights_for_storage', 'rights_for_public_commercial_use']
+            self.write_csv(path, headers,
+                           ['x', '2026-12-03T19:00:00Z', 'A', 'B', 'nba.com', 'Terms',
+                            'https://www.nba.com/termsofuse', 'yes', 'yes', 'yes'])
             with self.assertRaises(PermissionError):
-                ingest.import_normalized_csv(path,'NBA',Path(td)/'db.sqlite')
+                ingest.import_normalized_csv(path, 'NBA', Path(td) / 'db.sqlite')
 
     def test_csv_import_accepts_explicitly_cleared_rights_and_archives_them(self):
         with tempfile.TemporaryDirectory() as td:
-            path=Path(td)/'events.csv'; db=Path(td)/'db.sqlite'
-            path.write_text('source_event_id,start_time_utc,home_name,away_name,license_name,license_url,rights_for_betting,rights_for_storage,rights_for_public_commercial_use\nx,2026-12-03T19:00:00Z,A,B,Permissive terms,https://example.org/terms,yes,yes,yes\n',encoding='utf-8')
-            self.assertEqual(ingest.import_normalized_csv(path,'NBA',db),1)
+            path = Path(td) / 'events.csv'
+            db = Path(td) / 'db.sqlite'
+            headers = ['source_event_id', 'start_time_utc', 'home_name', 'away_name',
+                       'license_name', 'license_url', 'rights_for_betting',
+                       'rights_for_storage', 'rights_for_public_commercial_use']
+            self.write_csv(path, headers,
+                           ['x', '2026-12-03T19:00:00Z', 'A', 'B', 'Permissive terms',
+                            'https://example.org/terms', 'yes', 'yes', 'yes'])
+            self.assertEqual(ingest.import_normalized_csv(path, 'NBA', db), 1)
             with sqlite3.connect(db) as con:
-                raw=con.execute('SELECT raw_json FROM events').fetchone()[0]
-            self.assertIn('Permissive terms',raw)
+                raw = con.execute('SELECT raw_json FROM events').fetchone()[0]
+            self.assertIn('Permissive terms', raw)
 
     def test_snapshot_is_saved_and_event_upserted(self):
         with tempfile.TemporaryDirectory() as td:
