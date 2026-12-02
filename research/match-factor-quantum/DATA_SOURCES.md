@@ -123,8 +123,16 @@ Install optional dependency: `pip install -r requirements-quantum.txt`.
 Classical comparison:
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare`
 
-QPU execution:
+QPU execution (explicitly submits a hardware job and may incur charges):
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend dwave-qpu --reads 500`
+
+Side-by-side exact + classical annealing + QPU benchmark (hardware call is
+explicitly enabled):
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --include-dwave --reads 500`
+
+For more than 24 candidates, skip exact enumeration and compare heuristic
+solvers instead:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --skip-exact`
 
 Example input shape:
 
