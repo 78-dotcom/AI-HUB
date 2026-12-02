@@ -27,7 +27,11 @@ from quantum_optimizer import (  # noqa: E402
 )
 from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
-from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
+from read_adapters import (  # noqa: E402
+    UpstreamError, game_data, schedule, scores,
+    SPORTSCORE_ATTRIBUTION, sportscore_fixtures, sportscore_match,
+    sportscore_matches, sportscore_standings,
+)
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -104,6 +108,50 @@ def read_nhl_game(game_id: int, kind: str) -> dict[str, Any]:
             "mode": "read-only-transient",
             "data": game_data(game_id, kind),
         }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/read/sportscore/matches")
+def read_sportscore_matches(sport: str = "football", limit: int = 20) -> dict[str, Any]:
+    try:
+        return {"source": "SportScore", "attribution": SPORTSCORE_ATTRIBUTION,
+                "mode": "read-only-transient", "data": sportscore_matches(sport, limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/read/sportscore/fixtures/{day}")
+def read_sportscore_fixtures(day: str, sport: str = "football", limit: int = 50) -> dict[str, Any]:
+    try:
+        return {"source": "SportScore", "attribution": SPORTSCORE_ATTRIBUTION,
+                "mode": "read-only-transient", "data": sportscore_fixtures(sport, day, limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/read/sportscore/standings/{sport}/{slug}")
+def read_sportscore_standings(sport: str, slug: str) -> dict[str, Any]:
+    try:
+        return {"source": "SportScore", "attribution": SPORTSCORE_ATTRIBUTION,
+                "mode": "read-only-transient", "data": sportscore_standings(sport, slug)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/read/sportscore/match/{sport}/{slug}")
+def read_sportscore_match(sport: str, slug: str) -> dict[str, Any]:
+    try:
+        return {"source": "SportScore", "attribution": SPORTSCORE_ATTRIBUTION,
+                "mode": "read-only-transient", "data": sportscore_match(sport, slug)}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except UpstreamError as exc:
