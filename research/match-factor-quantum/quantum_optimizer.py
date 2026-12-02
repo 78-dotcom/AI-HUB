@@ -123,7 +123,7 @@ def simulated_annealing(qubo: dict, offset: float, candidate_ids: list[str],
             "optimality": "heuristic; not guaranteed globally optimal"}
 
 
-def dwave_qpu_solve(qubo: dict, candidate_ids: list[str],
+def dwave_qpu_solve(qubo: dict, candidate_ids: list[str], max_picks: int,
                     num_reads: int = 100, token: str | None = None,
                     solver: str | None = None) -> dict:
     try:
@@ -140,10 +140,14 @@ def dwave_qpu_solve(qubo: dict, candidate_ids: list[str],
     started = time.perf_counter()
     sampleset = sampler.sample_qubo(qubo, num_reads=num_reads, label="AI-HUB Match-Factor portfolio QUBO")
     elapsed = time.perf_counter() - started
-    best = sampleset.first
+    feasible = sampleset.filter(lambda row: sum(int(v) for v in row.sample.values()) == max_picks)
+    if len(feasible) == 0:
+        raise RuntimeError("D-Wave returned no feasible sample with the required portfolio size")
+    best = feasible.first
     selected = sorted(cid for cid in candidate_ids if int(best.sample.get(cid, 0)) == 1)
-    return {"backend": "dwave_qpu", "selected": selected,
+    return {"backend": "dwave_qpu", "selected": selected, "feasible": True,
             "energy": float(best.energy), "num_reads": num_reads,
+            "feasible_samples": len(feasible),
             "solver": sampleset.info.get("problem_id") or solver or "provider-selected",
             "elapsed_seconds": round(elapsed, 3),
             "optimality": "quantum annealer sample; not guaranteed globally optimal",
@@ -194,7 +198,7 @@ def main():
         ids = [str(c["id"]) for c in candidates]
         result = {"problem": "risk_adjusted_bet_portfolio_selection",
                   "qubo_offset": offset,
-                  "result": dwave_qpu_solve(qubo, ids, args.reads)}
+                  "result": dwave_qpu_solve(qubo, ids, k, args.reads)}
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
