@@ -43,6 +43,27 @@ class QuantumLabAPITests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["status"], "passed")
         self.assertTrue(all(item["passed"] for item in payload["checks"]))
+        check_names = {item["name"] for item in payload["checks"]}
+        self.assertIn("dual_backend_bell_cross_validation", check_names)
+
+    def test_dual_backend_endpoint_cross_validates_bell_pair(self):
+        response = self.client.post("/api/quantum/dual-backend", json={
+            "qubits": 2,
+            "gates": [
+                {"gate": "H", "target": 0},
+                {"gate": "CNOT", "control": 0, "target": 1},
+            ],
+            "shots": 128,
+            "seed": 7,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["status"], "MATCH")
+        self.assertEqual(payload["comparison"]["states_compared"], 4)
+        self.assertLessEqual(
+            payload["comparison"]["max_probability_absolute_delta"], 1e-9
+        )
+        self.assertFalse(payload["hardware_qpu"])
 
     def test_simulate_bell_pair_through_api(self):
         response = self.client.post("/api/quantum/simulate", json={
