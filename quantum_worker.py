@@ -11,7 +11,8 @@ import signal
 import sys
 import time
 import socket
-from datetime import datetime, timezone
+import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -72,8 +73,41 @@ def write_heartbeat(worker_id: str) -> None:
             row.last_seen = now
 
 
+def _utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
+def recover_abandoned_jobs(db) -> int:
+    """Requeue work whose worker heartbeat has been absent for three minutes."""
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(minutes=3)
+    recovered = 0
+    running = db.execute(
+        select(QuantumJob).where(QuantumJob.status == "running")
+    ).scalars().all()
+    for job in running:
+        if not job.started_at or _utc(job.started_at) >= cutoff:
+            continue
+        heartbeat = db.get(QuantumWorkerHeartbeat, job.worker_id) if job.worker_id else None
+        if heartbeat and _utc(heartbeat.last_seen) >= cutoff:
+            continue
+        if (job.attempts or 0) < 2:
+            job.status = "queued"
+            job.worker_id = None
+            job.started_at = None
+            job.error = None
+        else:
+            job.status = "failed"
+            job.error = "Worker disappeared during execution; retry limit reached."
+            job.finished_at = now
+        job.updated_at = now
+        recovered += 1
+    return recovered
+
+
 def claim_one(worker_id: str) -> dict[str, Any] | None:
     with _db() as db:
+        recover_abandoned_jobs(db)
         row = db.execute(
             select(QuantumJob).where(QuantumJob.status == "queued")
             .order_by(QuantumJob.created_at.asc())
@@ -124,13 +158,28 @@ def main() -> None:
     signal.signal(signal.SIGINT, _handle_stop)
     worker_id = f"{socket.gethostname()}-{os.getpid()}"
     poll_seconds = max(0.25, min(float(os.getenv("QUANTUM_WORKER_POLL_SECONDS", "2")), 30.0))
+    heartbeat_stop = threading.Event()
+    write_heartbeat(worker_id)
+
+    def heartbeat_loop():
+        while not heartbeat_stop.wait(30):
+            try:
+                write_heartbeat(worker_id)
+            except Exception as exc:
+                print(f"Quantum worker heartbeat failed: {type(exc).__name__}: {exc}", flush=True)
+
+    heartbeat_thread = threading.Thread(target=heartbeat_loop, name="quantum-heartbeat", daemon=True)
+    heartbeat_thread.start()
     print(f"MFQ Quantum Lab worker started: {worker_id}", flush=True)
-    while not _STOP:
-        processed = process_one(worker_id)
-        write_heartbeat(worker_id)
-        if not processed:
-            time.sleep(poll_seconds)
-    print("MFQ Quantum Lab worker stopped cleanly.", flush=True)
+    try:
+        while not _STOP:
+            processed = process_one(worker_id)
+            if not processed:
+                time.sleep(poll_seconds)
+    finally:
+        heartbeat_stop.set()
+        heartbeat_thread.join(timeout=5)
+        print("MFQ Quantum Lab worker stopped cleanly.", flush=True)
 
 
 if __name__ == "__main__":
