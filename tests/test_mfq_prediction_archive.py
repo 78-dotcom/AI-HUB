@@ -1,13 +1,11 @@
-import json
-import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from datetime import datetime, timezone, timedelta
 
-from research.match_factor_prediction_archive import (
-    add_prediction, add_odds, settle_prediction, export_backtest_csv,
-)
+MODULE_DIR = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum"
+sys.path.insert(0, str(MODULE_DIR))
+from prediction_archive import add_prediction, add_odds, settle_prediction, export_backtest_csv
 
 class PredictionArchiveTests(unittest.TestCase):
     def setUp(self):
@@ -36,8 +34,8 @@ class PredictionArchiveTests(unittest.TestCase):
         self.assertEqual(export_backtest_csv(self.db, out), 1)
         content = Path(out).read_text(encoding="utf-8")
         self.assertIn('"home":0.6', content)
-        self.assertIn("ExampleBook", content) if False else None
-        self.assertIn(",home", content)
+        self.assertIn('{"away":2.2,"home":1.7}', content)
+        self.assertTrue(content.rstrip().endswith(",home"))
 
     def test_rejects_prediction_at_or_after_kickoff(self):
         bad = dict(self.record, prediction_time_utc="2026-12-10T20:00:00Z")
