@@ -57,6 +57,33 @@ class QuantumOptimizerTests(unittest.TestCase):
         result=qm.optimize_portfolio(CANDIDATES,2,anneal_reads=50,anneal_sweeps=500,seed=19)
         self.assertGreaterEqual(result["comparison"]["exact_vs_annealing_energy_gap"],-1e-10)
 
+    def test_repeated_benchmark_reports_exact_gap_and_reproducibility(self):
+        result=qm.benchmark_solvers(CANDIDATES,2,repeats=4,
+                                    anneal_reads=10,anneal_sweeps=100,seed=30)
+        summary=result["summary"]["classical_simulated_annealing"]
+        self.assertEqual(summary["runs"],4)
+        self.assertEqual(summary["feasible_runs"],4)
+        self.assertGreaterEqual(summary["best_energy_gap_to_exact"],-1e-10)
+        self.assertIn("median_wall_clock_seconds",summary)
+        self.assertEqual(len(result["trials"]["classical_simulated_annealing"]),4)
+
+    def test_repeated_benchmark_rejects_zero_repeats(self):
+        with self.assertRaises(ValueError):
+            qm.benchmark_solvers(CANDIDATES,2,repeats=0)
+
+    def test_repeated_benchmark_qpu_is_opt_in(self):
+        with patch.object(qm,"dwave_qpu_solve",side_effect=AssertionError("unexpected QPU call")) as mocked:
+            qm.benchmark_solvers(CANDIDATES,2,repeats=2,anneal_reads=2,anneal_sweeps=10)
+        mocked.assert_not_called()
+
+    def test_repeated_benchmark_calls_qpu_exactly_repeats_times_when_enabled(self):
+        qpu_result={"backend":"dwave_qpu","selected":["hockey_a","tennis_c"],"energy":-0.125}
+        with patch.object(qm,"dwave_qpu_solve",return_value=qpu_result) as mocked:
+            result=qm.benchmark_solvers(CANDIDATES,2,repeats=3,
+                                        anneal_reads=2,anneal_sweeps=10,include_dwave=True)
+        self.assertEqual(mocked.call_count,3)
+        self.assertEqual(result["summary"]["dwave_qpu"]["runs"],3)
+
     def test_qpu_is_never_called_unless_explicitly_enabled(self):
         with patch.object(qm,"dwave_qpu_solve",side_effect=AssertionError("unexpected QPU call")) as mocked:
             qm.optimize_portfolio(CANDIDATES,2,anneal_reads=2,anneal_sweeps=10)
