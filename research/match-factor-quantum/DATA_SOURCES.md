@@ -157,3 +157,33 @@ time, provider-reported QPU timing, repeatability and solution quality against
 the classical baselines on identical QUBO instances. Current quantum
 advantage is unproven for this workload; exact enumeration is expected to win
 on small instances. Portfolio optimization is separate from event prediction.
+
+
+## Quantum platform comparison and selection
+
+The first hardware adapter targets D-Wave because this portfolio problem is
+already expressed as a binary quadratic model (QUBO), which maps directly to
+quantum annealing. This is a practical first experiment, not a claim that
+annealing is superior.
+
+| Platform | Hardware approach | Fit for this portfolio QUBO | Access and caveats |
+|---|---|---|---|
+| D-Wave Leap | Quantum annealing QPU; Ocean SDK also exposes classical and hybrid solvers | Direct QUBO/BQM mapping; lowest translation overhead for the current formulation | Requires Leap account, token, available solver and applicable paid/credited access. QPU samples are heuristic and may be infeasible/noisy. |
+| IBM Quantum | Gate-model QPUs; QAOA uses a parameterized circuit plus a classical optimizer | Can encode the same QUBO as an Ising Hamiltonian, but needs a QAOA circuit and iterative sampling/optimization | Requires IBM Quantum account/backend access. Circuit depth, noise, shots and queue time matter. A future adapter should use current Qiskit Runtime Sampler primitives and be tested against identical QUBO instances. |
+| Amazon Braket | Managed access to several hardware modalities plus managed/local simulators and hybrid jobs | Useful for comparing different QPU providers and simulator baselines; QAOA/hybrid workflows are supported | AWS account, region, IAM and S3 setup; hardware, simulator and classical resources are billed separately. It is an orchestration/service layer, not a single quantum architecture. |
+| Classical exact | Enumerates all feasible subsets | Ground-truth optimum for small candidate sets | Exponential growth; current implementation capped at 24 candidates. |
+| Classical simulated annealing | Classical stochastic search | Dependency-free heuristic baseline | Not quantum computing and not evidence of quantum advantage. |
+
+Official technical references:
+- D-Wave Ocean software stack: https://sdk-docs.readthedocs.io/en/latest/ocean/stack.html
+- D-Wave Leap setup and authorization: https://docs.dwavequantum.com/en/latest/ocean/index_get_started.html
+- IBM QAOA algorithm: https://qiskit-community.github.io/qiskit-algorithms/stubs/qiskit_algorithms.QAOA.html
+- IBM Quantum Sampler and QPU execution: https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/get-started-with-sampler
+- Amazon Braket quantum hardware, simulators and hybrid jobs: https://aws.amazon.com/documentation-overview/braket/
+
+Future IBM and Braket adapters should not be added merely to increase the
+number of providers. First define a shared benchmark contract and compare
+identical QUBO instances, feasible-solution rate, objective energy, wall-clock
+time, hardware execution time, shots/reads, repeatability and total cost.
+A provider is useful only if it adds measurable value over the classical
+baselines for the actual portfolio sizes encountered.
