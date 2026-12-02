@@ -1,0 +1,3 @@
+event_id,event_time,captured_at,sport,market,selection,bookmaker,odds,probability,uncertainty,outcome,closing_odds,correlation_group
+SAMPLE_NBA_001,2026-12-03T19:00:00+00:00,2026-12-03T16:00:00+00:00,NBA,Moneyline,Home,ExampleBook,1.75,0.61,0.025,,,SAMPLE_NBA_001
+SAMPLE_NHL_001,2026-12-03T19:30:00+00:00,2026-12-03T16:00:00+00:00,NHL,Total 5.5,Over,ExampleBook,1.90,0.56,0.03,,,SAMPLE_NHL_001
