@@ -7,6 +7,7 @@ data or bookmaker prices and does not imply source licensing.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import csv
 import json
 import math
@@ -105,13 +106,21 @@ def validate_odds(odds: dict, expected_outcomes=None) -> dict:
         raise ValueError("Odds outcomes must exactly match prediction outcomes")
     return checked
 
+@contextmanager
 def connect(db_path):
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
-    con.executescript(SCHEMA)
-    return con
+    try:
+        con.executescript(SCHEMA)
+        yield con
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
 
 def add_prediction(db_path: str, record: dict) -> str:
     required = ("event_id", "sport", "market", "kickoff_utc",
