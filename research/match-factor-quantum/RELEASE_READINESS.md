@@ -7,8 +7,9 @@ validated out-of-sample performance, operational integration and monitoring.
 ## Current release decision
 
 **NOT READY FOR PRODUCTION OR LIVE BETTING.** The research code is merged into
-`mfq-quantum-lab-service`, but the PostgreSQL archive schema is provisioned but not yet connected to an
-authenticated MFQ API, the five-sport data rights are not cleared, and
+`mfq-quantum-lab-service`, but the PostgreSQL archive schema is provisioned and tested; it is not yet
+connected to an authenticated MFQ API. The five-sport data rights are not
+cleared, and
 no out-of-sample profitability has been established. The system remains
 research/paper-only.
 
