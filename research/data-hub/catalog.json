@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-02",
+  "updated_at": "2026-12-03",
   "policy": "Read-only source discovery and transient analysis. Do not bulk-download, mirror, or persist raw sports records. Verify current availability, terms, attribution, rate limits and commercial-use rights for each source. Free access does not imply unlimited access or unrestricted commercial rights.",
   "sources": [
     {
@@ -367,6 +367,20 @@
       "url": "https://huggingface.co/datasets?search=sports",
       "priority": "discovery",
       "notes": "Potential public dataset lake and reproducible versioned storage; dataset licences remain independent."
+    },
+    {
+      "id": "sportapi",
+      "name": "SportAPI.ai",
+      "sports": [
+        "football",
+        "basketball",
+        "ice_hockey"
+      ],
+      "kind": "REST API",
+      "access": "Free tier; account/API key required; 1000 requests/day and 7000/month",
+      "url": "https://sportapi.ai/",
+      "priority": "pilot",
+      "notes": "Published terms allow use in own sites/apps/analysis/products but prohibit raw-feed redistribution. Terms warn not to rely on the feed alone for loss-sensitive decisions such as betting. No odds; published coverage includes football, NBA and NHL but not KHL or tennis. Independently cross-check all decision-critical data."
     }
   ]
 }
