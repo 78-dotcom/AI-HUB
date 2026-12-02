@@ -381,6 +381,35 @@
       "url": "https://sportapi.ai/",
       "priority": "pilot",
       "notes": "Published terms allow use in own sites/apps/analysis/products but prohibit raw-feed redistribution. Terms warn not to rely on the feed alone for loss-sensitive decisions such as betting. No odds; published coverage includes football, NBA and NHL but not KHL or tennis. Independently cross-check all decision-critical data."
+    },
+    {
+      "id": "api_sports_hockey_khl",
+      "name": "API-SPORTS Hockey",
+      "sports": [
+        "ice_hockey",
+        "KHL"
+      ],
+      "kind": "REST API",
+      "access": "Free tier listed at 100 requests/day; account/API key required",
+      "url": "https://api-sports.io/sports/hockey",
+      "priority": "blocked_pending_rights",
+      "notes": "KHL is listed in the coverage catalogue. Provider terms say data use in betting platforms or mass-media distribution may require additional rights-holder licences and the provider does not grant those rights. Do not enable for Match-Factor betting or public distribution until written permission is obtained."
+    },
+    {
+      "id": "live_tennis_api",
+      "name": "Live Tennis API",
+      "sports": [
+        "tennis",
+        "ATP",
+        "WTA",
+        "Challenger",
+        "ITF"
+      ],
+      "kind": "REST API",
+      "access": "Free tier: 100 requests/day; key required",
+      "url": "https://livetennisapi.com/",
+      "priority": "pilot_discovery_only",
+      "notes": "Free tier covers live/upcoming matches, scores, players and fixtures; completed-match history, detailed statistics and odds are not part of the free tier. Suitable for fixture discovery only, not last-10 form or betting decisions. Terms prohibit raw API-response redistribution."
     }
   ]
 }
