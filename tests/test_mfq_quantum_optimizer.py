@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 MODULE=Path(__file__).resolve().parents[1]/"research"/"match-factor-quantum"/"quantum_optimizer.py"
 spec=importlib.util.spec_from_file_location("mfq_quantum_optimizer",MODULE)
@@ -55,5 +56,19 @@ class QuantumOptimizerTests(unittest.TestCase):
     def test_exact_and_annealing_energy_match_on_tiny_case(self):
         result=qm.optimize_portfolio(CANDIDATES,2,anneal_reads=50,anneal_sweeps=500,seed=19)
         self.assertGreaterEqual(result["comparison"]["exact_vs_annealing_energy_gap"],-1e-10)
+
+    def test_qpu_is_never_called_unless_explicitly_enabled(self):
+        with patch.object(qm,"dwave_qpu_solve",side_effect=AssertionError("unexpected QPU call")) as mocked:
+            qm.optimize_portfolio(CANDIDATES,2,anneal_reads=2,anneal_sweeps=10)
+        mocked.assert_not_called()
+
+    def test_explicit_qpu_mode_compares_all_solver_energies(self):
+        qpu_result={"backend":"dwave_qpu","selected":["hockey_a","tennis_c"],"energy":-0.125}
+        with patch.object(qm,"dwave_qpu_solve",return_value=qpu_result) as mocked:
+            result=qm.optimize_portfolio(CANDIDATES,2,anneal_reads=2,anneal_sweeps=10,include_dwave=True)
+        mocked.assert_called_once()
+        self.assertEqual(len(result["results"]),3)
+        self.assertIsNotNone(result["comparison"]["exact_vs_dwave_energy_gap"])
+        self.assertIsNotNone(result["comparison"]["annealing_vs_dwave_energy_gap"])
 
 if __name__=="__main__": unittest.main()
