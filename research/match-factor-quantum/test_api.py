@@ -36,7 +36,7 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(payload["hardware_qpu"], "disabled")
         self.assertEqual(payload["live_betting"], "disabled")
         self.assertEqual(payload["limits"]["statevector_qubits"], 20)
-        self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14, 16, 18])
+        self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14, 16, 18, 20])
 
     def test_self_test_all_checks_pass(self):
         response = self.client.get("/api/quantum/self-test")
@@ -71,15 +71,25 @@ class QuantumLabAPITests(unittest.TestCase):
         response = self.client.get("/api/quantum/benchmark-suite?repeats=1")
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
-        self.assertEqual(payload["cases"], 21)
+        self.assertEqual(payload["cases"], 22)
         self.assertEqual(payload["deferred_cases"], [
             {"qubits": 16, "algorithm": "grover", "reason": "exceeds current CPU work budget"},
             {"qubits": 18, "algorithm": "qft", "reason": "exceeds current CPU work budget"},
             {"qubits": 18, "algorithm": "grover", "reason": "exceeds current CPU work budget"},
+            {"qubits": 20, "algorithm": "qft", "reason": "exceeds current CPU work budget"},
+            {"qubits": 20, "algorithm": "grover", "reason": "exceeds current CPU work budget"},
         ])
         self.assertTrue(payload["all_passed"])
-        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10, 12, 14, 16, 18})
-        self.assertTrue(all(row["states_compared"] == 1 << row["qubits"] for row in payload["results"]))
+        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10, 12, 14, 16, 18, 20})
+        for row in payload["results"]:
+            if row["qubits"] == 20:
+                self.assertEqual(row["states_compared"], 2)
+                self.assertFalse(row["complete_distribution_compared"])
+                self.assertEqual(row["repeats"], 1)
+            else:
+                self.assertEqual(row["states_compared"], 1 << row["qubits"])
+                self.assertTrue(row["complete_distribution_compared"])
+        self.assertEqual(payload["total_executions"], 64)
         self.assertTrue(all(row["cross_validation_passed"] for row in payload["results"]))
         self.assertTrue(all(row["algorithm_validation_passed"] for row in payload["results"]))
 
@@ -110,6 +120,24 @@ class QuantumLabAPITests(unittest.TestCase):
             deferred = self.client.post("/api/quantum/benchmark", json={
                 "algorithm": algorithm, "qubits": 18, "target": 0,
                 "shots": 16, "seed": 19,
+            })
+            self.assertEqual(deferred.status_code, 422, f"{algorithm}: {deferred.text}")
+
+    def test_20_qubit_benchmark_uses_bounded_sparse_ghz_validation(self):
+        response = self.client.post("/api/quantum/benchmark", json={
+            "algorithm": "ghz", "qubits": 20, "target": 0,
+            "shots": 8, "seed": 19,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["cross_validation"]["status"], "MATCH")
+        self.assertFalse(payload["cross_validation"]["comparison"]["complete_distribution"])
+        self.assertEqual(payload["cross_validation"]["comparison"]["states_compared"], 2)
+        self.assertTrue(payload["validation"]["passed"])
+        for algorithm in ("qft", "grover"):
+            deferred = self.client.post("/api/quantum/benchmark", json={
+                "algorithm": algorithm, "qubits": 20, "target": 0,
+                "shots": 8, "seed": 19,
             })
             self.assertEqual(deferred.status_code, 422, f"{algorithm}: {deferred.text}")
 
