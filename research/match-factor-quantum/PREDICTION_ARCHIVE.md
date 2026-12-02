@@ -52,7 +52,7 @@ storage, and any intended public/commercial use before setting
 python research/match-factor-quantum/prediction_archive.py add-prediction --json prediction.json
 ```
 
-The archive rejects predictions at/after kickoff, timezone-naive timestamps,
+The archive rejects predictions at/after kickoff, any attempt to write a prediction after the event has started (even with a backdated prediction timestamp), future timestamps, timezone-naive timestamps,
 invalid probability distributions, missing provenance, source snapshots
 captured after prediction time, and sources not marked rights-verified.
 Prediction rows are immutable: duplicate IDs fail rather than overwrite. The same event and market may have one record per model name/version, allowing baseline and hybrid forecasts to be archived for direct comparison without overwriting each other.
@@ -70,7 +70,7 @@ python research/match-factor-quantum/prediction_archive.py add-odds \
   --source-name licensed-odds-feed
 ```
 
-Only pre-kickoff snapshots with decimal odds greater than 1 and outcome keys
+Only snapshots actually written before kickoff, with capture timestamps no later than the write time, decimal odds greater than 1 and outcome keys
 matching the prediction market are accepted. This command does not connect to
 Pinnacle or imply that a feed/license exists.
 
@@ -98,7 +98,7 @@ supports simple mutually-exclusive outcomes only.
 - Source names, capture timestamps, model version and optional feature hash
   provide basic provenance.
 - Do not store API secrets or personal data in notes.
-- No predictions or odds are backfilled from final scores.
+- No predictions or odds are backfilled after kickoff or reconstructed from final scores.
 - No automated collection is enabled by this archive.
 - Do not treat this local SQLite prototype as production-grade multi-user
   storage. A managed database, migrations, access control, backups, audit
