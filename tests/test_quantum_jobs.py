@@ -50,6 +50,22 @@ class QuantumJobTests(unittest.TestCase):
             "email": email, "password": "unused"
         })
 
+    def test_submit_and_poll_owned_job(self):
+        with patch("quantum_jobs.account_user", return_value={"id": "user-one"}):
+            submitted = self.client.post("/api/quantum/jobs", json={
+                "qubits": 2,
+                "gates": [{"gate": "h", "qubit": 0}, {"gate": "cx", "control": 0, "target": 1}],
+                "shots": 64,
+                "seed": 7,
+            })
+            self.assertEqual(submitted.status_code, 202)
+            job_id = submitted.json()["job_id"]
+            polled = self.client.get(f"/api/quantum/jobs/{job_id}")
+            self.assertEqual(polled.status_code, 200)
+            self.assertEqual(polled.json()["job"]["status"], "queued")
+            listed = self.client.get("/api/quantum/jobs")
+            self.assertEqual(len(listed.json()["jobs"]), 1)
+
     def test_submit_requires_individual_account(self):
         response = self.client.post("/api/quantum/jobs", json={"qubits": 2})
         self.assertEqual(response.status_code, 401)
