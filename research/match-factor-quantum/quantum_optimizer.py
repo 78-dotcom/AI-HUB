@@ -362,7 +362,11 @@ def local_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
         sample = {cid: (index >> bit) & 1
                   for bit, cid in enumerate(candidate_ids)}
         energies.append(qubo_energy(sample, qubo, offset))
-    energy_scale = max(max(abs(value) for value in energies), 1e-9)
+    # A constant QUBO offset contributes only a global phase. Remove the
+    # minimum energy before scaling gamma so the search range reflects the
+    # actual objective spread rather than an arbitrary additive constant.
+    phase_energies = [value - min(energies) for value in energies]
+    energy_scale = max(max(phase_energies), 1e-9)
     gamma_max = math.pi / energy_scale
     gamma_grid = [(i + 0.5) * gamma_max / grid_size for i in range(grid_size)]
     beta_grid = [(i + 0.5) * (math.pi / 2) / grid_size for i in range(grid_size)]
@@ -375,7 +379,7 @@ def local_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
         phased = [
             initial_amplitude * complex(math.cos(gamma * energy),
                                         -math.sin(gamma * energy))
-            for energy in energies
+            for energy in phase_energies
         ]
         for beta in beta_grid:
             state = phased.copy()
