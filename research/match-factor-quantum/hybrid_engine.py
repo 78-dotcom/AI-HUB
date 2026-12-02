@@ -185,6 +185,8 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "id": row["id"],
                 "sport": row["sport"],
                 "event_id": row["event_id"],
+                "event_start_utc": row["event_start_utc"].isoformat(),
+                "captured_at_utc": row["captured_at_utc"].isoformat(),
                 "market": row["market"],
                 "selection": row["selection"],
                 "odds": row["odds"],
