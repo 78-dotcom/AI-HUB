@@ -176,19 +176,19 @@ class NumpyQuantumCircuit:
         return self._state
 
     def probabilities(self, *, max_states: int = 65536) -> dict[str, float]:
-        \"\"\"Return sparse basis probabilities, refusing huge Python dictionaries.\"\"\"
+        """Return sparse basis probabilities, refusing huge Python dictionaries."""
         if not isinstance(max_states, int) or max_states < 1:
-            raise ValueError(\"max_states must be a positive integer\")
+            raise ValueError("max_states must be a positive integer")
         state = self.statevector()
         probs = np.abs(state) ** 2
         nonzero = np.flatnonzero(probs > 1e-15)
         if nonzero.size > max_states:
             raise ValueError(
-                f\"{nonzero.size} non-zero basis states exceed max_states={max_states}; \"
-                \"use measure() or inspect statevector() instead\"
+                f"{nonzero.size} non-zero basis states exceed max_states={max_states}; "
+                "use measure() or inspect statevector() instead"
             )
         return {
-            format(int(i), f\"0{self.num_qubits}b\")[::-1]: float(probs[i])
+            format(int(i), f"0{self.num_qubits}b")[::-1]: float(probs[i])
             for i in nonzero
         }
 
