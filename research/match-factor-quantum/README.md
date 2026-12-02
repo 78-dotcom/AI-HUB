@@ -52,3 +52,10 @@ used for gambling-related analysis under NBA.com Terms of Use Section 9.
 Automated NHL collection is disabled until written permission is obtained.
 Tennis and football datasets also require source-specific rights review before
 use in any public or revenue-generating product. See `DATA_SOURCES.md`.
+
+
+## Release readiness
+
+See [RELEASE_READINESS.md](RELEASE_READINESS.md) for the current production
+gate register. The project is research-only until every data-rights,
+validation, model, portfolio-risk, integration and operations gate is met.
