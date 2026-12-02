@@ -211,6 +211,38 @@ def quantum_self_test() -> dict[str, Any]:
         bell_ok = set(bell["counts"]).issubset({"00", "11"}) and set(bell["counts"]) == {"00", "11"}
         checks.append({"name": "bell_entanglement", "passed": bell_ok})
 
+        dual_result = simulate_dual_backend(
+            qubits=2,
+            gates=[
+                {"gate": "H", "target": 0},
+                {"gate": "CNOT", "control": 0, "target": 1},
+            ],
+            shots=512,
+            seed=11,
+        )
+        dual_comparison = dual_result["comparison"]
+        dual_ok = (
+            dual_result["status"] == "MATCH"
+            and dual_comparison["complete_distribution"] is True
+            and dual_comparison["states_compared"] == 4
+            and dual_comparison["max_probability_absolute_delta"] <= 1e-9
+            and dual_comparison["state_norm_absolute_delta"] <= 1e-9
+            and dual_comparison["probability_sum_absolute_delta"] <= 1e-9
+            and dual_result["hardware_qpu"] is False
+        )
+        checks.append({
+            "name": "dual_backend_bell_cross_validation",
+            "passed": dual_ok,
+            "status": dual_result["status"],
+            "states_compared": dual_comparison["states_compared"],
+            "max_probability_absolute_delta": dual_comparison["max_probability_absolute_delta"],
+            "state_norm_absolute_delta": dual_comparison["state_norm_absolute_delta"],
+            "probability_sum_absolute_delta": dual_comparison["probability_sum_absolute_delta"],
+            "tolerance": dual_comparison["tolerance"],
+            "numpy_seconds": dual_result["backends"]["numpy"]["seconds"],
+            "python_seconds": dual_result["backends"]["python"]["seconds"],
+        })
+
         sample_candidates = [
             {"id": "A", "ev": 0.20, "variance": 0.01},
             {"id": "B", "ev": 0.10, "variance": 0.01},
