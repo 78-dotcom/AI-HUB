@@ -56,6 +56,7 @@ class EvaluationRequest(BaseModel):
 
 
 class QuantumSimulateRequest(BaseModel):
+    backend: str = Field(default="auto", pattern="^(auto|numpy|python)$")
     qubits: int = Field(ge=1, le=20)
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
@@ -148,6 +149,7 @@ def status() -> dict[str, Any]:
             "max_reads": 50,
             "max_sweeps": 2000,
             "statevector_qubits": 20,
+            "statevector_backend": "NumPy vectorized (auto) with pure-Python fallback",
             "statevector_gates": 1000,
             "statevector_shots": 10000,
             "qaoa_candidate_qubits": 12,
@@ -272,6 +274,7 @@ def quantum_simulate(request: QuantumSimulateRequest) -> dict[str, Any]:
             gates=request.gates,
             shots=request.shots,
             seed=request.seed,
+            backend=request.backend,
         )
     except (ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
