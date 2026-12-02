@@ -52,6 +52,21 @@ class DualBackendTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     simulate_dual_backend(qubits, [])
 
+    def test_multi_controlled_z(self):
+        probs = self.assert_match(4, [
+            {"gate": "H", "target": 0},
+            {"gate": "H", "target": 1},
+            {"gate": "H", "target": 2},
+            {"gate": "H", "target": 3},
+            {"gate": "MCZ", "controls": [0, 1, 2, 3]},
+        ])
+        self.assertAlmostEqual(probs["1111"], 1 / 16, places=10)
+
+    def test_ten_qubit_cross_validation(self):
+        result = simulate_dual_backend(10, [{"gate": "H", "target": q} for q in range(10)], shots=32, seed=3)
+        self.assertEqual(result["status"], "MATCH")
+        self.assertEqual(result["comparison"]["states_compared"], 1024)
+
     def test_empty_circuit(self):
         probs = self.assert_match(3, [])
         self.assertEqual(probs, {"000": 1.0})
