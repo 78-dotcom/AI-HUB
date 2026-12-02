@@ -24,6 +24,7 @@ from quantum_optimizer import (  # noqa: E402
     simulated_annealing,
 )
 from engine import Candidate, metrics  # noqa: E402
+from scan_sources import scan_all  # noqa: E402
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -58,6 +59,15 @@ class OptimizeRequest(BaseModel):
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "mfq-quantum-lab", "mode": "research-paper-only"}
+
+
+@app.get("/api/data-sources/scan")
+def scan_data_sources() -> dict[str, Any]:
+    """Read public source/release metadata only; never fetch dataset payloads."""
+    try:
+        return scan_all(delay=0.4)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Source scan failed: {exc}") from exc
 
 
 @app.get("/api/status")
