@@ -13,3 +13,5 @@ A successful workflow validates all 12 cases and stores the JSON report as a 30-
 The benchmark is bounded and serialized by the service's quantum-job semaphore. If another quantum job is active, the endpoint returns HTTP 429 and the workflow retries.
 
 Latest correctness pass: the Grover benchmark uses a uniform initial state, a marked-state phase oracle, and inversion about the mean for every Grover iteration. The live workflow verifies the marked-state probability against the analytical success probability.
+
+The QFT benchmark now uses one exact controlled-phase operator per controlled phase, rather than decomposing each into five elementary gates. The 10-qubit QFT circuit is reduced to 61 operations while retaining analytical phase-ramp validation.
