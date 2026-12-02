@@ -18,6 +18,23 @@ print(qc.probabilities())
 print(qc.measure(shots=2000, seed=42).counts)
 ~~~
 
+## Automatic backend selection
+
+Use the Quantum Lab factory to select the best available engine:
+~~~python
+import sys
+sys.path.insert(0, "research/match-factor-quantum")
+from quantum_lab import create_circuit
+
+qc = create_circuit(20, backend="auto")
+print(type(qc).__name__)
+~~~
+
+Auto prefers NumPy when installed. If NumPy is unavailable, it falls back to pure
+Python only for circuits of at most 12 qubits; larger requests fail clearly rather
+than silently running a slower or unsafe backend. You can force backend="python"
+or backend="numpy".
+
 ## NumPy engine: more capacity
 Install the optional dependency:
 ~~~bash
