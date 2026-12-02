@@ -115,6 +115,13 @@ def validate_import_rights(row):
         raise ValueError(f'CSV missing mandatory rights declarations: {missing}')
     if not row['license_url'].strip().startswith(('https://', 'http://')):
         raise ValueError('license_url must be an http(s) URL to the applicable terms')
+    source_label = (row.get('source') or '').strip().lower()
+    terms_url = row['license_url'].strip().lower()
+    if 'nba.com' in source_label or 'nba.com' in terms_url:
+        raise PermissionError(
+            'NBA.com statistics are prohibited for gambling-related use by '
+            'NBA.com Terms of Use Section 9; use a separately licensed provider.'
+        )
     denied = [key for key in required[2:] if row[key].strip().lower() not in ('yes', 'true', '1')]
     if denied:
         raise PermissionError(f'Data source is not cleared for this project: {denied}')
