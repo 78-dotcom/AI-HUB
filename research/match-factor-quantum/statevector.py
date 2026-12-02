@@ -61,7 +61,11 @@ def _matrix(name: str, theta: float | None = None):
     if name in matrices:
         return tuple(complex(v) for v in matrices[name])
     if name in {"RX", "RY", "RZ"}:
-        if theta is None or not math.isfinite(float(theta)):
+        try:
+            theta = float(theta)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} requires a finite theta") from exc
+        if not math.isfinite(theta):
             raise ValueError(f"{name} requires a finite theta")
         c, sn = math.cos(theta / 2), math.sin(theta / 2)
         if name == "RX":
