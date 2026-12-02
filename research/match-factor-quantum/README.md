@@ -76,3 +76,9 @@ validation, model, portfolio-risk, integration and operations gate is met.
   repeated-run distribution, selection frequency and elapsed time against an
   exact optimum for small cases. No quantum advantage is claimed; hardware
   results are not yet available.
+
+
+The QUBO now derives a sufficiently large cardinality penalty from the input
+objective coefficients and rejects correlations referencing unknown candidates
+or conflicting reverse entries. These checks protect the hardware formulation
+from malformed or under-penalized portfolio inputs.
