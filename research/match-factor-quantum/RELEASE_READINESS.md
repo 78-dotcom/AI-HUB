@@ -76,8 +76,9 @@ only after source permissions are resolved.
 
 ## What is actually verified now
 
-The latest checked GitHub Actions run before the newest rights-gate changes
-passed 75 tests and Python compilation. The subsequent rights-gate changes are
-being re-tested. Neither the D-Wave nor IBM QAOA adapter has been run on hardware. No licensed
+The latest checked GitHub Actions run for the current quantum-engineering head
+passed 93 tests and Python compilation. Neither the D-Wave nor IBM QAOA adapter
+has been run on hardware; both require separately configured provider accounts,
+credentials, available hardware and budget approval. No licensed
 five-sport dataset, live Pinnacle feed, or profitable walk-forward result is
 currently available in this branch.
