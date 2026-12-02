@@ -101,6 +101,46 @@ class DualBackendTests(unittest.TestCase):
                         backend=backend,
                     )
 
+    def test_controlled_phase_matches_rz_cnot_decomposition_up_to_global_phase(self):
+        from_direct = simulate_dual_backend(
+            2,
+            [
+                {"gate": "H", "target": 0},
+                {"gate": "H", "target": 1},
+                {"gate": "CPHASE", "control": 0, "target": 1, "theta": math.pi / 3},
+            ],
+            shots=32, seed=7, include_amplitudes=True,
+        )
+        decomposed = simulate_dual_backend(
+            2,
+            [
+                {"gate": "H", "target": 0},
+                {"gate": "H", "target": 1},
+                {"gate": "RZ", "target": 1, "theta": math.pi / 6},
+                {"gate": "CNOT", "control": 0, "target": 1},
+                {"gate": "RZ", "target": 1, "theta": -math.pi / 6},
+                {"gate": "CNOT", "control": 0, "target": 1},
+                {"gate": "RZ", "target": 0, "theta": math.pi / 6},
+            ],
+            shots=32, seed=7, include_amplitudes=True,
+        )
+        self.assertEqual(from_direct["status"], "MATCH")
+        self.assertEqual(decomposed["status"], "MATCH")
+        direct = [complex(*pair) for pair in from_direct["amplitudes"]]
+        expanded = [complex(*pair) for pair in decomposed["amplitudes"]]
+        phase = direct[0] / expanded[0]
+        self.assertLessEqual(
+            max(abs(a - phase * b) for a, b in zip(direct, expanded)),
+            1e-9,
+        )
+
+    def test_qft_uses_compact_controlled_phase_network(self):
+        circuit = build_benchmark("qft", 10)
+        self.assertEqual(len(circuit["gates"]), 60)
+        self.assertEqual(
+            sum(gate["gate"] == "CPHASE" for gate in circuit["gates"]), 45
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
