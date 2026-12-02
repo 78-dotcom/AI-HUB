@@ -14,6 +14,8 @@ class ClassicalScoringTests(unittest.TestCase):
             id="pick-1",
             sport="NHL",
             event_id="game-1",
+            event_start_utc="2026-12-03T19:00:00Z",
+            captured_at_utc="2026-12-02T17:00:00Z",
             factors={
                 "statistics_form": 8,
                 "lineups_injuries": 7,
