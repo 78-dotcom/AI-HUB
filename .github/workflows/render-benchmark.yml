@@ -26,7 +26,7 @@ jobs:
           import urllib.request
 
           base = os.environ["BASE_URL"].rstrip("/")
-          expected = [4, 6, 8, 10, 12, 14]
+          expected = [4, 6, 8, 10, 12, 14, 16]
           deadline = time.monotonic() + 360
           last_seen = None
           while time.monotonic() < deadline:
@@ -65,9 +65,9 @@ jobs:
           import json
           from pathlib import Path
           report = json.loads(Path("render-benchmark.json").read_text())
-          assert report.get("cases") == 18, report
+          assert report.get("cases") == 20, report
           assert report.get("repeats") == 3, report
-          assert len(report.get("results", [])) == 18, report
+          assert len(report.get("results", [])) == 20, report
           assert all(row.get("passed") for row in report["results"]), report
           assert report.get("all_passed") is True, report
           print(json.dumps(report, indent=2))
