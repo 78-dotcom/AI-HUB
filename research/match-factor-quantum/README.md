@@ -82,3 +82,14 @@ The QUBO now derives a sufficiently large cardinality penalty from the input
 objective coefficients and rejects correlations referencing unknown candidates
 or conflicting reverse entries. These checks protect the hardware formulation
 from malformed or under-penalized portfolio inputs.
+
+
+## No-cost quantum-circuit simulation
+
+For a credential-free QAOA experiment, install
+`pip install -r requirements-qaoa-sim.txt` and run:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend qaoa-simulator --reads 2048`.
+This uses Qiskit's full-statevector simulator to execute the QAOA circuit
+classically. It validates the circuit formulation, not quantum hardware speed
+or quantum advantage. A dedicated GitHub Actions workflow runs the simulator
+test suite.
