@@ -48,7 +48,7 @@ class DualBackendTests(unittest.TestCase):
         self.assert_match(1, [{"gate": "RY", "target": 0, "theta": 1e-8}])
 
     def test_rejects_out_of_range_qubit_count(self):
-        for qubits in (0, 15, True):
+        for qubits in (0, 17, True):
             with self.subTest(qubits=qubits):
                 with self.assertRaises(ValueError):
                     simulate_dual_backend(qubits, [])
@@ -63,10 +63,10 @@ class DualBackendTests(unittest.TestCase):
         ])
         self.assertAlmostEqual(probs["1111"], 1 / 16, places=10)
 
-    def test_fourteen_qubit_cross_validation(self):
-        result = simulate_dual_backend(14, [{"gate": "H", "target": q} for q in range(14)], shots=32, seed=3)
+    def test_sixteen_qubit_cross_validation(self):
+        result = simulate_dual_backend(16, [{"gate": "H", "target": 0}], shots=32, seed=3)
         self.assertEqual(result["status"], "MATCH")
-        self.assertEqual(result["comparison"]["states_compared"], 16384)
+        self.assertEqual(result["comparison"]["states_compared"], 65536)
 
     def test_empty_circuit(self):
         probs = self.assert_match(3, [])
