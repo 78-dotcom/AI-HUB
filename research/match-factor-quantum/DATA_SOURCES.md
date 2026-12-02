@@ -205,6 +205,10 @@ baselines for the actual portfolio sizes encountered.
 - **Football:** football-data.org General Terms say an API key applies to a single registered application; its provider states free use is for non-commercial use and commercial use requires contacting the provider. Automated ingestion is disabled unless `FOOTBALL_DATA_USE_APPROVED=yes` is set after the applicable plan/terms have been verified for this application and intended use. The API also requires visible attribution. Sources: https://www.football-data.org/about and https://www.football-data.org/documentation/faq. Football-data.co.uk is a separate source and is not interchangeable with football-data.org.
 - **KHL:** no live connector is enabled. Use only a documented provider with explicit rights for the intended use.
 
+The importer also hard-blocks rows explicitly identifying NBA.com in the source
+or license URL, even if a CSV claims positive rights flags, because NBA.com
+Terms of Use Section 9 prohibits gambling-related use of NBA Statistics.
+
 The system must fail closed on missing source permission. CSV imports require
 an explicit license name, terms URL, and affirmative rights declarations for
 betting-related analysis, storage and public/commercial use. These are
