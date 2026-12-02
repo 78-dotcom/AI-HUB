@@ -1,0 +1,142 @@
+name: MFQ live production smoke tests
+
+on:
+  push:
+    branches:
+      - mfq-quantum-lab-service
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mfq-live-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live-smoke:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[live-smoke]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify live API and both simulator backends
+        env:
+          BASE_URL: https://mfq-quantum-lab.onrender.com
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.request
+
+          base = os.environ["BASE_URL"].rstrip("/")
+
+          def request(path, payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              headers = {"Accept": "application/json"}
+              if data is not None:
+                  headers["Content-Type"] = "application/json"
+              req = urllib.request.Request(base + path, data=data, headers=headers)
+              last_error = None
+              for attempt in range(8):
+                  try:
+                      with urllib.request.urlopen(req, timeout=90) as response:
+                          if response.status != 200:
+                              raise AssertionError(f"{path}: HTTP {response.status}")
+                          return json.loads(response.read())
+                  except Exception as exc:
+                      last_error = exc
+                      if attempt == 7:
+                          raise
+                      time.sleep(8)
+              raise last_error
+
+          report = {"service": base, "checks": []}
+
+          health = request("/health")
+          assert health.get("status") == "ok", health
+          report["checks"].append({"name": "health", "passed": True})
+
+          status = request("/api/status")
+          assert status.get("hardware_qpu") == "disabled", status
+          assert status.get("live_betting") == "disabled", status
+          assert set(status.get("supported_sports", [])) == {
+              "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"
+          }, status
+          report["checks"].append({
+              "name": "status_and_safety_flags",
+              "passed": True,
+              "sports": status["supported_sports"],
+              "hardware_qpu": status["hardware_qpu"],
+              "live_betting": status["live_betting"],
+          })
+
+          self_test = request("/api/quantum/self-test")
+          assert self_test.get("status") == "passed", self_test
+          assert all(item.get("passed") for item in self_test.get("checks", [])), self_test
+          report["checks"].append({
+              "name": "quantum_self_test",
+              "passed": True,
+              "subchecks": self_test["checks"],
+          })
+
+          bell = request("/api/quantum/dual-backend", {
+              "qubits": 2,
+              "gates": [
+                  {"gate": "H", "target": 0},
+                  {"gate": "CNOT", "control": 0, "target": 1},
+              ],
+              "shots": 512,
+              "seed": 11,
+          })
+          comparison = bell["comparison"]
+          assert bell.get("status") == "MATCH", bell
+          assert comparison.get("complete_distribution") is True, bell
+          assert comparison.get("states_compared") == 4, bell
+          assert comparison.get("max_probability_absolute_delta", 1) <= 1e-9, bell
+          assert comparison.get("state_norm_absolute_delta", 1) <= 1e-9, bell
+          assert comparison.get("probability_sum_absolute_delta", 1) <= 1e-9, bell
+          assert bell.get("hardware_qpu") is False, bell
+          report["checks"].append({
+              "name": "dual_backend_bell_cross_validation",
+              "passed": True,
+              "states_compared": comparison["states_compared"],
+              "max_probability_delta": comparison["max_probability_absolute_delta"],
+              "tolerance": comparison["tolerance"],
+          })
+
+          ghz = request("/api/quantum/simulate", {
+              "backend": "auto",
+              "qubits": 3,
+              "gates": [
+                  {"gate": "H", "target": 0},
+                  {"gate": "CNOT", "control": 0, "target": 1},
+                  {"gate": "CNOT", "control": 0, "target": 2},
+              ],
+              "shots": 512,
+              "seed": 7802,
+          })
+          assert ghz.get("backend") == "numpy", ghz
+          assert set(ghz.get("counts", {})) == {"000", "111"}, ghz
+          assert ghz.get("hardware_qpu") is False, ghz
+          report["checks"].append({
+              "name": "live_numpy_ghz_simulation",
+              "passed": True,
+              "backend": ghz["backend"],
+              "counts": ghz["counts"],
+          })
+
+          report["all_passed"] = all(item["passed"] for item in report["checks"])
+          assert report["all_passed"], report
+          with open("live-smoke.json", "w", encoding="utf-8") as file:
+              json.dump(report, file, indent=2)
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Save live smoke report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mfq-live-production-smoke
+          path: live-smoke.json
+          if-no-files-found: error
+          retention-days: 30
