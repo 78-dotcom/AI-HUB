@@ -25,6 +25,7 @@ from quantum_optimizer import (  # noqa: E402
     build_qubo,
     exact_solve,
     simulated_annealing,
+    local_qaoa_solve,
 )
 from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
@@ -55,6 +56,15 @@ class QuantumSimulateRequest(BaseModel):
     qubits: int = Field(ge=1, le=20)
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
+    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+
+
+class LocalQAOARequest(BaseModel):
+    max_picks: int = Field(ge=1, le=12)
+    candidates: list[CandidateInput] = Field(min_length=1, max_length=12)
+    risk_aversion: float = Field(default=0.25, ge=0, le=10)
+    grid_size: int = Field(default=10, ge=4, le=16)
+    shots: int = Field(default=2048, ge=1, le=5000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
 
@@ -124,13 +134,55 @@ def status() -> dict[str, Any]:
         "name": "MFQ Quantum Lab",
         "version": app.version,
         "portfolio_optimizer": "QUBO",
-        "backends": ["dense_statevector", "classical_exact", "classical_simulated_annealing"],
+        "backends": ["dense_statevector", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
         "prediction_engine": "not included; inputs are supplied by the operator",
         "limits": {"max_candidates": 30, "exact_solver_candidates": 18,
                    "max_picks": 18, "max_reads": 50, "max_sweeps": 2000},
     }
+
+
+@app.post("/api/quantum/qaoa")
+def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
+    """Compare local state-vector QAOA against classical baselines."""
+    candidates = [item.model_dump() for item in request.candidates]
+    if request.max_picks > len(candidates):
+        raise HTTPException(status_code=422, detail="max_picks cannot exceed candidate count")
+    ids = [str(item["id"]) for item in candidates]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(status_code=422, detail="candidate IDs must be unique")
+    try:
+        qubo, offset = build_qubo(
+            candidates, request.max_picks, request.risk_aversion
+        )
+        exact = exact_solve(qubo, offset, ids, request.max_picks)
+        annealed = simulated_annealing(
+            qubo, offset, ids, request.max_picks,
+            reads=30, sweeps=500, seed=request.seed,
+        )
+        qaoa = local_qaoa_solve(
+            qubo, offset, ids, request.max_picks,
+            grid_size=request.grid_size, shots=request.shots, seed=request.seed,
+        )
+        return {
+            "mode": "research-paper-only",
+            "problem": "risk_adjusted_portfolio_selection",
+            "candidate_count": len(candidates),
+            "exact_classical": exact,
+            "classical_simulated_annealing": annealed,
+            "local_qaoa_statevector": qaoa,
+            "qaoa_energy_gap_vs_exact": (
+                round(qaoa["energy"] - exact["energy"], 10)
+                if qaoa["feasible"] else None
+            ),
+            "notice": (
+                "Local QAOA is a classical ideal state-vector simulation, not a QPU. "
+                "Compare it with exact and annealing baselines; no predictive edge is implied."
+            ),
+        }
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/quantum/simulate")

@@ -334,6 +334,134 @@ def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
     }
 
 
+def local_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
+                     max_picks: int, grid_size: int = 10,
+                     shots: int = 2048, seed: int = 7802) -> dict:
+    """Ideal p=1 QAOA using the MFQ dense state-vector simulator.
+
+    This is a classical state-vector emulation of a gate-model QAOA circuit,
+    not a quantum processor. A bounded gamma/beta grid is used instead of
+    sending optimization jobs to a provider.
+    """
+    import heapq
+
+    n = len(candidate_ids)
+    if not 1 <= n <= 12:
+        raise ValueError("local state-vector QAOA supports 1–12 candidate qubits")
+    if not 1 <= max_picks <= n:
+        raise ValueError("max_picks must be between 1 and candidate count")
+    if not 4 <= grid_size <= 16:
+        raise ValueError("grid_size must be between 4 and 16")
+    if not 1 <= shots <= 5000:
+        raise ValueError("shots must be between 1 and 5000")
+
+    dimension = 1 << n
+    states = range(dimension)
+    energies = []
+    for index in states:
+        sample = {cid: (index >> bit) & 1
+                  for bit, cid in enumerate(candidate_ids)}
+        energies.append(qubo_energy(sample, qubo, offset))
+    energy_scale = max(max(abs(value) for value in energies), 1e-9)
+    gamma_max = math.pi / energy_scale
+    gamma_grid = [(i + 0.5) * gamma_max / grid_size for i in range(grid_size)]
+    beta_grid = [(i + 0.5) * (math.pi / 2) / grid_size for i in range(grid_size)]
+    initial_amplitude = 1 / math.sqrt(dimension)
+    best_expectation = float("inf")
+    best_state = None
+    best_parameters = None
+
+    for gamma in gamma_grid:
+        phased = [
+            initial_amplitude * complex(math.cos(gamma * energy),
+                                        -math.sin(gamma * energy))
+            for energy in energies
+        ]
+        for beta in beta_grid:
+            state = phased.copy()
+            cosine, sine = math.cos(beta), -1j * math.sin(beta)
+            for qubit in range(n):
+                step = 1 << qubit
+                span = step << 1
+                for base in range(0, dimension, span):
+                    for offset_index in range(step):
+                        i0 = base + offset_index
+                        i1 = i0 + step
+                        a, b = state[i0], state[i1]
+                        state[i0] = cosine * a + sine * b
+                        state[i1] = sine * a + cosine * b
+            expectation = sum(
+                (amplitude.real * amplitude.real + amplitude.imag * amplitude.imag) * energy
+                for amplitude, energy in zip(state, energies)
+            )
+            if expectation < best_expectation:
+                best_expectation = expectation
+                best_state = state
+                best_parameters = {"gamma": gamma, "beta": beta}
+
+    probabilities = [
+        amplitude.real * amplitude.real + amplitude.imag * amplitude.imag
+        for amplitude in best_state
+    ]
+    total = sum(probabilities)
+    probabilities = [p / total for p in probabilities]
+    cumulative = []
+    running = 0.0
+    for probability in probabilities:
+        running += probability
+        cumulative.append(running)
+
+    rng = random.Random(seed)
+    counts: dict[str, int] = {}
+    feasible_samples = []
+    for _ in range(shots):
+        draw = rng.random()
+        lo, hi = 0, dimension
+        while lo < hi:
+            mid = (lo + hi) // 2
+            if cumulative[mid] < draw:
+                lo = mid + 1
+            else:
+                hi = mid
+        index = min(lo, dimension - 1)
+        bitstring = format(index, f"0{n}b")
+        counts[bitstring] = counts.get(bitstring, 0) + 1
+        if index.bit_count() == max_picks:
+            feasible_samples.append((energies[index], index))
+
+    feasible_samples.sort(key=lambda item: item[0])
+    selected = []
+    best_sample_energy = None
+    if feasible_samples:
+        best_sample_energy, best_index = feasible_samples[0]
+        selected = [
+            cid for bit, cid in enumerate(candidate_ids)
+            if (best_index >> bit) & 1
+        ]
+
+    top = heapq.nlargest(16, enumerate(probabilities), key=lambda item: item[1])
+    return {
+        "backend": "local_qaoa_statevector",
+        "algorithm": "QAOA p=1; ideal dense state-vector; bounded grid search",
+        "selected": selected,
+        "feasible": bool(feasible_samples),
+        "energy": best_sample_energy,
+        "expected_energy": best_expectation,
+        "parameters": best_parameters,
+        "grid_size": grid_size,
+        "shots": shots,
+        "seed": seed,
+        "feasible_samples": len(feasible_samples),
+        "counts": counts,
+        "top_probabilities": [
+            {"state": format(index, f"0{n}b"), "probability": round(probability, 8)}
+            for index, probability in top
+        ],
+        "optimality": "heuristic QAOA sample; not guaranteed globally optimal",
+        "hardware_qpu": False,
+    }
+
+
 def optimize_portfolio(candidates: list[dict], max_picks: int,
                        risk_aversion: float = 0.25,
                        cardinality_penalty: float = 2.0,
