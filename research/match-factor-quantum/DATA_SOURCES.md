@@ -64,3 +64,22 @@ prototype does not connect to Pinnacle or any bookmaker and does not invent
 prices. For Asian handicaps, totals with push possibilities, and correlated
 markets, use market-specific settlement/probability logic rather than the
 simple 1/X normalization.
+
+
+## Separate NBA and tennis simulation prototypes
+
+`sport_models.py` adds separate models rather than applying a goals-based
+Poisson model to unlike sports:
+
+- NBA: seeded score simulation from supplied pre-match point means and standard
+  deviations; reports win probabilities, fair odds, point-margin and total
+  distributions. It is a normal-score approximation, not yet a possession or
+  player-availability model.
+- Tennis: seeded point-by-point game/set/match simulation from supplied
+  serve-point win probabilities, with best-of-three or best-of-five match
+  formats and tiebreaks. It assumes constant serve-point probabilities and
+  does not yet model surface, return strength, fatigue or injuries.
+
+These are research prototypes only. Inputs must be estimated from verified
+pre-match data, not guessed. Calibration and out-of-sample backtests are
+required before using outputs for decisions.
