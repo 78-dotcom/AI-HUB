@@ -10,6 +10,7 @@ sampled results. Each job is scoped to the submitting individual account.
 - `POST /api/quantum/jobs` — submit a circuit simulation (202 Accepted).
 - `GET /api/quantum/jobs/{job_id}` — poll one owned job.
 - `GET /api/quantum/jobs` — list the latest 20 jobs for the signed-in user.
+- `GET /api/quantum/status` — worker heartbeat, queue depth, and running-job count.
 
 The preview/shared-workspace session cannot submit jobs: an individual account
 and configured `DATABASE_URL` are required. The API accepts only an allowlist
@@ -23,7 +24,9 @@ Build the dedicated worker image using `Dockerfile.quantum-worker` and start
 `python quantum_worker.py`. Configure `DATABASE_URL` with the same private
 PostgreSQL connection string used by the web service. Optional
 `QUANTUM_WORKER_POLL_SECONDS` defaults to 2 seconds. SIGTERM/SIGINT stops
-claiming new work and allows the current job to finish.
+claiming new work and allows the current job to finish. A heartbeat is refreshed
+while the worker is active; jobs abandoned by a dead worker are requeued once
+after three minutes without a heartbeat, then marked failed if abandoned again.
 
 ## Render deployment and cost
 
@@ -38,7 +41,7 @@ worker are implemented in the repository but no hosted worker is running.
 
 ## Reliability notes
 
-Jobs are durable in PostgreSQL and claimed transactionally. A worker crash after
-claiming can leave a job in `running`; operational recovery/requeue tooling
-is still required before treating this as production-grade. Keep the queue private,
+Jobs are durable in PostgreSQL and claimed transactionally. A worker crash is detected through the heartbeat; the queue retries an abandoned
+job once and then marks it failed. Production still needs retention controls,
+alerting, and a tested backup/restore procedure. Keep the queue private,
 monitor failed jobs, and add retention controls before public launch.
