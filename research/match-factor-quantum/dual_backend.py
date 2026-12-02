@@ -70,6 +70,7 @@ def simulate_dual_backend(
             "states_compared": 1 << qubits,
             "max_probability_absolute_delta": max_probability_delta,
             "state_norm_absolute_delta": norm_delta,
+            "probability_sum_absolute_delta": probability_sum_delta,
             "tolerance": 1e-9,
         },
         "probabilities": numpy_result["probabilities"],
