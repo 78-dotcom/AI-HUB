@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS predictions (
 );
 CREATE INDEX IF NOT EXISTS idx_predictions_event_market
   ON predictions(event_id, market, prediction_time_utc);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_predictions_unique_model_market
+  ON predictions(event_id, market, model_name, model_version);
 CREATE TABLE IF NOT EXISTS odds_snapshots (
   odds_snapshot_id TEXT PRIMARY KEY,
   prediction_id TEXT NOT NULL REFERENCES predictions(prediction_id),
@@ -193,13 +195,13 @@ def settle_prediction(db_path: str, prediction_id: str, actual: str,
 def export_backtest_csv(db_path: str, output_path: str):
     with connect(db_path) as con:
         rows = con.execute("""SELECT p.event_id,p.sport,p.market,p.prediction_time_utc,
-          p.kickoff_utc,p.probabilities_json,s.actual,
+          p.kickoff_utc,p.probabilities_json,p.model_name,p.model_version,s.actual,
           (SELECT o.odds_json FROM odds_snapshots o
            WHERE o.prediction_id=p.prediction_id ORDER BY o.captured_at_utc DESC LIMIT 1) AS odds_json
           FROM predictions p JOIN settlements s USING(prediction_id)
           ORDER BY p.kickoff_utc,p.event_id,p.market""").fetchall()
     fields = ["event_id","sport","market","prediction_time_utc","kickoff_utc",
-              "probabilities_json","odds_json","actual"]
+              "probabilities_json","odds_json","actual","model_name","model_version"]
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
