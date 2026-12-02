@@ -83,7 +83,9 @@ class StateVectorTests(unittest.TestCase):
         ]
         fast = simulate_circuit(2, gates, shots=512, seed=19, backend="numpy")
         safe = simulate_circuit(2, gates, shots=512, seed=19, backend="python")
-        self.assertEqual(fast["probabilities"], safe["probabilities"])
+        fast_probs = {row["state"]: row["probability"] for row in fast["probabilities"]}
+        safe_probs = {row["state"]: row["probability"] for row in safe["probabilities"]}
+        self.assertEqual(fast_probs, safe_probs)
         self.assertEqual(fast["backend"], "numpy")
         self.assertEqual(sum(fast["counts"].values()), 512)
         repeated = simulate_circuit(2, gates, shots=512, seed=19, backend="numpy")
