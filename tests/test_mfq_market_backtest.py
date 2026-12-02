@@ -12,11 +12,13 @@ class MarketBacktestTests(unittest.TestCase):
     def row(self, event="a", sport="NBA", market="moneyline",
             probs='{"home":0.6,"away":0.4}', actual="home",
             odds='{"home":1.7,"away":2.3}',
-            pred="2026-01-01T10:00:00Z", kickoff="2026-01-01T11:00:00Z"):
+            pred="2026-01-01T10:00:00Z", kickoff="2026-01-01T11:00:00Z",
+            model="baseline", version="1.0"):
         return {
             "event_id": event, "sport": sport, "market": market,
             "prediction_time_utc": pred, "kickoff_utc": kickoff,
             "probabilities_json": probs, "odds_json": odds, "actual": actual,
+            "model_name": model, "model_version": version,
         }
 
     def test_binary_market_and_no_vig_comparison(self):
@@ -24,7 +26,7 @@ class MarketBacktestTests(unittest.TestCase):
         self.assertEqual(result["n"], 1)
         self.assertEqual(result["overall"]["accuracy"], 1.0)
         self.assertEqual(result["overall"]["market_comparison_n"], 1)
-        self.assertIn("NBA::moneyline", result["by_sport_market"])
+        self.assertIn("NBA::moneyline::baseline@1.0", result["by_sport_market_model"])
 
     def test_three_way_football_market(self):
         row = self.row(sport="FOOTBALL", market="1X2",
@@ -33,6 +35,18 @@ class MarketBacktestTests(unittest.TestCase):
         result = bt.evaluate([row])
         self.assertEqual(result["overall"]["n"], 1)
         self.assertIsNotNone(result["overall"]["market_no_vig_brier"])
+
+    def test_baseline_and_hybrid_can_be_compared_on_same_event(self):
+        rows = [self.row(model="baseline", version="1.0"),
+                self.row(model="hybrid", version="1.0",
+                         probs='{"home":0.55,"away":0.45}')]
+        result = bt.evaluate(rows)
+        self.assertEqual(result["n"], 2)
+        self.assertEqual(len(result["by_sport_market_model"]), 2)
+
+    def test_duplicate_event_market_and_model_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            bt.evaluate([self.row(), self.row()])
 
     def test_prediction_at_or_after_kickoff_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "Data leakage"):
@@ -49,10 +63,6 @@ class MarketBacktestTests(unittest.TestCase):
     def test_market_odds_must_cover_all_outcomes(self):
         with self.assertRaisesRegex(ValueError, "exactly the model outcome keys"):
             bt.evaluate([self.row(odds='{"home":1.7}')])
-
-    def test_duplicate_event_market_is_rejected(self):
-        with self.assertRaisesRegex(ValueError, "Duplicate"):
-            bt.evaluate([self.row(), self.row()])
 
     def test_timezone_is_mandatory(self):
         with self.assertRaisesRegex(ValueError, "timezone"):

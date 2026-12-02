@@ -1,8 +1,8 @@
 """Market-agnostic, leakage-safe Match-Factor backtesting.
 
-One CSV row represents one event + one mutually-exclusive market. Works for
-binary and multiclass markets across sports without assuming football 1X2.
-Only archived pre-kickoff probabilities and outcomes are accepted.
+One CSV row represents one event + market + model version. Supports multiple
+models on the same event/market so baseline and hybrid forecasts can be
+compared on identical settled events.
 """
 from __future__ import annotations
 
@@ -60,11 +60,13 @@ def validate_rows(rows: list[dict]) -> list[dict]:
         event_id = str(row.get("event_id", "")).strip()
         sport = str(row.get("sport", "")).strip().upper()
         market = str(row.get("market", "")).strip()
-        if not event_id or not sport or not market:
-            raise ValueError("event_id, sport and market are required")
-        key = (event_id, market)
+        model_name = str(row.get("model_name", "") or "unspecified").strip()
+        model_version = str(row.get("model_version", "") or "unspecified").strip()
+        if not event_id or not sport or not market or not model_name or not model_version:
+            raise ValueError("event_id, sport, market and model identity are required")
+        key = (event_id, market, model_name, model_version)
         if key in seen:
-            raise ValueError(f"Duplicate event_id + market: {key}")
+            raise ValueError(f"Duplicate event_id + market + model: {key}")
         seen.add(key)
         kickoff = parse_dt(row["kickoff_utc"])
         predicted = parse_dt(row["prediction_time_utc"])
@@ -78,10 +80,12 @@ def validate_rows(rows: list[dict]) -> list[dict]:
         market_probs = _no_vig(_mapping(odds_text, "odds_json"), set(probs)) if odds_text else None
         checked.append({
             **row, "event_id": event_id, "sport": sport, "market": market,
+            "model_name": model_name, "model_version": model_version,
             "kickoff": kickoff, "probabilities": probs, "actual": actual,
             "market_probabilities": market_probs,
         })
-    checked.sort(key=lambda r: (r["kickoff"], r["event_id"], r["market"]))
+    checked.sort(key=lambda r: (r["kickoff"], r["event_id"], r["market"],
+                                r["model_name"], r["model_version"]))
     if not checked:
         raise ValueError("No valid prediction rows")
     return checked
@@ -132,19 +136,21 @@ def evaluate(rows: list[dict], bins: int = 10) -> dict:
     data = validate_rows(rows)
     groups = defaultdict(list)
     for row in data:
-        groups[(row["sport"], row["market"])].append(row)
-    by_market = {
-        f"{sport}::{market}": _score(group, bins)
-        for (sport, market), group in sorted(groups.items())
+        groups[(row["sport"], row["market"], row["model_name"], row["model_version"])].append(row)
+    by_model_market = {
+        f"{sport}::{market}::{model}@{version}": _score(group, bins)
+        for (sport, market, model, version), group in sorted(groups.items())
     }
     return {
-        "n": len(data), "overall": _score(data, bins), "by_sport_market": by_market,
+        "n": len(data), "overall": _score(data, bins),
+        "by_sport_market_model": by_model_market,
         "period_utc": {"from": data[0]["kickoff"].isoformat(),
                        "to": data[-1]["kickoff"].isoformat()},
         "warning": (
             "Use only genuinely archived pre-match probabilities and prices. "
-            "Market metrics include rows with complete mutually-exclusive odds. "
-            "This evaluator does not estimate ROI or fabricate missing history."
+            "Compare models only on identical event/market samples. Market metrics "
+            "include rows with complete mutually-exclusive odds. This evaluator "
+            "does not estimate ROI or fabricate missing history."
         ),
     }
 
