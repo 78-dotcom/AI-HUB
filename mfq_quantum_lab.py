@@ -35,8 +35,8 @@ app = FastAPI(
     title="MFQ Quantum Lab",
     version="0.1.0",
     description=(
-        "Isolated research lab for QUBO portfolio optimization. "
-        "Classical exact and simulated-annealing baselines only; no live betting."
+        "Isolated research lab with a dense state-vector quantum circuit simulator, "
+        "local QAOA emulation and classical portfolio baselines. No live betting or QPU calls."
     ),
 )
 
@@ -138,8 +138,19 @@ def status() -> dict[str, Any]:
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
         "prediction_engine": "not included; inputs are supplied by the operator",
-        "limits": {"max_candidates": 30, "exact_solver_candidates": 18,
-                   "max_picks": 18, "max_reads": 50, "max_sweeps": 2000},
+        "limits": {
+            "max_candidates": 30,
+            "exact_solver_candidates": 18,
+            "max_picks": 18,
+            "max_reads": 50,
+            "max_sweeps": 2000,
+            "statevector_qubits": 20,
+            "statevector_gates": 1000,
+            "statevector_shots": 10000,
+            "qaoa_candidate_qubits": 12,
+            "qaoa_grid_size": 16,
+            "qaoa_shots": 5000,
+        },
     }
 
 

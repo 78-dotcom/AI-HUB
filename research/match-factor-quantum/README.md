@@ -82,3 +82,59 @@ The QUBO now derives a sufficiently large cardinality penalty from the input
 objective coefficients and rejects correlations referencing unknown candidates
 or conflicting reverse entries. These checks protect the hardware formulation
 from malformed or under-penalized portfolio inputs.
+
+## MFQ Quantum Lab simulator (current stage)
+
+The isolated MFQ Quantum Lab service now includes a native ideal dense state-vector simulator and a local QAOA experiment.
+
+### Circuit API
+
+POST /api/quantum/simulate
+
+Example Bell pair:
+
+```json
+{
+  "qubits": 2,
+  "gates": [
+    {"gate": "H", "target": 0},
+    {"gate": "CNOT", "control": 0, "target": 1}
+  ],
+  "shots": 1024,
+  "seed": 7
+}
+```
+
+Supported single-qubit gates: I, X, Y, Z, H, S, T, RX, RY, RZ.
+Supported two-qubit gates: CNOT/CX, CZ, SWAP.
+Qubit 0 is the least-significant bit and appears on the right of output bitstrings.
+
+### Local QAOA API
+
+POST /api/quantum/qaoa
+
+Example:
+
+```json
+{
+  "max_picks": 1,
+  "candidates": [
+    {"id": "A", "ev": 0.08, "variance": 0.01},
+    {"id": "B", "ev": 0.10, "variance": 0.02}
+  ],
+  "risk_aversion": 0.25,
+  "grid_size": 10,
+  "shots": 2048,
+  "seed": 7802
+}
+```
+
+The endpoint compares ideal p=1 state-vector QAOA with exact classical enumeration and classical simulated annealing on the same QUBO. It reports a solution gap against the exact optimum when a feasible sample is found.
+
+### Current resource limits
+
+- State-vector: 1–20 qubits, up to 1,000 gates, 10,000 shots, and a per-request amplitude-work budget.
+- Local QAOA: 1–12 candidate qubits, grid size 4–16, and 5,000 shots maximum.
+- Noisy channels, mid-circuit measurement/reset, and higher QAOA depth are not implemented yet.
+- This is classical simulation of quantum amplitudes, not a physical QPU. Dense state-vector memory grows exponentially; limits are deliberately conservative for the current 512 MB / 0.1 CPU Render Free instance.
+- No QPU, paid compute, or live betting is triggered automatically.
