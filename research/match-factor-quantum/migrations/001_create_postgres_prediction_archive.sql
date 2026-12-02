@@ -58,7 +58,7 @@ create table if not exists mfq.settlements (
 );
 
 create or replace function mfq.validate_prediction_insert()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = '' as $
 declare
   p_sum numeric := 0;
   p_count integer := 0;
