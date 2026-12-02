@@ -74,14 +74,14 @@ class QuantumSimulateRequest(BaseModel):
 
 class QuantumBenchmarkRequest(BaseModel):
     algorithm: str = Field(pattern="^(ghz|qft|grover)$")
-    qubits: int = Field(ge=4, le=14)
+    qubits: int = Field(ge=4, le=16)
     target: int = Field(default=0, ge=0, le=16383)
     shots: int = Field(default=256, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
 
 class DualBackendRequest(BaseModel):
-    qubits: int = Field(ge=1, le=14)
+    qubits: int = Field(ge=1, le=16)
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
@@ -177,7 +177,8 @@ def status() -> dict[str, Any]:
             "max_reads": 50,
             "max_sweeps": 2000,
             "statevector_qubits": 20,
-            "benchmark_qubits": [4, 6, 8, 10, 12, 14],
+            "benchmark_qubits": [4, 6, 8, 10, 12, 14, 16],
+            "dual_backend_qubits": 16,
             "statevector_backend": "NumPy vectorized (auto) with pure-Python fallback",
             "statevector_gates": 1000,
             "statevector_shots": 10000,
@@ -392,7 +393,7 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
 
 @app.get("/api/quantum/benchmark-suite")
 def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
-    """Run a bounded 4/6/8/10/12/14-qubit performance and correctness sweep."""
+    """Run bounded cross-backend benchmarks through 16 qubits; 16-qubit Grover is deferred."""
     if not 1 <= repeats <= 3:
         raise HTTPException(status_code=422, detail="repeats must be between 1 and 3")
     if not QUANTUM_SLOT.acquire(blocking=False):
@@ -400,8 +401,9 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
     started = __import__("time").perf_counter()
     rows = []
     try:
-        for qubits in (4, 6, 8, 10, 12, 14):
-            for algorithm in ("ghz", "qft", "grover"):
+        for qubits in (4, 6, 8, 10, 12, 14, 16):
+            algorithms = ("ghz", "qft") if qubits == 16 else ("ghz", "qft", "grover")
+            for algorithm in algorithms:
                 circuit = build_benchmark(algorithm, qubits, 0)
                 numpy_times, python_times, deltas = [], [], []
                 cross_valid = True
@@ -463,7 +465,8 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                 })
         return {
             "suite": "MFQ bounded cross-backend performance sweep",
-            "sizes": [4, 6, 8, 10, 12, 14], "algorithms": ["ghz", "qft", "grover"],
+            "sizes": [4, 6, 8, 10, 12, 14, 16], "algorithms": ["ghz", "qft", "grover"],
+            "deferred_cases": [{"qubits": 16, "algorithm": "grover", "reason": "exceeds current CPU work budget"}],
             "repeats": repeats, "cases": len(rows),
             "all_passed": all(row["passed"] for row in rows),
             "total_elapsed_seconds": round(__import__("time").perf_counter() - started, 6),
