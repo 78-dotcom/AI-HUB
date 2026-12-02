@@ -38,6 +38,6 @@ jobs:
       - name: Compile quantum service and research modules
         run: python -m compileall -q mfq_quantum_lab.py research/match-factor-quantum research/data-hub tests
       - name: Benchmark NumPy backend through 20 qubits
-        run: python research/match-factor-quantum/benchmark_statevector.py --max-qubits 20 --shots 128 --backend numpy
+        run: python research/match-factor-quantum/benchmark_statevector.py --max-qubits 20 --shots 128 --backend both
       - name: Benchmark exact solver vs simulated annealing
         run: python research/match-factor-quantum/benchmark_optimizer.py --sizes 4,8,12,16,18 --repeats 5 --reads 100 --sweeps 500
