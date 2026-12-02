@@ -34,14 +34,19 @@ The existing AI-HUB web service is on Render Free (512 MiB memory / 0.15 CPU).
 A continuously running Render Background Worker requires a separately provisioned
 worker instance and may incur charges. This change deliberately does **not** add
 a worker service to `render.yaml`, change the live service plan, or deploy
-anything. To enable hosted processing, create a Render Background Worker from
-`Dockerfile.quantum-worker` with the same `DATABASE_URL` only after
-choosing/approving the worker plan and its cost. Until then, the queue/API and
+anything. To enable hosted processing, import the optional [`render.quantum-worker.yaml`](../render.quantum-worker.yaml)
+blueprint (or create a worker manually) with the same private `DATABASE_URL`.
+The optional blueprint uses a paid Starter worker plan. It has deliberately not
+been imported or applied; do so only after choosing/approving the worker plan and
+its cost. Until then, the queue/API and
 worker are implemented in the repository but no hosted worker is running.
 
 ## Reliability notes
 
 Jobs are durable in PostgreSQL and claimed transactionally. A worker crash is detected through the heartbeat; the queue retries an abandoned
 job once and then marks it failed. Production still needs retention controls,
-alerting, and a tested backup/restore procedure. Keep the queue private,
+alerting, and a tested backup/restore procedure. The existing AI-HUB-DB is noted
+in the repository setup guide as a Render Free database scheduled to expire on
+December 4, 2026; migrate/upgrade or otherwise preserve it before that date, or
+queued jobs and account data may be lost. Keep the queue private,
 monitor failed jobs, and add retention controls before public launch.
