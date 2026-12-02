@@ -440,7 +440,12 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                         )
                         case_valid = max_expected_delta <= 1e-8
                     else:
-                        case_valid = abs(amplitudes[0]) ** 2 > 0.90
+                        target_index = circuit["target"]
+                        case_valid = (
+                            abs(amplitudes[target_index]) ** 2 > 0.90
+                            and abs(abs(amplitudes[target_index]) ** 2
+                                    - expected["success_probability"]) <= 1e-8
+                        )
                     algorithm_valid = algorithm_valid and case_valid
 
                 rows.append({
