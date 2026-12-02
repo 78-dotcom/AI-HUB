@@ -10,7 +10,7 @@ import accounts
 import web_app
 from accounts import Base, User
 from quantum_jobs import QuantumJob, validate_job_input, QuantumJobInput
-from quantum_worker import run_circuit, claim_one, finish_job
+from quantum_worker import run_circuit, claim_one, finish_job, write_heartbeat
 import quantum_lab as lab
 
 
@@ -65,6 +65,17 @@ class QuantumJobTests(unittest.TestCase):
             self.assertEqual(polled.json()["job"]["status"], "queued")
             listed = self.client.get("/api/quantum/jobs")
             self.assertEqual(len(listed.json()["jobs"]), 1)
+
+    def test_worker_heartbeat_and_status_endpoint(self):
+        write_heartbeat("worker-health-test")
+        from quantum_jobs import quantum_worker_status
+        from fastapi import Request
+        request = Request({"type": "http", "method": "GET", "path": "/", "headers": [], "query_string": b"", "server": ("test", 80), "client": ("test", 1), "scheme": "http"})
+        with patch("quantum_jobs.account_user", return_value={"id": "user-one"}):
+            import asyncio
+            status = asyncio.run(quantum_worker_status(request))
+        self.assertTrue(status["worker_online"])
+        self.assertEqual(status["queued_jobs"], 0)
 
     def test_submit_requires_individual_account(self):
         response = self.client.post("/api/quantum/jobs", json={"qubits": 2})
