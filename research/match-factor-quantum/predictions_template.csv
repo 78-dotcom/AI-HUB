@@ -1,0 +1,2 @@
+event_id,kickoff_utc,prediction_time_utc,p_home,p_draw,p_away,actual
+example-001,2026-12-03T19:00:00Z,2026-12-03T17:00:00Z,0.52,0.26,0.22,home
