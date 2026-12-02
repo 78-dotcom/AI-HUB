@@ -177,6 +177,7 @@ def status() -> dict[str, Any]:
             "max_reads": 50,
             "max_sweeps": 2000,
             "statevector_qubits": 20,
+            "benchmark_qubits": [4, 6, 8, 10, 12, 14],
             "statevector_backend": "NumPy vectorized (auto) with pure-Python fallback",
             "statevector_gates": 1000,
             "statevector_shots": 10000,
