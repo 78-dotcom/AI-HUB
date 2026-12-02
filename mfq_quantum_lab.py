@@ -196,6 +196,17 @@ def quantum_self_test() -> dict[str, Any]:
         bell_ok = set(bell["counts"]).issubset({"00", "11"}) and set(bell["counts"]) == {"00", "11"}
         checks.append({"name": "bell_entanglement", "passed": bell_ok})
 
+        noisy_relaxation = simulate_noisy_circuit(
+            1, [{"gate": "X", "target": 0}],
+            shots=64, seed=7, amplitude_damping=1.0,
+        )
+        noisy_ok = noisy_relaxation["counts"] == {"0": 64}
+        checks.append({
+            "name": "amplitude_damping_full_relaxation",
+            "passed": noisy_ok,
+            "observed_counts": noisy_relaxation["counts"],
+        })
+
         sample_candidates = [
             {"id": "A", "ev": 0.20, "variance": 0.01},
             {"id": "B", "ev": 0.10, "variance": 0.01},
