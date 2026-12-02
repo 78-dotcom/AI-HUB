@@ -80,9 +80,28 @@ class PredictionArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not in"):
             settle_prediction(self.db,pid,"draw","rule","2026-12-10T23:00:00Z","results")
 
-    def test_duplicate_prediction_id_is_immutable(self):
+    def test_baseline_and_hybrid_can_be_archived_for_same_event(self):
+        add_prediction(self.db, self.record)
+        hybrid = dict(self.record, prediction_id="p-002", model_name="hybrid",
+                      probabilities={"home": 0.55, "away": 0.45})
+        add_prediction(self.db, hybrid)
+        settle_prediction(self.db, "p-001", "home", "moneyline", 
+                          "2026-12-10T23:00:00Z", "results")
+        settle_prediction(self.db, "p-002", "home", "moneyline",
+                          "2026-12-10T23:00:00Z", "results")
+        out = str(Path(self.tmp.name) / "paired.csv")
+        self.assertEqual(export_backtest_csv(self.db, out), 2)
+        with open(out, newline="", encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual({row["model_name"] for row in rows}, {"baseline", "hybrid"})
+        self.assertEqual({row["event_id"] for row in rows}, {"nba-001"})
+
+    def test_duplicate_prediction_id_or_model_event_is_immutable(self):
         add_prediction(self.db,self.record)
         changed=dict(self.record, probabilities={"home":0.5,"away":0.5})
+        with self.assertRaises(Exception):
+            add_prediction(self.db,changed)
+        changed=dict(self.record, prediction_id="p-002")
         with self.assertRaises(Exception):
             add_prediction(self.db,changed)
 
