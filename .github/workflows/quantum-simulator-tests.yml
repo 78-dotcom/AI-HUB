@@ -29,3 +29,5 @@ jobs:
         run: python -m unittest discover -v -p "test_*.py"
       - name: Benchmark NumPy backend through 20 qubits
         run: python research/match-factor-quantum/benchmark_statevector.py --max-qubits 20 --shots 128 --backend numpy
+      - name: Benchmark exact solver vs simulated annealing
+        run: python research/match-factor-quantum/benchmark_optimizer.py --sizes 4,8,12,16,18 --repeats 3 --reads 12 --sweeps 80
