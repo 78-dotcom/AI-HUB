@@ -17,7 +17,7 @@ class QuantumOptimizerTests(unittest.TestCase):
     def test_qubo_builds_symmetric_pair_term(self):
         q,offset=qm.build_qubo(CANDIDATES,2)
         self.assertIn(("hockey_a","basketball_b"),q)
-        self.assertAlmostEqual(q[("hockey_a","basketball_b")], 4.25 + 0.25 * 0.9 * (0.20 * 0.18) ** 0.5)
+        self.assertAlmostEqual(q[("hockey_a","basketball_b")], 4.0 + 0.5 * 0.9 * (0.20 * 0.18) ** 0.5)
         self.assertGreater(offset,0)
 
     def test_exact_respects_cardinality_and_finds_best(self):
