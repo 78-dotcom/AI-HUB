@@ -129,6 +129,12 @@ Match-Factor is an authenticated module inside the AI HUB web app. Open it from 
 - The module displays provider usage headers when available. The Odds API charges credits based on requested markets and regions; the sports catalogue endpoint is free.
 - Current integration is a live-odds foundation, not yet the complete Match-Factor analysis engine or bet journal.
 
+
+### Match-Factor Quantum research prototype
+
+The experimental research engine is isolated under [research/match-factor-quantum](research/match-factor-quantum/README.md). It currently provides pre-match snapshot validation, EV/fair-odds calculations, historical scoring metrics, and a QUBO-inspired **classical** simulated-annealing shortlist. It does not yet fetch independent model probabilities or run on quantum hardware. Keep it in paper-testing until walk-forward validation supports any further use.
+
+
 ## Telegram prototype
 
 The Telegram bot remains an experimental, separate entry point. It is started with `python -m app` after setting `TELEGRAM_BOT_TOKEN`, provider credentials, and (for private use) `TELEGRAM_ALLOWED_USER_IDS`. Public bot access is disabled unless explicitly enabled with `BOT_PUBLIC_ACCESS=true`. It is not deployed by the current Render web service.
