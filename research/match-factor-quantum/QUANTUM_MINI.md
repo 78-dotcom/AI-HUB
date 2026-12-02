@@ -33,7 +33,7 @@ print(qc.probabilities())
 ~~~
 
 The NumPy engine uses complex128 amplitudes and vectorized gate operations.
-statevector() returns a read-only NumPy view to avoid an unnecessary full-size copy.
+statevector() returns a read-only NumPy view to avoid an unnecessary full-size copy. The probabilities() helper refuses to materialize more than 65,536 non-zero outcomes by default, because a large Python dictionary can consume far more RAM than the raw statevector; use measure() for sampled output or statevector() for direct array access.
 
 ## Power profiles and memory guard
 
@@ -53,7 +53,7 @@ of available system RAM; other processes and the Python runtime also need memory
 | 30 | 16 GiB | 96 GiB |
 
 Recommended starting point is 20 qubits. The default 512 MiB guard allows 22 qubits
-if requested explicitly. A 24-qubit circuit requires an explicitly larger memory
+if requested with max_qubits=24. For example, NumpyQuantumCircuit(22, max_qubits=24). A 24-qubit circuit requires an explicitly larger memory
 budget (at least 1.5 GiB by this estimate); do not use that setting on a server
 unless its RAM and other workloads have been checked. 26+ qubits are not a
 sensible full-statevector target for a small web service.
