@@ -132,6 +132,12 @@ async def submit_quantum_job(body: QuantumJobInput, request: Request) -> dict[st
     payload = validate_job_input(body)
     job_id = secrets.token_hex(16)
     with _db() as db:
+        last_seen = db.execute(select(func.max(QuantumWorkerHeartbeat.last_seen))).scalar_one()
+        if last_seen:
+            if last_seen.tzinfo is None:
+                last_seen = last_seen.replace(tzinfo=timezone.utc)
+        if not last_seen or (datetime.now(timezone.utc) - last_seen).total_seconds() >= 300:
+            raise HTTPException(status_code=503, detail="Quantum Lab worker is offline. No job was queued.")
         active = db.execute(select(func.count()).select_from(QuantumJob).where(
             QuantumJob.user_id == user["id"],
             QuantumJob.status.in_(["queued", "running"]),
