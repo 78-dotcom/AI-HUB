@@ -137,22 +137,39 @@ def dwave_qpu_solve(qubo: dict, candidate_ids: list[str], max_picks: int,
     sampler_args = {"token": token}
     if solver:
         sampler_args["solver"] = solver
-    sampler = EmbeddingComposite(DWaveSampler(**sampler_args))
     started = time.perf_counter()
-    sampleset = sampler.sample_qubo(qubo, num_reads=num_reads, label="AI-HUB Match-Factor portfolio QUBO")
-    elapsed = time.perf_counter() - started
-    feasible = sampleset.filter(lambda row: sum(int(v) for v in row.sample.values()) == max_picks)
-    if len(feasible) == 0:
-        raise RuntimeError("D-Wave returned no feasible sample with the required portfolio size")
-    best = feasible.first
-    selected = sorted(cid for cid in candidate_ids if int(best.sample.get(cid, 0)) == 1)
-    return {"backend": "dwave_qpu", "selected": selected, "feasible": True,
+    with DWaveSampler(**sampler_args) as qpu_sampler:
+        sampler = EmbeddingComposite(qpu_sampler)
+        sampleset = sampler.sample_qubo(
+            qubo, num_reads=num_reads,
+            label="AI-HUB Match-Factor portfolio QUBO"
+        )
+        # Resolve the asynchronous result before closing the QPU client.
+        sampleset.resolve()
+        elapsed = time.perf_counter() - started
+        feasible = sampleset.filter(
+            lambda row: sum(int(v) for v in row.sample.values()) == max_picks
+        )
+        if len(feasible) == 0:
+            raise RuntimeError(
+                "D-Wave returned no feasible sample with the required portfolio size"
+            )
+        best = feasible.first
+        selected = sorted(
+            cid for cid in candidate_ids if int(best.sample.get(cid, 0)) == 1
+        )
+        timing = sampleset.info.get("timing", {})
+        return {
+            "backend": "dwave_qpu", "selected": selected, "feasible": True,
             "energy": float(best.energy), "num_reads": num_reads,
             "feasible_samples": len(feasible),
-            "solver": sampleset.info.get("problem_id") or solver or "provider-selected",
+            "solver_id": getattr(qpu_sampler.solver, "id", None),
+            "problem_id": sampleset.info.get("problem_id"),
             "elapsed_seconds": round(elapsed, 3),
+            "qpu_access_time": timing.get("qpu_access_time"),
             "optimality": "quantum annealer sample; not guaranteed globally optimal",
-            "provider_timing": sampleset.info.get("timing", {})}
+            "provider_timing": timing,
+        }
 
 
 def optimize_portfolio(candidates: list[dict], max_picks: int,
