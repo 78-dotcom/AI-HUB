@@ -133,8 +133,8 @@ Three solver paths are available:
   charges.
 
 Install optional dependencies separately:
-- D-Wave: `pip install -r requirements-quantum.txt`
-- IBM QAOA: `pip install -r requirements-ibm-quantum.txt` (configure a saved IBM Quantum account or `IBM_QUANTUM_TOKEN`).
+- D-Wave: `pip install -r requirements-quantum.txt`; configure `DWAVE_API_TOKEN`.
+- IBM QAOA: `pip install -r requirements-ibm-quantum.txt`; configure a saved IBM Quantum account or `IBM_QUANTUM_TOKEN`. Optional `IBM_QUANTUM_INSTANCE` selects the service instance.
 
 Classical comparison:
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare`
@@ -145,6 +145,12 @@ QPU execution (explicitly submits a hardware job and may incur charges):
 Side-by-side exact + classical annealing + D-Wave + IBM QAOA (each hardware
 provider must be explicitly enabled and may incur charges):
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --include-dwave --include-ibm-qaoa --reads 500`
+
+Run only the IBM QAOA hardware path:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend ibm-qaoa --reads 1024 --qaoa-reps 1 --qaoa-maxiter 20`
+
+Run only the D-Wave hardware path:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend dwave-qpu --reads 500`
 
 Repeat the same small QUBO across independent classical seeds and, if enabled,
 separate hardware runs; report best/median/mean/worst energy, feasibility,
@@ -202,6 +208,7 @@ comparison, not a claim that either architecture is superior.
 Official technical references:
 - D-Wave Ocean software stack: https://sdk-docs.readthedocs.io/en/latest/ocean/stack.html
 - D-Wave Leap setup and authorization: https://docs.dwavequantum.com/en/latest/ocean/index_get_started.html
+- IBM Quantum account setup: https://qiskit.qotlabs.org/docs/guides/initialize-account
 - IBM QAOA algorithm: https://qiskit.qotlabs.org/docs/tutorials/quantum-approximate-optimization-algorithm
 - IBM Quantum Sampler V2 setup and execution: https://qiskit.qotlabs.org/docs/guides/get-started-with-sampler
 - Amazon Braket quantum hardware, simulators and hybrid jobs: https://aws.amazon.com/documentation-overview/braket/
