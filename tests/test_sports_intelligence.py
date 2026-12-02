@@ -1,0 +1,141 @@
+from pathlib import Path
+import sys
+import unittest
+
+from pydantic import ValidationError
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
+
+from sports_intelligence import (  # noqa: E402
+    SportsIntelligenceRequest,
+    build_recommendations,
+    market_comparison,
+)
+
+
+class SportsIntelligenceTests(unittest.TestCase):
+    def test_recommendations_are_limited_to_primary_plus_two_backups(self):
+        rows = [
+            {"id": "p3", "solver_votes": 2, "conservative_ev": 0.12, "upset_risk_100": 20},
+            {"id": "p1", "solver_votes": 3, "conservative_ev": 0.08, "upset_risk_100": 30},
+            {"id": "p2", "solver_votes": 2, "conservative_ev": 0.10, "upset_risk_100": 25},
+            {"id": "p4", "solver_votes": 1, "conservative_ev": 0.40, "upset_risk_100": 10},
+        ]
+        result = build_recommendations({"status": "ANALYZED", "portfolio": rows})
+
+        self.assertEqual(result["primary"]["id"], "p1")
+        self.assertEqual([row["id"] for row in result["backups"]], ["p3", "p2"])
+        self.assertEqual(len(result["backups"]), 2)
+        self.assertFalse(result["no_bet"])
+
+    def test_no_bet_has_no_primary_or_backups(self):
+        result = build_recommendations({
+            "status": "NO_BET",
+            "reason": "No candidate passed the evidence and value gates.",
+        })
+
+        self.assertIsNone(result["primary"])
+        self.assertEqual(result["backups"], [])
+        self.assertTrue(result["no_bet"])
+
+    def test_public_selector_rejects_more_than_three_picks(self):
+        candidate = {
+            "id": "nba-1",
+            "sport": "NBA",
+            "event_id": "event-1",
+            "event_start_utc": "2027-01-01T20:00:00Z",
+            "captured_at_utc": "2027-01-01T18:00:00Z",
+            "market": "moneyline",
+            "selection": "home",
+            "odds": 1.8,
+            "classical_probability": 0.62,
+        }
+        with self.assertRaises(ValidationError):
+            SportsIntelligenceRequest.model_validate({
+                "candidates": [candidate],
+                "max_picks": 4,
+            })
+
+
+    def test_no_vig_market_probability_uses_complete_outcome_set(self):
+        candidate = SportsIntelligenceRequest.model_validate({
+            "candidates": [{
+                "id": "nba-2",
+                "sport": "NBA",
+                "event_id": "event-2",
+                "event_start_utc": "2027-01-01T20:00:00Z",
+                "captured_at_utc": "2027-01-01T18:00:00Z",
+                "market": "moneyline",
+                "selection": "home",
+                "odds": 1.8,
+                "classical_probability": 0.62,
+                "market_odds": {"home": 1.8, "away": 2.2},
+                "market_bookmaker": "Pinnacle",
+                "market_source": "verified snapshot",
+            }]
+        }).candidates[0]
+        result = market_comparison(candidate)
+
+        self.assertAlmostEqual(result["market_probability_no_vig"], 0.55, places=5)
+        self.assertAlmostEqual(result["model_probability_edge_pp"], 7.0, places=2)
+        self.assertEqual(result["market_margin_method"], "proportional_normalization")
+
+    def test_market_odds_require_bookmaker_and_source_provenance(self):
+        candidate = {
+            "id": "nba-3",
+            "sport": "NBA",
+            "event_id": "event-3",
+            "event_start_utc": "2027-01-01T20:00:00Z",
+            "captured_at_utc": "2027-01-01T18:00:00Z",
+            "market": "moneyline",
+            "selection": "home",
+            "odds": 1.8,
+            "classical_probability": 0.62,
+            "market_odds": {"home": 1.8, "away": 2.2},
+        }
+        with self.assertRaises(ValidationError):
+            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+
+
+    def test_complete_six_factor_evidence_requires_two_distinct_sources(self):
+        candidate = {
+            "id": "nhl-crosscheck",
+            "sport": "NHL",
+            "event_id": "event-crosscheck",
+            "event_start_utc": "2027-01-01T20:00:00Z",
+            "captured_at_utc": "2027-01-01T18:00:00Z",
+            "market": "moneyline",
+            "selection": "home",
+            "odds": 1.8,
+            "classical_probability": 0.62,
+            "factors": {
+                "statistics_form": 8,
+                "lineups_injuries": 8,
+                "tactics_opponent": 8,
+                "motivation_psychology": 8,
+                "fatigue_schedule": 8,
+                "odds_movement": 8,
+            },
+            "upset_scenario": {
+                "opponent_scoring_routes": 4,
+                "favorite_reaction_after_conceding": 7,
+                "counterattack_vulnerability": 3,
+                "substitutions_depth": 7,
+                "favorite_not_scoring_first_risk": 4,
+            },
+            "evidence_refs": {
+                "statistics_form": "https://one-source.example/stats",
+                "lineups_injuries": "https://one-source.example/lineups",
+                "tactics_opponent": "https://one-source.example/tactics",
+                "motivation_psychology": "https://one-source.example/news",
+                "fatigue_schedule": "https://one-source.example/schedule",
+                "odds_movement": "https://one-source.example/odds",
+            },
+        }
+        with self.assertRaisesRegex(ValidationError, "two distinct source references"):
+            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+
+
+if __name__ == "__main__":
+    unittest.main()

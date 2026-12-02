@@ -240,3 +240,38 @@ recorded in each raw row. The importer cannot independently validate a legal
 license, so a human must verify the underlying terms before marking any right
 as yes. Free endpoint access is not a license to automate collection, store,
 train on, or use data in a public or commercial betting product.
+
+
+## SportAPI read-only connector (added)
+
+`research/data-hub/sportapi_adapter.py` provides bounded GET-only access through the documented `X-Api-Key` header. It supports:
+- NHL: schedule, game details, team stats, player/goalie box scores, events and play-by-play where published.
+- NBA: schedule, game details, team stats and player box scores.
+- Football: fixtures, match details, team stats, lineups and events.
+
+The adapter requires `SPORTAPI_API_KEY` in the server environment and fails closed
+when it is absent. It parses responses in memory and does not store raw payloads.
+The provider's free tier is listed as 1,000 requests/day and 7,000/month. Its
+terms permit use in apps and analysis but prohibit redistribution of raw data;
+they also warn against relying on the feed alone for betting decisions. Use it
+as one source and independently verify critical lineups, injuries, goalies,
+statistics and match status. It supplies no betting odds.
+
+The provider's published coverage does not include KHL or tennis, so those sports
+remain explicitly unsupported by this connector. Do not silently substitute NHL
+for KHL or other tennis datasets.
+
+NBA.com is deliberately not used as a betting-data source: its Terms of Use
+restrict gambling-related use of its statistics. NBA coverage here uses the
+separate SportAPI provider instead. SportScore is also excluded from monetized
+workflows because its terms prohibit commercial use.
+
+
+## Remaining sport coverage and licensing gates
+
+- **KHL:** API-SPORTS lists KHL in its hockey coverage and a free tier of 100 requests/day, but its terms state that betting-platform and mass-media use may require additional rights-holder licences. The connector is not enabled for Match-Factor until written permission is obtained. No undocumented KHL endpoint or Flashscore scraping is used.
+- **Tennis:** Live Tennis API's free tier can discover live/upcoming matches and fixtures (100 requests/day), but completed-match history, detailed statistics and odds are not included in that tier. It is not enough for the required last-10 analysis, so it is not used to generate bets. Paid access is not enabled.
+- **NBA:** SportAPI is the current free-tier pilot source for NBA data. NBA.com statistics are excluded from betting analysis because NBA.com Terms of Use Section 9 expressly prohibit gambling-related use of NBA Statistics. Do not bypass this restriction by copying the same NBA.com data through another wrapper.
+- **SportScore:** Excluded from monetized workflows because its published Terms of Use limit use to personal, non-commercial purposes and prohibit commercial use.
+
+Until an independently verified, appropriately licensed source is connected for every sport, the coordinator must show missing coverage and return NO_BET rather than filling gaps with estimates or unsupported data.
