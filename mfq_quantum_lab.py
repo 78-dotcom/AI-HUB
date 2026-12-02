@@ -406,7 +406,7 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
 
 @app.get("/api/quantum/benchmark-suite")
 def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
-    """Run bounded cross-backend benchmarks through 16 qubits; 16-qubit Grover is deferred."""
+    """Run bounded full-distribution benchmarks through 18 qubits and sparse GHZ at 20."""
     if not 1 <= repeats <= 3:
         raise HTTPException(status_code=422, detail="repeats must be between 1 and 3")
     if not QUANTUM_SLOT.acquire(blocking=False):
