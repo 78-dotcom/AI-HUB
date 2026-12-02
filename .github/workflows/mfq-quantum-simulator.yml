@@ -1,0 +1,29 @@
+name: Match-Factor QAOA simulator
+
+on:
+  push:
+    branches:
+      - feature/mfq-data-ingestion
+    paths:
+      - "research/match-factor-quantum/**"
+      - "requirements-qaoa-sim.txt"
+      - "tests/test_mfq_qaoa_statevector.py"
+      - ".github/workflows/mfq-quantum-simulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  statevector-qaoa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install optional simulator dependencies
+        run: python -m pip install -r requirements-qaoa-sim.txt
+      - name: Run QAOA statevector tests
+        run: python -m unittest tests/test_mfq_qaoa_statevector.py -v

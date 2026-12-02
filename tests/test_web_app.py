@@ -106,6 +106,16 @@ class WebAppAccessTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     web_app._extract_assistant_text(payload)
 
+    def test_quantum_lab_page_requires_individual_account(self):
+        response = self.client.get("/quantum-lab")
+        self.assertEqual(response.status_code, 401)
+
+    def test_quantum_lab_page_is_available_to_individual_account(self):
+        with patch("web_app.account_user", return_value={"id": "user-one"}):
+            response = self.client.get("/quantum-lab")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Quantum Lab", response.text)
+
     def test_chat_requires_authentication(self):
         response = self.client.post(
             "/api/chat",

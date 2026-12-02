@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from accounts import account_user, revoke_account_session, router as accounts_router
 from conversations import persist_chat, router as conversations_router
 from web.match_factor_api import router as match_factor_router
+from quantum_jobs import router as quantum_jobs_router
 
 load_dotenv()
 
@@ -36,6 +37,7 @@ app = FastAPI(title="AI HUB", version="0.2.0")
 app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(match_factor_router)
+app.include_router(quantum_jobs_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
@@ -218,6 +220,13 @@ async def index() -> FileResponse:
 async def match_factor_page(request: Request) -> FileResponse:
     require_session(request)
     return FileResponse(os.path.join(WEB_DIR, "match-factor.html"))
+
+
+@app.get("/quantum-lab")
+async def quantum_lab_page(request: Request) -> FileResponse:
+    if not account_user(request):
+        raise HTTPException(status_code=401, detail="Sign in with an individual AI HUB account to use Quantum Lab.")
+    return FileResponse(os.path.join(WEB_DIR, "quantum-lab.html"))
 
 
 @app.get("/api/health")

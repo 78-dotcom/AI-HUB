@@ -150,3 +150,14 @@ The Telegram bot remains an experimental, separate entry point. It is started wi
 7. Deliver Android and iOS clients on the shared backend.
 
 Crypto-arbitrage is not part of the built-in product scope; users choose their own tools and workflows.
+
+
+### Quantum Lab background jobs
+
+AI HUB now exposes an authenticated PostgreSQL-backed job queue for bounded
+quantum-circuit simulations. The web API accepts a validated circuit and returns
+a job ID immediately; a separate worker claims jobs transactionally, runs the
+NumPy simulator, and stores sampled results. See [docs/QUANTUM_WORKER.md](docs/QUANTUM_WORKER.md)
+for API and worker setup. The dedicated worker is **not deployed**: the current
+Render Free web instance is kept unchanged, and a separate background worker
+requires an explicitly approved paid compute plan.
