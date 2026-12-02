@@ -1,0 +1,69 @@
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
+
+from classical_engine import ClassicalCandidate, score_candidate
+
+
+class ClassicalScoringTests(unittest.TestCase):
+    def make_candidate(self):
+        return ClassicalCandidate(
+            id="pick-1",
+            sport="NHL",
+            event_id="game-1",
+            factors={
+                "statistics_form": 8,
+                "lineups_injuries": 7,
+                "tactics_opponent": 6,
+                "motivation_psychology": 8,
+                "fatigue_schedule": 7,
+                "odds_movement": 6,
+            },
+            upset_scenario={
+                "opponent_scoring_routes": 3,
+                "favorite_reaction_after_conceding": 8,
+                "counterattack_vulnerability": 2,
+                "substitutions_depth": 7,
+                "favorite_not_scoring_first_risk": 3,
+            },
+            evidence_refs={
+                "statistics_form": "last-10",
+                "lineups_injuries": "official",
+                "tactics_opponent": "scout-report",
+                "motivation_psychology": "verified",
+                "fatigue_schedule": "schedule",
+                "odds_movement": "snapshot",
+            },
+        )
+
+    def test_weighted_score_and_upset_scenario_are_separate(self):
+        result = score_candidate(self.make_candidate())
+        self.assertAlmostEqual(result["classical_score_100"], 72.5)
+        self.assertEqual(result["upset_risk_level"], "LOW")
+        self.assertIsNone(result["probability"])
+        self.assertTrue(result["evidence_complete"])
+
+    def test_missing_source_evidence_is_flagged(self):
+        candidate = self.make_candidate()
+        candidate.evidence_refs.pop("lineups_injuries")
+        result = score_candidate(candidate)
+        self.assertFalse(result["evidence_complete"])
+        self.assertEqual(result["missing_evidence"], ["lineups_injuries"])
+
+    def test_high_upset_risk_is_visible(self):
+        candidate = self.make_candidate()
+        candidate.upset_scenario.opponent_scoring_routes = 10
+        candidate.upset_scenario.favorite_reaction_after_conceding = 0
+        candidate.upset_scenario.counterattack_vulnerability = 10
+        candidate.upset_scenario.substitutions_depth = 0
+        candidate.upset_scenario.favorite_not_scoring_first_risk = 10
+        result = score_candidate(candidate)
+        self.assertEqual(result["upset_risk_level"], "HIGH")
+        self.assertGreaterEqual(result["upset_risk_100"], 60)
+
+
+if __name__ == "__main__":
+    unittest.main()
