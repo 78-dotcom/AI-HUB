@@ -34,7 +34,10 @@ def simulate_circuit_numpy(
     size = 1 << qubits
     state = np.zeros(size, dtype=np.complex128)
     state[0] = 1.0 + 0.0j
-    indices = np.arange(size, dtype=np.intp)
+    # Allocate the full index vector only for gates that need indexed masks.
+    # Single-qubit, MCZ, ORACLE and DIFFUSION-only circuits avoid this extra
+    # O(2**n) intp allocation entirely.
+    indices = None
     applied = []
 
     for position, operation in enumerate(gates):
@@ -65,6 +68,8 @@ def simulate_circuit_numpy(
                 raise ValueError("CPHASE requires a finite theta") from exc
             if not math.isfinite(theta):
                 raise ValueError("CPHASE requires a finite theta")
+            if indices is None:
+                indices = np.arange(size, dtype=np.intp)
             mask = ((indices & (1 << control)) != 0) & ((indices & (1 << target)) != 0)
             state[mask] *= complex(math.cos(theta), math.sin(theta))
         else:
@@ -76,6 +81,8 @@ def simulate_circuit_numpy(
             if control == target:
                 raise ValueError("CNOT control and target must differ")
             cmask, tmask = 1 << control, 1 << target
+            if indices is None:
+                indices = np.arange(size, dtype=np.intp)
             left = indices[((indices & cmask) != 0) & ((indices & tmask) == 0)]
             right = left | tmask
             temp = state[left].copy()
@@ -85,6 +92,8 @@ def simulate_circuit_numpy(
             control = _validate_qubit(operation.get("control"), qubits, "control")
             if control == target:
                 raise ValueError("CZ control and target must differ")
+            if indices is None:
+                indices = np.arange(size, dtype=np.intp)
             mask = (indices & (1 << control) != 0) & (indices & (1 << target) != 0)
             state[mask] *= -1.0
         elif name == "SWAP":
@@ -92,6 +101,8 @@ def simulate_circuit_numpy(
             if other == target:
                 raise ValueError("SWAP qubits must differ")
             ma, mb = 1 << target, 1 << other
+            if indices is None:
+                indices = np.arange(size, dtype=np.intp)
             left = indices[((indices & ma) == 0) & ((indices & mb) != 0)]
             right = left ^ ma ^ mb
             temp = state[left].copy()
