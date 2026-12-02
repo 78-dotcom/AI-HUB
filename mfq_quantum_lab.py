@@ -134,7 +134,7 @@ def status() -> dict[str, Any]:
         "name": "MFQ Quantum Lab",
         "version": app.version,
         "portfolio_optimizer": "QUBO",
-        "backends": ["dense_statevector", "classical_exact", "classical_simulated_annealing"],
+        "backends": ["dense_statevector", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
         "prediction_engine": "not included; inputs are supplied by the operator",
