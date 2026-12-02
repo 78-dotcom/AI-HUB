@@ -8,7 +8,9 @@ Neither engine is quantum hardware; both simulate quantum states on an ordinary 
 
 ## Pure-Python quick start
 ~~~python
-from research.match_factor_quantum.quantum_mini import QuantumCircuit
+import sys
+sys.path.insert(0, "research/match-factor-quantum")
+from quantum_mini import QuantumCircuit
 
 qc = QuantumCircuit(2).h(0).cx(0, 1)
 print(qc.draw())
@@ -24,7 +26,9 @@ python -m pip install -r requirements-quantum-mini-numpy.txt
 
 Example:
 ~~~python
-from research.match_factor_quantum.quantum_mini_numpy import NumpyQuantumCircuit
+import sys
+sys.path.insert(0, "research/match-factor-quantum")
+from quantum_mini_numpy import NumpyQuantumCircuit
 
 # Default profile: up to 20 qubits, with a 512 MiB estimated peak-memory budget.
 qc = NumpyQuantumCircuit(20)
