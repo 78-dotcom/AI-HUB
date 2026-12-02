@@ -42,26 +42,20 @@ def build_benchmark(algorithm: str, qubits: int, target: int = 0) -> dict[str, A
             gates.append({"gate": "SWAP", "target": q, "other": qubits - 1 - q})
         expected = {"type": "uniform", "probability_each": 1.0 / size}
     else:
-        # Mark one basis state, then apply Grover diffusion.
-        for q in range(qubits):
-            if not (target >> q) & 1:
-                gates.append({"gate": "X", "target": q})
-        gates.append(_mcz(qubits))
-        for q in range(qubits):
-            if not (target >> q) & 1:
-                gates.append({"gate": "X", "target": q})
-        iterations = min(23, max(1, int(math.floor(math.pi * math.sqrt(size) / 4 - 0.5))))
+        # Prepare the uniform superposition, then apply the Grover oracle and
+        # inversion-about-the-mean reflection for each optimal iteration.
+        gates.extend({"gate": "H", "target": q} for q in range(qubits))
+        theta = math.asin(1.0 / math.sqrt(size))
+        iterations = max(1, int(round(math.pi / (4.0 * theta) - 0.5)))
         for _ in range(iterations):
-            for q in range(qubits):
-                gates.append({"gate": "H", "target": q})
-            for q in range(qubits):
-                gates.append({"gate": "X", "target": q})
-            gates.append(_mcz(qubits))
-            for q in range(qubits):
-                gates.append({"gate": "X", "target": q})
-            for q in range(qubits):
-                gates.append({"gate": "H", "target": q})
-        expected = {"type": "grover", "target_state": format(target, f"0{qubits}b"), "iterations": iterations}
+            gates.append({"gate": "ORACLE", "marked_state": target})
+            gates.append({"gate": "DIFFUSION"})
+        success_probability = math.sin((2 * iterations + 1) * theta) ** 2
+        expected = {
+            "type": "grover", "target_state": format(target, f"0{qubits}b"),
+            "target_index": target, "iterations": iterations,
+            "success_probability": success_probability,
+        }
 
     if len(gates) > 1000:
         raise ValueError("benchmark circuit exceeds the 1000-gate service limit")
