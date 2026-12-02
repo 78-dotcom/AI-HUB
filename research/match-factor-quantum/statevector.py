@@ -1,4 +1,4 @@
-"""Small, genuine state-vector quantum circuit simulator (pure Python).
+"""MFQ dense state-vector simulator with optional NumPy acceleration.
 
 Qubit 0 is the least-significant bit. State amplitudes are stored in a dense
 2**n vector, so memory/time grow exponentially. This is a classical simulation
@@ -76,7 +76,7 @@ def _matrix(name: str, theta: float | None = None):
     raise ValueError(f"unsupported gate: {name}")
 
 
-def simulate_circuit(qubits: int, gates: list[dict[str, Any]],
+def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
                      shots: int = 1024, seed: int = 7802) -> dict[str, Any]:
     estimated = memory_estimate_bytes(qubits)
     if estimated > MAX_STATE_BYTES:
@@ -178,3 +178,26 @@ def simulate_circuit(qubits: int, gates: list[dict[str, Any]],
         "qubit_bit_order": "q0 is the least-significant bit (rightmost in bitstrings)",
         "hardware_qpu": False,
     }
+
+
+def simulate_circuit(
+    qubits: int,
+    gates: list[dict[str, Any]],
+    shots: int = 1024,
+    seed: int = 7802,
+    backend: str = "auto",
+) -> dict[str, Any]:
+    """Run using NumPy when available; retain an explicit pure-Python fallback."""
+    if backend not in {"auto", "numpy", "python"}:
+        raise ValueError("backend must be 'auto', 'numpy' or 'python'")
+    if backend != "python":
+        try:
+            from statevector_numpy import simulate_circuit_numpy
+        except ImportError:
+            if backend == "numpy":
+                raise ValueError("NumPy backend requested but NumPy is not installed")
+        else:
+            return simulate_circuit_numpy(qubits, gates, shots, seed)
+    result = _simulate_circuit_python(qubits, gates, shots, seed)
+    result["backend"] = "python"
+    return result
