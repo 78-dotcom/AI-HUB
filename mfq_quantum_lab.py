@@ -6,6 +6,7 @@ No quantum hardware calls are exposed by this service.
 """
 from __future__ import annotations
 
+import math
 import sys
 from threading import BoundedSemaphore
 from pathlib import Path
