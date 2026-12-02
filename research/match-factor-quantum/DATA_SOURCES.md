@@ -125,8 +125,16 @@ Three solver paths are available:
   token in `DWAVE_API_TOKEN`, an available QPU solver, and paid/credited
   access as applicable. Returned samples are filtered for the required
   portfolio cardinality; a run with no feasible sample fails closed.
+- IBM gate-model QAOA: optional QAOA circuit using Qiskit and IBM Runtime
+  Sampler V2. The QUBO is converted to an Ising Hamiltonian; COBYLA tunes
+  circuit parameters from measured samples. Requires an IBM Quantum account
+  and a real backend. Each objective evaluation submits a hardware job, so
+  this prototype is limited to 20 candidate qubits and hardware use may incur
+  charges.
 
-Install optional dependency: `pip install -r requirements-quantum.txt`.
+Install optional dependencies separately:
+- D-Wave: `pip install -r requirements-quantum.txt`
+- IBM QAOA: `pip install -r requirements-ibm-quantum.txt` (configure a saved IBM Quantum account or `IBM_QUANTUM_TOKEN`).
 
 Classical comparison:
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare`
@@ -134,9 +142,17 @@ Classical comparison:
 QPU execution (explicitly submits a hardware job and may incur charges):
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend dwave-qpu --reads 500`
 
-Side-by-side exact + classical annealing + QPU benchmark (hardware call is
-explicitly enabled):
-`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --include-dwave --reads 500`
+Side-by-side exact + classical annealing + D-Wave + IBM QAOA (each hardware
+provider must be explicitly enabled and may incur charges):
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --include-dwave --include-ibm-qaoa --reads 500`
+
+Repeat the same small QUBO across independent classical seeds and, if enabled,
+separate hardware runs; report best/median/mean/worst energy, feasibility,
+selection frequency and wall-clock time:
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --benchmark --benchmark-repeats 10 --reads 500`
+Add `--include-dwave` and/or `--include-ibm-qaoa` only when intentionally
+submitting chargeable hardware jobs. Benchmark mode requires exact enumeration
+and is therefore limited to 24 candidates.
 
 For more than 24 candidates, skip exact enumeration and compare heuristic
 solvers instead:
@@ -169,15 +185,16 @@ on small instances. Portfolio optimization is separate from event prediction.
 
 ## Quantum platform comparison and selection
 
-The first hardware adapter targets D-Wave because this portfolio problem is
-already expressed as a binary quadratic model (QUBO), which maps directly to
-quantum annealing. This is a practical first experiment, not a claim that
-annealing is superior.
+D-Wave is the direct QUBO/annealing path. IBM QAOA is the gate-model path:
+the same QUBO is converted to an Ising Hamiltonian and sampled with a
+parameterized QAOA circuit plus classical COBYLA optimization. Both are
+optional hardware adapters and must be explicitly enabled. This is a platform
+comparison, not a claim that either architecture is superior.
 
 | Platform | Hardware approach | Fit for this portfolio QUBO | Access and caveats |
 |---|---|---|---|
 | D-Wave Leap | Quantum annealing QPU; Ocean SDK also exposes classical and hybrid solvers | Direct QUBO/BQM mapping; lowest translation overhead for the current formulation | Requires Leap account, token, available solver and applicable paid/credited access. QPU samples are heuristic and may be infeasible/noisy. |
-| IBM Quantum | Gate-model QPUs; QAOA uses a parameterized circuit plus a classical optimizer | Can encode the same QUBO as an Ising Hamiltonian, but needs a QAOA circuit and iterative sampling/optimization | Requires IBM Quantum account/backend access. Circuit depth, noise, shots and queue time matter. A future adapter should use current Qiskit Runtime Sampler primitives and be tested against identical QUBO instances. |
+| IBM Quantum | Gate-model QPUs; QAOA uses a parameterized circuit plus a classical optimizer | Implemented optional adapter: QUBO-to-Ising mapping, QAOAAnsatz, COBYLA and Runtime Sampler V2 | Requires IBM Quantum account/backend access. Each optimizer evaluation submits a hardware job; circuit depth, noise, shots and queue time matter. Limited to 20 candidate qubits in this prototype. |
 | Amazon Braket | Managed access to several hardware modalities plus managed/local simulators and hybrid jobs | Useful for comparing different QPU providers and simulator baselines; QAOA/hybrid workflows are supported | AWS account, region, IAM and S3 setup; hardware, simulator and classical resources are billed separately. It is an orchestration/service layer, not a single quantum architecture. |
 | Classical exact | Enumerates all feasible subsets | Ground-truth optimum for small candidate sets | Exponential growth; current implementation capped at 24 candidates. |
 | Classical simulated annealing | Classical stochastic search | Dependency-free heuristic baseline | Not quantum computing and not evidence of quantum advantage. |
@@ -185,8 +202,8 @@ annealing is superior.
 Official technical references:
 - D-Wave Ocean software stack: https://sdk-docs.readthedocs.io/en/latest/ocean/stack.html
 - D-Wave Leap setup and authorization: https://docs.dwavequantum.com/en/latest/ocean/index_get_started.html
-- IBM QAOA algorithm: https://qiskit-community.github.io/qiskit-algorithms/stubs/qiskit_algorithms.QAOA.html
-- IBM Quantum Sampler and QPU execution: https://quantum.cloud.ibm.com/docs/en/ibm-quantum-compute/get-started-with-sampler
+- IBM QAOA algorithm: https://qiskit.qotlabs.org/docs/tutorials/quantum-approximate-optimization-algorithm
+- IBM Quantum Sampler V2 setup and execution: https://qiskit.qotlabs.org/docs/guides/get-started-with-sampler
 - Amazon Braket quantum hardware, simulators and hybrid jobs: https://aws.amazon.com/documentation-overview/braket/
 
 Future IBM and Braket adapters should not be added merely to increase the
