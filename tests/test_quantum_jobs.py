@@ -114,6 +114,19 @@ class QuantumJobTests(unittest.TestCase):
         self.assertTrue(status["worker_online"])
         self.assertEqual(status["queued_jobs"], 0)
 
+    def test_submit_enforces_per_user_active_job_limit(self):
+        from quantum_jobs import _db
+        with _db() as db:
+            for index in range(3):
+                db.add(QuantumJob(
+                    id=f"active-{index}", user_id="user-one", kind="circuit_simulation",
+                    payload={"qubits": 1, "gates": [], "shots": 8, "seed": 1},
+                    status="queued", attempts=0,
+                ))
+        with patch("quantum_jobs.account_user", return_value={"id": "user-one"}):
+            response = self.client.post("/api/quantum/jobs", json={"qubits": 1})
+        self.assertEqual(response.status_code, 429)
+
     def test_submit_requires_individual_account(self):
         response = self.client.post("/api/quantum/jobs", json={"qubits": 2})
         self.assertEqual(response.status_code, 401)
