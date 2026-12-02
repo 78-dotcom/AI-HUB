@@ -77,10 +77,16 @@ def build_qubo(candidates: list[dict], max_picks: int,
     for c in candidates:
         row = c.get("correlations", {}) or {}
         for other, value in row.items():
+            other = str(other)
             value = float(value)
+            if other not in ids or other == str(c["id"]):
+                raise ValueError("Correlation references must name a different candidate in this portfolio")
             if not math.isfinite(value) or not -1 <= value <= 1:
                 raise ValueError("Pairwise correlations must be in [-1, 1]")
-            correlations[(str(c["id"]), str(other))] = value
+            reverse = correlations.get((other, str(c["id"])))
+            if reverse is not None and not math.isclose(reverse, value, rel_tol=1e-9, abs_tol=1e-9):
+                raise ValueError("Conflicting reverse pairwise correlations were supplied")
+            correlations[(str(c["id"]), other)] = value
 
     q = {}
     n = len(candidates)
