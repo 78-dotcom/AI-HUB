@@ -18,7 +18,7 @@ except ImportError as exc:  # pragma: no cover - depends on optional extra
     ) from exc
 
 DEFAULT_MAX_QUBITS = 20
-DEFAULT_MEMORY_BUDGET_MB = 512
+DEFAULT_MEMORY_BUDGET_MB = 256
 # Conservative allowance for state, indexed copies, index arrays and temporaries.
 _ESTIMATED_BYTES_PER_AMPLITUDE = 96
 
