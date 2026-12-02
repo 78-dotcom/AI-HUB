@@ -59,3 +59,20 @@ use in any public or revenue-generating product. See `DATA_SOURCES.md`.
 See [RELEASE_READINESS.md](RELEASE_READINESS.md) for the current production
 gate register. The project is research-only until every data-rights,
 validation, model, portfolio-risk, integration and operations gate is met.
+
+
+## Quantum backends and fair benchmarking
+
+- D-Wave quantum annealing QPU: `requirements-quantum.txt`, token via
+  `DWAVE_API_TOKEN`.
+- IBM gate-model QAOA: `requirements-ibm-quantum.txt`, saved IBM Quantum account
+  or `IBM_QUANTUM_TOKEN`. Uses Qiskit QAOAAnsatz and Runtime Sampler V2.
+- Run a reproducible 10-trial classical benchmark:
+  `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --benchmark --benchmark-repeats 10`
+- Explicitly add D-Wave and/or IBM hardware with `--include-dwave` and
+  `--include-ibm-qaoa`. These submit real hardware jobs and may incur charges.
+  Do not enable until credentials, access and budget are configured.
+- The benchmark compares identical QUBO objective energy, feasibility,
+  repeated-run distribution, selection frequency and elapsed time against an
+  exact optimum for small cases. No quantum advantage is claimed; hardware
+  results are not yet available.
