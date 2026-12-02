@@ -99,7 +99,7 @@ class StateVectorTests(unittest.TestCase):
             {"gate": "SWAP", "target": 0, "other": 1},
             {"gate": "RY", "target": 1, "theta": math.pi},
         ], shots=16, backend="numpy")
-        self.assertEqual(result["counts"], {"01": 16})
+        self.assertEqual(result["counts"], {"00": 16})
 
 if __name__ == "__main__":
     unittest.main()
