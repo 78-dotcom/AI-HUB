@@ -27,6 +27,17 @@ class StateVectorTests(unittest.TestCase):
         ], shots=20)
         self.assertEqual(result["counts"], {"0": 20})
 
+    def test_ry_pi_flips_zero_to_one(self):
+        import math
+        result = simulate_circuit(1, [
+            {"gate": "RY", "target": 0, "theta": math.pi},
+        ], shots=20)
+        self.assertEqual(result["counts"], {"1": 20})
+
+    def test_rotation_requires_numeric_angle(self):
+        with self.assertRaises(ValueError):
+            simulate_circuit(1, [{"gate": "RX", "target": 0, "theta": "bad"}])
+
     def test_swap(self):
         result = simulate_circuit(2, [
             {"gate": "X", "target": 0},
