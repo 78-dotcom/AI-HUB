@@ -93,6 +93,13 @@ def sync_nhl(day, db_path):
     )
 
 def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL'):
+    if os.environ.get('FOOTBALL_DATA_USE_APPROVED', '').strip().lower() not in ('yes', 'true', '1'):
+        raise PermissionError(
+            'football-data.org ingestion is disabled until the current plan and '
+            'written terms are verified for this application and its intended '
+            'public/commercial betting use. Set FOOTBALL_DATA_USE_APPROVED=yes '
+            'only after approval is confirmed.'
+        )
     date.fromisoformat(day)
     params=urllib.parse.urlencode({'dateFrom':day,'dateTo':day,'competitions':competitions})
     url=f'https://api.football-data.org/v4/matches?{params}'
@@ -147,7 +154,8 @@ def main():
     elif a.command=='football':
         token=os.environ.get('FOOTBALL_DATA_TOKEN')
         if not token: p.error('Set FOOTBALL_DATA_TOKEN in environment; never put API tokens in source code.')
-        count=sync_football(a.date,a.db,token,a.competitions)
+        try: count=sync_football(a.date,a.db,token,a.competitions)
+        except PermissionError as exc: p.error(str(exc))
     else: count=import_normalized_csv(a.file,a.sport,a.db)
     print(f'Stored {count} events in {a.db}')
 if __name__=='__main__': main()
