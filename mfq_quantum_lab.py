@@ -430,12 +430,17 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                     )
                     numpy_times.append(result["backends"]["numpy"]["seconds"])
                     python_times.append(result["backends"]["python"]["seconds"])
-                    deltas.append(result["comparison"]["max_amplitude_absolute_delta"])
+                    amplitude_delta = result["comparison"]["max_amplitude_absolute_delta"]
+                    if amplitude_delta is not None:
+                        deltas.append(amplitude_delta)
                     cross_valid = cross_valid and result["status"] == "MATCH"
 
                     # Agreement between backends is necessary but not sufficient:
                     # validate each output against the algorithm's expected state.
-                    amplitudes = [complex(*pair) for pair in result["amplitudes"]]
+                    amplitudes = (
+                        [complex(*pair) for pair in result["amplitudes"]]
+                        if qubits <= 18 else None
+                    )
                     expected = circuit["expected"]
                     if expected["type"] == "ghz" and qubits == 20:
                         sparse = {row["state"]: row["probability"] for row in result["probabilities"]}
@@ -486,7 +491,7 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                     "passed": cross_valid and algorithm_valid,
                     "numpy_median_seconds": sorted(numpy_times)[len(numpy_times) // 2],
                     "python_median_seconds": sorted(python_times)[len(python_times) // 2],
-                    "max_amplitude_delta": max(deltas),
+                    "max_amplitude_delta": max(deltas) if deltas else None,
                 })
         return {
             "suite": "MFQ bounded cross-backend performance sweep",
