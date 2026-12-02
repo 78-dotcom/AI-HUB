@@ -109,7 +109,9 @@ def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
             state[mask] = -state[mask]
         else:
             target = _validate_qubit(operation.get("target"), qubits, "target")
-        if name in {"CNOT", "CX"}:
+        if name == "MCZ":
+            pass  # The all-controls phase flip was applied above.
+        elif name in {"CNOT", "CX"}:
             control = _validate_qubit(operation.get("control"), qubits, "control")
             if control == target:
                 raise ValueError("CNOT control and target must differ")
