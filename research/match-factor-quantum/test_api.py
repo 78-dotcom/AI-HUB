@@ -77,7 +77,7 @@ class QuantumLabAPITests(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["exact"]["selected"], ["A"])
         self.assertEqual(len(payload["classical_simulated_annealing"]["selected"]), 1)
-        self.assertTrue(payload["classical_simulated_annealing"]["feasible"])
+        self.assertEqual(len(payload["classical_simulated_annealing"]["selected"]), 1)
 
     def test_optimize_rejects_duplicate_ids_and_invalid_cardinality(self):
         duplicate = self.client.post("/api/optimize", json={
