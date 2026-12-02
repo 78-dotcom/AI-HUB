@@ -1,0 +1,44 @@
+# MFQ Quantum Lab background worker
+
+The web app submits bounded circuit-simulation jobs to the PostgreSQL-backed
+`quantum_jobs` queue. A separate worker claims jobs with PostgreSQL
+`FOR UPDATE SKIP LOCKED`, runs the NumPy statevector simulator, and stores
+sampled results. Each job is scoped to the submitting individual account.
+
+## API
+
+- `POST /api/quantum/jobs` — submit a circuit simulation (202 Accepted).
+- `GET /api/quantum/jobs/{job_id}` — poll one owned job.
+- `GET /api/quantum/jobs` — list the latest 20 jobs for the signed-in user.
+
+The preview/shared-workspace session cannot submit jobs: an individual account
+and configured `DATABASE_URL` are required. The API accepts only an allowlist
+of gates, 1–20 qubits, up to 200 gates, and 1–10,000 measurement shots. The worker
+has a 256 MiB estimated peak-memory budget for a single circuit. It returns sampled
+counts, not an exponentially large full probability dictionary.
+
+## Run a worker
+
+Build the dedicated worker image using `Dockerfile.quantum-worker` and start
+`python quantum_worker.py`. Configure `DATABASE_URL` with the same private
+PostgreSQL connection string used by the web service. Optional
+`QUANTUM_WORKER_POLL_SECONDS` defaults to 2 seconds. SIGTERM/SIGINT stops
+claiming new work and allows the current job to finish.
+
+## Render deployment and cost
+
+The existing AI-HUB web service is on Render Free (512 MiB memory / 0.15 CPU).
+A continuously running Render Background Worker requires a separately provisioned
+worker instance and may incur charges. This change deliberately does **not** add
+a worker service to `render.yaml`, change the live service plan, or deploy
+anything. To enable hosted processing, create a Render Background Worker from
+`Dockerfile.quantum-worker` with the same `DATABASE_URL` only after
+choosing/approving the worker plan and its cost. Until then, the queue/API and
+worker are implemented in the repository but no hosted worker is running.
+
+## Reliability notes
+
+Jobs are durable in PostgreSQL and claimed transactionally. A worker crash after
+claiming can leave a job in `running`; operational recovery/requeue tooling
+is still required before treating this as production-grade. Keep the queue private,
+monitor failed jobs, and add retention controls before public launch.
