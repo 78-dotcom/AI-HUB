@@ -74,6 +74,8 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertTrue(payload["all_passed"])
         self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10})
         self.assertTrue(all(row["states_compared"] == 1 << row["qubits"] for row in payload["results"]))
+        self.assertTrue(all(row["cross_validation_passed"] for row in payload["results"]))
+        self.assertTrue(all(row["algorithm_validation_passed"] for row in payload["results"]))
 
     def test_benchmark_api_algorithms_at_4_6_8_10_qubits(self):
         for qubits in (4, 6, 8, 10):
