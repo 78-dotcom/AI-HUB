@@ -101,17 +101,12 @@ def scan_sportsdataverse() -> dict[str, Any]:
         return {"source": "SportsDataverse ecosystem status", "status": "error", "error": str(exc), "metadata_only": True}
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="MFQ read-only sports source scanner")
-    parser.add_argument("--delay", type=float, default=0.4, help="delay between public API requests")
-    args = parser.parse_args()
-    if not 0 <= args.delay <= 5:
-        parser.error("--delay must be between 0 and 5 seconds")
-
-    started = datetime.now(timezone.utc).isoformat()
-    result = {
+def scan_all(delay: float = 0.4) -> dict[str, Any]:
+    if not 0 <= delay <= 5:
+        raise ValueError("delay must be between 0 and 5 seconds")
+    result: dict[str, Any] = {
         "scanner": "MFQ read-only source scanner",
-        "started_at": started,
+        "started_at": datetime.now(timezone.utc).isoformat(),
         "mode": "metadata-only",
         "payload_downloads": 0,
         "raw_data_copied": False,
@@ -122,13 +117,23 @@ def main() -> int:
     }
     for repo in REPOSITORIES:
         result["repositories"].append(scan_repo(repo))
-        time.sleep(args.delay)
+        time.sleep(delay)
     result["finished_at"] = datetime.now(timezone.utc).isoformat()
     result["repositories_ok"] = sum(x["status"] == "ok" for x in result["repositories"])
     result["repositories_failed"] = len(result["repositories"]) - result["repositories_ok"]
+    return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="MFQ read-only sports source scanner")
+    parser.add_argument("--delay", type=float, default=0.4, help="delay between public API requests")
+    args = parser.parse_args()
+    try:
+        result = scan_all(args.delay)
+    except ValueError as exc:
+        parser.error(str(exc))
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["repositories_ok"] else 1
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
