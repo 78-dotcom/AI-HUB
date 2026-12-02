@@ -1,3 +1,5 @@
+import csv
+import json
 import sys
 import tempfile
 import unittest
@@ -32,10 +34,13 @@ class PredictionArchiveTests(unittest.TestCase):
                           "2026-12-10T23:00:00Z", "official result feed")
         out = str(Path(self.tmp.name) / "export.csv")
         self.assertEqual(export_backtest_csv(self.db, out), 1)
-        content = Path(out).read_text(encoding="utf-8")
-        self.assertIn('"home":0.6', content)
-        self.assertIn('{"away":2.2,"home":1.7}', content)
-        self.assertTrue(content.rstrip().endswith(",home"))
+        with open(out, newline="", encoding="utf-8") as stream:
+            row = next(csv.DictReader(stream))
+        self.assertEqual(json.loads(row["probabilities_json"]), {"away": 0.4, "home": 0.6})
+        self.assertEqual(json.loads(row["odds_json"]), {"away": 2.2, "home": 1.7})
+        self.assertEqual(row["actual"], "home")
+        self.assertEqual(row["model_name"], "baseline")
+        self.assertEqual(row["model_version"], "0.1.0")
 
     def test_rejects_prediction_at_or_after_kickoff(self):
         bad = dict(self.record, prediction_time_utc="2026-12-10T20:00:00Z")
