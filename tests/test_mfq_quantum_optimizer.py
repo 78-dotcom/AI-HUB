@@ -15,6 +15,20 @@ CANDIDATES=[
 ]
 
 class QuantumOptimizerTests(unittest.TestCase):
+    def test_qubo_to_ising_preserves_binary_energies(self):
+        q={("a","a"):-1.2,("b","b"):-0.6,("a","b"):0.8}
+        ising=qm.qubo_to_ising(q,2.0)
+        self.assertAlmostEqual(ising["constant"],1.55)
+        self.assertAlmostEqual(ising["linear"]["a"],0.2)
+        self.assertAlmostEqual(ising["linear"]["b"],-0.1)
+        self.assertAlmostEqual(ising["quadratic"][("a","b")],0.2)
+        for a in (0,1):
+            for b in (0,1):
+                binary=-1.2*a-0.6*b+0.8*a*b+2.0
+                z_a=1-2*a; z_b=1-2*b
+                spin=ising["constant"]+ising["linear"]["a"]*z_a+ising["linear"]["b"]*z_b+ising["quadratic"][("a","b")]*z_a*z_b
+                self.assertAlmostEqual(binary,spin)
+
     def test_qubo_builds_symmetric_pair_term(self):
         q,offset=qm.build_qubo(CANDIDATES,2)
         self.assertIn(("hockey_a","basketball_b"),q)
@@ -71,6 +85,18 @@ class QuantumOptimizerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             qm.benchmark_solvers(CANDIDATES,2,repeats=0)
 
+    def test_ibm_qaoa_is_never_called_unless_explicitly_enabled(self):
+        with patch.object(qm,"ibm_qaoa_solve",side_effect=AssertionError("unexpected IBM QPU call")) as mocked:
+            qm.optimize_portfolio(CANDIDATES,2,anneal_reads=2,anneal_sweeps=10)
+        mocked.assert_not_called()
+
+    def test_ibm_qaoa_explicit_flag_adds_comparison_result(self):
+        result={"backend":"ibm_qaoa","selected":["hockey_a","tennis_c"],"energy":-0.11}
+        with patch.object(qm,"ibm_qaoa_solve",return_value=result) as mocked:
+            output=qm.optimize_portfolio(CANDIDATES,2,anneal_reads=2,anneal_sweeps=10,include_ibm_qaoa=True)
+        mocked.assert_called_once()
+        self.assertIsNotNone(output["comparison"]["exact_vs_ibm_qaoa_energy_gap"])
+
     def test_repeated_benchmark_qpu_is_opt_in(self):
         with patch.object(qm,"dwave_qpu_solve",side_effect=AssertionError("unexpected QPU call")) as mocked:
             qm.benchmark_solvers(CANDIDATES,2,repeats=2,anneal_reads=2,anneal_sweeps=10)
@@ -83,6 +109,19 @@ class QuantumOptimizerTests(unittest.TestCase):
                                         anneal_reads=2,anneal_sweeps=10,include_dwave=True)
         self.assertEqual(mocked.call_count,3)
         self.assertEqual(result["summary"]["dwave_qpu"]["runs"],3)
+
+    def test_repeated_benchmark_ibm_qaoa_is_opt_in(self):
+        with patch.object(qm,"ibm_qaoa_solve",side_effect=AssertionError("unexpected IBM QPU call")) as mocked:
+            qm.benchmark_solvers(CANDIDATES,2,repeats=2,anneal_reads=2,anneal_sweeps=10)
+        mocked.assert_not_called()
+
+    def test_repeated_benchmark_calls_ibm_qaoa_when_enabled(self):
+        result={"backend":"ibm_qaoa","selected":["hockey_a","tennis_c"],"energy":-0.125}
+        with patch.object(qm,"ibm_qaoa_solve",return_value=result) as mocked:
+            output=qm.benchmark_solvers(CANDIDATES,2,repeats=2,
+                anneal_reads=2,anneal_sweeps=10,include_ibm_qaoa=True)
+        self.assertEqual(mocked.call_count,2)
+        self.assertEqual(output["summary"]["ibm_qaoa"]["runs"],2)
 
     def test_qpu_is_never_called_unless_explicitly_enabled(self):
         with patch.object(qm,"dwave_qpu_solve",side_effect=AssertionError("unexpected QPU call")) as mocked:
