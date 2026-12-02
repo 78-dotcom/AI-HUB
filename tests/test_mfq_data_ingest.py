@@ -25,6 +25,15 @@ class DataIngestionTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             ingest.sync_nhl('2026-12-02', 'unused.sqlite')
 
+    def test_football_live_ingestion_requires_license_approval(self):
+        import os
+        previous=os.environ.pop('FOOTBALL_DATA_USE_APPROVED',None)
+        try:
+            with self.assertRaises(PermissionError):
+                ingest.sync_football('2026-12-02','unused.sqlite','dummy-token')
+        finally:
+            if previous is not None: os.environ['FOOTBALL_DATA_USE_APPROVED']=previous
+
     def test_football_normalization(self):
         row = ingest.normalize_football_match({'id': 7, 'utcDate': '2026-12-02T18:00:00Z', 'status': 'FINISHED', 'homeTeam': {'name': 'A'}, 'awayTeam': {'name': 'B'}, 'score': {'fullTime': {'home': 2, 'away': 1}}}, '2026-12-02T17:00:00+00:00')
         self.assertEqual((row['home_score'], row['away_score']), (2, 1))
