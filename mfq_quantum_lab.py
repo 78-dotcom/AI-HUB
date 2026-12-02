@@ -22,6 +22,7 @@ sys.path.insert(0, str(RESEARCH))
 sys.path.insert(0, str(DATA_HUB))
 
 from statevector import simulate_circuit  # noqa: E402
+from noise import simulate_noisy_circuit  # noqa: E402
 from quantum_optimizer import (  # noqa: E402
     build_qubo,
     exact_solve,
@@ -36,7 +37,7 @@ QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
 app = FastAPI(
     title="MFQ Quantum Lab",
-    version="0.1.0",
+    version="0.2.0",
     description=(
         "Isolated research lab with a dense state-vector quantum circuit simulator, "
         "local QAOA emulation and classical portfolio baselines. No live betting or QPU calls."
@@ -60,6 +61,15 @@ class QuantumSimulateRequest(BaseModel):
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+
+
+class NoisyQuantumRequest(BaseModel):
+    qubits: int = Field(ge=1, le=8)
+    gates: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    shots: int = Field(default=256, ge=1, le=512)
+    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+    depolarizing: float = Field(default=0.0, ge=0, le=1)
+    amplitude_damping: float = Field(default=0.0, ge=0, le=1)
 
 
 class LocalQAOARequest(BaseModel):
@@ -137,7 +147,7 @@ def status() -> dict[str, Any]:
         "name": "MFQ Quantum Lab",
         "version": app.version,
         "portfolio_optimizer": "QUBO",
-        "backends": ["dense_statevector", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
+        "backends": ["dense_statevector", "noisy_quantum_trajectories", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
         "prediction_engine": "not included; inputs are supplied by the operator",
@@ -153,6 +163,9 @@ def status() -> dict[str, Any]:
             "qaoa_candidate_qubits": 12,
             "qaoa_grid_size": 16,
             "qaoa_shots": 5000,
+            "noisy_qubits": 8,
+            "noisy_gates": 100,
+            "noisy_shots": 512,
         },
     }
 
@@ -182,6 +195,17 @@ def quantum_self_test() -> dict[str, Any]:
         )
         bell_ok = set(bell["counts"]).issubset({"00", "11"}) and set(bell["counts"]) == {"00", "11"}
         checks.append({"name": "bell_entanglement", "passed": bell_ok})
+
+        noisy_relaxation = simulate_noisy_circuit(
+            1, [{"gate": "X", "target": 0}],
+            shots=64, seed=7, amplitude_damping=1.0,
+        )
+        noisy_ok = noisy_relaxation["counts"] == {"0": 64}
+        checks.append({
+            "name": "amplitude_damping_full_relaxation",
+            "passed": noisy_ok,
+            "observed_counts": noisy_relaxation["counts"],
+        })
 
         sample_candidates = [
             {"id": "A", "ev": 0.20, "variance": 0.01},
@@ -256,6 +280,26 @@ def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
             ),
         }
     except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
+
+
+@app.post("/api/quantum/noisy-simulate")
+def quantum_noisy_simulate(request: NoisyQuantumRequest) -> dict[str, Any]:
+    """Run a bounded noisy-circuit Monte-Carlo trajectory simulation."""
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
+    try:
+        return simulate_noisy_circuit(
+            qubits=request.qubits,
+            gates=request.gates,
+            shots=request.shots,
+            seed=request.seed,
+            depolarizing=request.depolarizing,
+            amplitude_damping=request.amplitude_damping,
+        )
+    except (ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         QUANTUM_SLOT.release()
