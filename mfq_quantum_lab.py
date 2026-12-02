@@ -298,6 +298,10 @@ def optimize(request: OptimizeRequest) -> dict[str, Any]:
     ids = [str(c["id"]) for c in candidates]
     if len(set(ids)) != len(ids):
         raise HTTPException(status_code=422, detail="candidate IDs must be unique")
+    # Keep classical portfolio optimization within the same single-job budget
+    # as state-vector and QAOA work on the small Render instance.
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum/optimization engine is busy; retry shortly")
     try:
         qubo, offset = build_qubo(
             candidates,
@@ -326,6 +330,8 @@ def optimize(request: OptimizeRequest) -> dict[str, Any]:
         }
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
 
 
 @app.post("/api/evaluate")
