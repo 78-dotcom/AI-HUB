@@ -65,6 +65,7 @@ declare
   src jsonb;
   src_time timestamptz;
 begin
+  new.created_at_utc := clock_timestamp();
   if new.created_at_utc >= new.kickoff_utc then
     raise exception 'Backfilled predictions are prohibited: write must occur before kickoff';
   end if;
@@ -88,7 +89,7 @@ begin
     if jsonb_typeof(src) <> 'object'
        or coalesce(src->>'name','') = ''
        or coalesce(src->>'captured_at_utc','') = ''
-       or src->'rights_verified' <> 'true'::jsonb then
+       or coalesce(src->'rights_verified', 'null'::jsonb) <> 'true'::jsonb then
       raise exception 'Each source requires name, captured_at_utc and rights_verified=true';
     end if;
     begin
@@ -111,6 +112,7 @@ declare
   item record;
   outcome_count integer := 0;
 begin
+  new.created_at_utc := clock_timestamp();
   select * into pred from mfq.predictions where prediction_id = new.prediction_id;
   if not found then raise exception 'Unknown prediction_id'; end if;
   if new.created_at_utc >= pred.kickoff_utc or new.captured_at_utc >= pred.kickoff_utc then
@@ -143,8 +145,8 @@ declare
 begin
   select * into pred from mfq.predictions where prediction_id = new.prediction_id;
   if not found then raise exception 'Unknown prediction_id'; end if;
-  if new.settled_at_utc < pred.kickoff_utc then
-    raise exception 'Settlement cannot precede kickoff';
+  if new.settled_at_utc < pred.kickoff_utc or new.settled_at_utc > clock_timestamp() + interval '30 seconds' then
+    raise exception 'Settlement timestamp must be after kickoff and not in the future';
   end if;
   if not (pred.probabilities ? new.actual) then
     raise exception 'Settlement outcome is not present in the prediction';
