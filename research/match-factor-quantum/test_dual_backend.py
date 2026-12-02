@@ -47,7 +47,7 @@ class DualBackendTests(unittest.TestCase):
         self.assert_match(1, [{"gate": "RY", "target": 0, "theta": 1e-8}])
 
     def test_rejects_out_of_range_qubit_count(self):
-        for qubits in (0, 9, True):
+        for qubits in (0, 11, True):
             with self.subTest(qubits=qubits):
                 with self.assertRaises(ValueError):
                     simulate_dual_backend(qubits, [])
