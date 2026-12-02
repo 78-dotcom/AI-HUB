@@ -72,6 +72,17 @@ class QuantumOptimizerTests(unittest.TestCase):
         bad=[dict(CANDIDATES[0],correlations={"x":1.5}),CANDIDATES[1]]
         with self.assertRaises(ValueError): qm.build_qubo(bad,1)
 
+    def test_rejects_unknown_correlation_target(self):
+        bad=[dict(CANDIDATES[0],correlations={"not_in_portfolio":0.2})]
+        with self.assertRaises(ValueError): qm.build_qubo(bad,1)
+
+    def test_rejects_conflicting_reverse_correlations(self):
+        bad=[
+            {"id":"a","ev":0.1,"variance":0.1,"correlations":{"b":0.2}},
+            {"id":"b","ev":0.1,"variance":0.1,"correlations":{"a":0.8}},
+        ]
+        with self.assertRaises(ValueError): qm.build_qubo(bad,1)
+
     def test_rejects_duplicate_ids(self):
         bad=[CANDIDATES[0],dict(CANDIDATES[1],id="hockey_a")]
         with self.assertRaises(ValueError): qm.build_qubo(bad,1)
