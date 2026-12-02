@@ -8,7 +8,7 @@ It runs only when a push commit message contains `[live-benchmark]`, or when man
 
 The suite now contains 20 algorithm/register combinations: GHZ, QFT and Grover at 4, 6, 8, 10, 12 and 14 qubits, plus GHZ and QFT at 16 qubits. The 16-qubit Grover case remains deferred because it exceeds the current CPU work budget. Each included case is repeated three times (60 executions total). The report includes per-backend median CPU times, maximum amplitude deviation, algorithm validation, and total elapsed time.
 
-A successful workflow validates all 18 cases and stores the JSON report as a 30-day artifact. This is a measurement of the deployed Render instance, not the GitHub runner. The two simulator backends execute sequentially on the same Render CPU.
+A successful workflow validates all 20 cases and stores the JSON report as a 30-day artifact. This is a measurement of the deployed Render instance, not the GitHub runner. The two simulator backends execute sequentially on the same Render CPU.
 
 The benchmark is bounded and serialized by the service's quantum-job semaphore. If another quantum job is active, the endpoint returns HTTP 429 and the workflow retries. Before measuring, the workflow waits for `/api/status` to advertise the new benchmark register sizes, preventing a race against an older still-live deployment.
 
