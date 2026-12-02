@@ -27,6 +27,7 @@ from quantum_optimizer import (  # noqa: E402
 )
 from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
+from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -70,6 +71,43 @@ def scan_data_sources() -> dict[str, Any]:
         return scan_all(delay=0.4)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Source scan failed: {exc}") from exc
+
+
+@app.get("/api/read/nhl/schedule/{day}")
+def read_nhl_schedule(day: str) -> dict[str, Any]:
+    """Fetch one NHL schedule date transiently; no raw payload is persisted."""
+    try:
+        return {"source": "NHL public web API", "mode": "read-only-transient", "data": schedule(day)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/read/nhl/scores/{day}")
+def read_nhl_scores(day: str) -> dict[str, Any]:
+    """Fetch one NHL scores date transiently; no raw payload is persisted."""
+    try:
+        return {"source": "NHL public web API", "mode": "read-only-transient", "data": scores(day)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/read/nhl/game/{game_id}/{kind}")
+def read_nhl_game(game_id: int, kind: str) -> dict[str, Any]:
+    """Fetch a single NHL boxscore, play-by-play or landing page in memory."""
+    try:
+        return {
+            "source": "NHL public web API",
+            "mode": "read-only-transient",
+            "data": game_data(game_id, kind),
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.get("/api/status")
