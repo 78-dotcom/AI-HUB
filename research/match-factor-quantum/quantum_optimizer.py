@@ -19,6 +19,33 @@ import time
 from pathlib import Path
 
 
+def effective_cardinality_penalty(candidates: list[dict],
+                                  risk_aversion: float = 0.25,
+                                  requested_penalty: float = 2.0) -> float:
+    """Choose a penalty larger than the full possible base-objective range.
+
+    This makes every global QUBO minimizer satisfy the exact-K constraint,
+    rather than relying on an arbitrary fixed penalty that might be too small
+    for unusually large EV/variance/covariance inputs.
+    """
+    base_range_bound = sum(
+        abs(-float(c["ev"]) + risk_aversion * float(c.get("variance", 0.0)))
+        for c in candidates
+    )
+    for i, current in enumerate(candidates):
+        for other in candidates[i + 1:]:
+            rho = (current.get("correlations", {}) or {}).get(
+                str(other["id"]),
+                (other.get("correlations", {}) or {}).get(str(current["id"]), 0.0)
+            )
+            covariance = float(rho) * math.sqrt(
+                float(current.get("variance", 0.0)) *
+                float(other.get("variance", 0.0))
+            )
+            base_range_bound += abs(2.0 * risk_aversion * covariance)
+    return max(float(requested_penalty), base_range_bound + 1.0)
+
+
 def build_qubo(candidates: list[dict], max_picks: int,
                risk_aversion: float = 0.25,
                cardinality_penalty: float = 2.0) -> tuple[dict, float]:
@@ -57,16 +84,19 @@ def build_qubo(candidates: list[dict], max_picks: int,
 
     q = {}
     n = len(candidates)
-    offset = cardinality_penalty * max_picks * max_picks
+    penalty = effective_cardinality_penalty(
+        candidates, risk_aversion, cardinality_penalty
+    )
+    offset = penalty * max_picks * max_picks
     for i, c in enumerate(candidates):
         cid = str(c["id"])
         variance = float(c.get("variance", 0.0))
-        q[(cid, cid)] = -float(c["ev"]) + risk_aversion * variance + cardinality_penalty * (1 - 2 * max_picks)
+        q[(cid, cid)] = -float(c["ev"]) + risk_aversion * variance + penalty * (1 - 2 * max_picks)
         for j in range(i + 1, n):
             other = str(candidates[j]["id"])
             rho = correlations.get((cid, other), correlations.get((other, cid), 0.0))
             cov = rho * math.sqrt(variance * float(candidates[j].get("variance", 0.0)))
-            q[(cid, other)] = 2 * risk_aversion * cov + 2 * cardinality_penalty
+            q[(cid, other)] = 2 * risk_aversion * cov + 2 * penalty
     return q, offset
 
 
@@ -328,7 +358,11 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
     energy_by_backend = {r["backend"]: r["energy"] for r in results}
     return {"problem": "risk_adjusted_bet_portfolio_selection",
             "candidate_count": len(candidates), "max_picks": max_picks,
-            "risk_aversion": risk_aversion, "qubo_offset": offset,
+            "risk_aversion": risk_aversion,
+            "cardinality_penalty_used": effective_cardinality_penalty(
+                candidates, risk_aversion, cardinality_penalty
+            ),
+            "qubo_offset": offset,
             "results": results,
             "comparison": {
                 "exact_vs_annealing_energy_gap":
@@ -427,6 +461,9 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
         "benchmark": "repeated_identical_qubo_solver_comparison",
         "candidate_count": len(candidates),
         "max_picks": max_picks,
+        "cardinality_penalty_used": effective_cardinality_penalty(
+            candidates, risk_aversion, 2.0
+        ),
         "repeats": repeats,
         "exact": {**exact, "wall_clock_seconds": round(exact_wall, 6)},
         "summary": summary,
