@@ -47,6 +47,15 @@ class PredictionArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "strictly before"):
             add_prediction(self.db, bad)
 
+    def test_rejects_backfilled_prediction_after_event_started(self):
+        bad = dict(self.record, kickoff_utc="2020-01-01T20:00:00Z",
+                   prediction_time_utc="2020-01-01T18:00:00Z",
+                   data_sources=[{"name":"old-feed",
+                       "captured_at_utc":"2020-01-01T17:50:00Z",
+                       "rights_verified":True}])
+        with self.assertRaisesRegex(ValueError, "Backfilled predictions"):
+            add_prediction(self.db, bad)
+
     def test_rejects_source_captured_after_prediction(self):
         bad = dict(self.record, data_sources=[{"name":"late",
             "captured_at_utc":"2026-12-10T18:01:00Z", "rights_verified":True}])
