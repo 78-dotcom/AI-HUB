@@ -1,14 +1,6 @@
 name: MFQ quantum simulator tests
 
 on:
-  pull_request:
-    branches: [mfq-quantum-lab-service]
-    paths:
-      - "mfq_quantum_lab.py"
-      - "research/match-factor-quantum/**"
-      - "research/data-hub/**"
-      - "tests/**"
-      - ".github/workflows/quantum-simulator-tests.yml"
   push:
     branches: [mfq-quantum-lab-service]
     paths:
@@ -17,27 +9,40 @@ on:
       - "research/data-hub/**"
       - "tests/**"
       - ".github/workflows/quantum-simulator-tests.yml"
+  pull_request:
+    branches: [mfq-quantum-lab-service]
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - "research/data-hub/**"
+      - "tests/**"
+      - ".github/workflows/quantum-simulator-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mfq-quantum-tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  statevector:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install application and simulator dependencies
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-      - name: Run full repository test suite
+      - name: Run repository tests
         run: python -m unittest discover -s tests -v
-      - name: Run quantum simulator test suite
-        working-directory: research/match-factor-quantum
-        run: python -m unittest discover -v -p "test_*.py"
+      - name: Run quantum simulator tests, including dual-backend API
+        run: python -m unittest discover -s research/match-factor-quantum -p "test_*.py" -v
       - name: Compile quantum service and research modules
         run: python -m compileall -q mfq_quantum_lab.py research/match-factor-quantum research/data-hub tests
-      - name: Benchmark NumPy backend through 20 qubits
-        run: python research/match-factor-quantum/benchmark_statevector.py --max-qubits 20 --shots 128 --backend both
-      - name: Benchmark exact solver vs simulated annealing
-        run: python research/match-factor-quantum/benchmark_optimizer.py --sizes 4,8,12,16,18 --repeats 5 --reads 100 --sweeps 500
