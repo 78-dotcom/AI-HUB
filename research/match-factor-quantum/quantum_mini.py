@@ -94,7 +94,7 @@ class QuantumCircuit:
         for i in range(len(state)):
             abit, bbit = bool(i & ba), bool(i & bb)
             if name == "cx" and abit and not bbit:
-                j = i ^ ba ^ bb; state[i], state[j] = state[j], state[i]
+                j = i ^ bb; state[i], state[j] = state[j], state[i]
             elif name == "cz" and abit and bbit: state[i] = -state[i]
             elif name == "swap" and abit and not bbit:
                 j = i ^ ba ^ bb; state[i], state[j] = state[j], state[i]
