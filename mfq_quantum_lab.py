@@ -388,6 +388,56 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
         QUANTUM_SLOT.release()
 
 
+
+@app.get("/api/quantum/benchmark-suite")
+def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
+    """Run a bounded 4/6/8/10-qubit performance and correctness sweep."""
+    if not 1 <= repeats <= 3:
+        raise HTTPException(status_code=422, detail="repeats must be between 1 and 3")
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
+    started = __import__("time").perf_counter()
+    rows = []
+    try:
+        for qubits in (4, 6, 8, 10):
+            for algorithm in ("ghz", "qft", "grover"):
+                circuit = build_benchmark(algorithm, qubits, 0)
+                numpy_times, python_times, deltas = [], [], []
+                valid = True
+                for repeat in range(repeats):
+                    result = simulate_dual_backend(
+                        qubits=qubits, gates=circuit["gates"], shots=32,
+                        seed=7802 + repeat, include_amplitudes=True,
+                    )
+                    numpy_times.append(result["backends"]["numpy"]["seconds"])
+                    python_times.append(result["backends"]["python"]["seconds"])
+                    deltas.append(result["comparison"]["max_amplitude_absolute_delta"])
+                    valid = valid and result["status"] == "MATCH"
+                rows.append({
+                    "algorithm": algorithm, "qubits": qubits,
+                    "gate_count": len(circuit["gates"]),
+                    "states_compared": 1 << qubits,
+                    "repeats": repeats, "passed": valid,
+                    "numpy_median_seconds": sorted(numpy_times)[len(numpy_times) // 2],
+                    "python_median_seconds": sorted(python_times)[len(python_times) // 2],
+                    "max_amplitude_delta": max(deltas),
+                })
+        return {
+            "suite": "MFQ bounded cross-backend performance sweep",
+            "sizes": [4, 6, 8, 10], "algorithms": ["ghz", "qft", "grover"],
+            "repeats": repeats, "cases": len(rows),
+            "all_passed": all(row["passed"] for row in rows),
+            "total_elapsed_seconds": round(__import__("time").perf_counter() - started, 6),
+            "results": rows,
+            "hardware_qpu": False,
+            "note": "CPU timings are measured on this Render instance; both backends run sequentially.",
+        }
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
+
+
 @app.post("/api/quantum/dual-backend")
 def quantum_dual_backend(request: DualBackendRequest) -> dict[str, Any]:
     """Cross-validate NumPy and pure-Python state-vector engines on one circuit."""
