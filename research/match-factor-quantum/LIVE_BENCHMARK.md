@@ -1,0 +1,13 @@
+# MFQ live Render benchmark
+
+The live benchmark is intentionally separate from the fast unit-test workflow.
+
+It runs only when a push commit message contains `[live-benchmark]`, or when manually dispatched from GitHub Actions. It calls the deployed Render service at:
+
+`GET /api/quantum/benchmark-suite?repeats=3`
+
+The suite contains 12 algorithm/register combinations (GHZ, QFT and Grover at 4, 6, 8 and 10 qubits), each repeated three times. The report includes per-backend median CPU times, maximum amplitude deviation, algorithm validation, and total elapsed time.
+
+A successful workflow validates all 12 cases and stores the JSON report as a 30-day artifact. This is a measurement of the deployed Render instance, not the GitHub runner. The two simulator backends execute sequentially on the same Render CPU.
+
+The benchmark is bounded and serialized by the service's quantum-job semaphore. If another quantum job is active, the endpoint returns HTTP 429 and the workflow retries.
