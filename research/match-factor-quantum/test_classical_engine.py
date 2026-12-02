@@ -55,6 +55,12 @@ class ClassicalScoringTests(unittest.TestCase):
         self.assertFalse(result["evidence_complete"])
         self.assertEqual(result["missing_evidence"], ["lineups_injuries"])
 
+    def test_post_start_snapshot_is_rejected(self):
+        data = self.make_candidate().model_dump()
+        data["captured_at_utc"] = "2026-12-03T19:00:00Z"
+        with self.assertRaises(ValueError):
+            ClassicalCandidate(**data)
+
     def test_high_upset_risk_is_visible(self):
         candidate = self.make_candidate()
         candidate.upset_scenario.opponent_scoring_routes = 10
