@@ -116,6 +116,86 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertFalse(payload["local_qaoa_statevector"]["hardware_qpu"])
         self.assertEqual(payload["exact_classical"]["selected"], ["A"])
 
+    def test_classical_scoring_endpoint_returns_weighted_score_not_probability(self):
+        response = self.client.post("/api/classical/score", json={"candidates": [{
+            "id": "score-1",
+            "sport": "NHL",
+            "event_id": "game-1",
+            "factors": {
+                "statistics_form": 8, "lineups_injuries": 8,
+                "tactics_opponent": 8, "motivation_psychology": 8,
+                "fatigue_schedule": 8, "odds_movement": 8,
+            },
+            "upset_scenario": {
+                "opponent_scoring_routes": 3,
+                "favorite_reaction_after_conceding": 8,
+                "counterattack_vulnerability": 3,
+                "substitutions_depth": 8,
+                "favorite_not_scoring_first_risk": 3,
+            },
+            "evidence_refs": {
+                "statistics_form": "last-10",
+                "lineups_injuries": "official",
+                "tactics_opponent": "scout",
+                "motivation_psychology": "verified",
+                "fatigue_schedule": "schedule",
+                "odds_movement": "snapshot",
+            },
+        }]})
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["candidates"][0]
+        self.assertEqual(result["classical_score_100"], 80.0)
+        self.assertIsNone(result["probability"])
+        self.assertTrue(result["evidence_complete"])
+
+    def test_hybrid_endpoint_requires_classical_evidence_and_positive_ev(self):
+        candidate = {
+            "id": "hybrid-1", "sport": "NHL", "event_id": "game-1",
+            "market": "moneyline", "selection": "home", "odds": 2.0,
+            "classical_probability": 0.60, "probability_uncertainty": 0.02,
+            "variance": 0.01,
+            "factors": {
+                "statistics_form": 8, "lineups_injuries": 8,
+                "tactics_opponent": 8, "motivation_psychology": 8,
+                "fatigue_schedule": 8, "odds_movement": 8,
+            },
+            "upset_scenario": {
+                "opponent_scoring_routes": 3,
+                "favorite_reaction_after_conceding": 8,
+                "counterattack_vulnerability": 3,
+                "substitutions_depth": 8,
+                "favorite_not_scoring_first_risk": 3,
+            },
+            "evidence_refs": {
+                "statistics_form": "last-10",
+                "lineups_injuries": "official",
+                "tactics_opponent": "scout",
+                "motivation_psychology": "verified",
+                "fatigue_schedule": "schedule",
+                "odds_movement": "snapshot",
+            },
+        }
+        response = self.client.post("/api/hybrid/analyze", json={
+            "candidates": [candidate], "max_picks": 1,
+            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+            "qaoa_shots": 128, "seed": 17,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["status"], "ANALYZED")
+        self.assertEqual(len(payload["portfolio"]), 1)
+        self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
+        self.assertFalse(payload["hardware_qpu"])
+
+        candidate["evidence_refs"].pop("lineups_injuries")
+        incomplete = self.client.post("/api/hybrid/analyze", json={
+            "candidates": [candidate], "max_picks": 1,
+            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+            "qaoa_shots": 128, "seed": 17,
+        })
+        self.assertEqual(incomplete.status_code, 200, incomplete.text)
+        self.assertEqual(incomplete.json()["status"], "NO_BET")
+
     def test_busy_engine_returns_429(self):
         with patch.object(mfq_quantum_lab, "QUANTUM_SLOT", BusySlot()):
             response = self.client.post("/api/quantum/simulate", json={
