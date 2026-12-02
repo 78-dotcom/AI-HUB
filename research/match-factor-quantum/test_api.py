@@ -200,6 +200,41 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(incomplete.status_code, 200, incomplete.text)
         self.assertEqual(incomplete.json()["status"], "NO_BET")
 
+    def test_classical_probability_endpoint_supports_all_five_sports(self):
+        base = {
+            "event_id": "probability-test",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
+            "iterations": 1000,
+            "seed": 12,
+        }
+        cases = [
+            ("NHL", {"home_rate": 3.1, "away_rate": 2.7}),
+            ("KHL", {"home_rate": 2.8, "away_rate": 2.2}),
+            ("FOOTBALL", {"home_rate": 1.6, "away_rate": 1.1}),
+            ("NBA", {"home_mean": 112, "away_mean": 108}),
+            ("TENNIS", {"player1_serve_point_win": 0.65, "player2_serve_point_win": 0.62}),
+        ]
+        for sport, parameters in cases:
+            response = self.client.post("/api/classical/probability", json={
+                **base, "sport": sport, **parameters,
+            })
+            self.assertEqual(response.status_code, 200, f"{sport}: {response.text}")
+            payload = response.json()
+            self.assertEqual(payload["sport"], sport)
+            self.assertIn("probabilities", payload)
+            self.assertAlmostEqual(sum(payload["probabilities"].values()), 1.0, delta=0.02)
+
+    def test_classical_probability_rejects_post_start_snapshot(self):
+        response = self.client.post("/api/classical/probability", json={
+            "sport": "NHL", "event_id": "late",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-03T19:00:00Z",
+            "home_rate": 3.0, "away_rate": 2.5,
+            "iterations": 1000,
+        })
+        self.assertEqual(response.status_code, 422)
+
     def test_busy_engine_returns_429(self):
         with patch.object(mfq_quantum_lab, "QUANTUM_SLOT", BusySlot()):
             response = self.client.post("/api/quantum/simulate", json={
