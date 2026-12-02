@@ -170,6 +170,14 @@ def quantum_self_test() -> dict[str, Any]:
             1, [{"gate": "H", "target": 0}], shots=512, seed=7
         )
         h_probs = {row["state"]: row["probability"] for row in hadamard["probabilities"]}
+        import numpy as np
+        backend_ok = hadamard.get("backend") == "numpy"
+        checks.append({
+            "name": "numpy_backend_selected",
+            "passed": backend_ok,
+            "backend": hadamard.get("backend"),
+            "numpy_version": np.__version__,
+        })
         h_ok = (
             abs(h_probs.get("0", 0.0) - 0.5) < 1e-10
             and abs(h_probs.get("1", 0.0) - 0.5) < 1e-10
