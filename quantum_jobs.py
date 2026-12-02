@@ -132,6 +132,12 @@ async def submit_quantum_job(body: QuantumJobInput, request: Request) -> dict[st
     payload = validate_job_input(body)
     job_id = secrets.token_hex(16)
     with _db() as db:
+        active = db.execute(select(func.count()).select_from(QuantumJob).where(
+            QuantumJob.user_id == user["id"],
+            QuantumJob.status.in_(["queued", "running"]),
+        )).scalar_one()
+        if active >= 3:
+            raise HTTPException(status_code=429, detail="You already have three active Quantum Lab jobs.")
         db.add(QuantumJob(
             id=job_id, user_id=user["id"], kind="circuit_simulation",
             payload=payload, status="queued", attempts=0,
