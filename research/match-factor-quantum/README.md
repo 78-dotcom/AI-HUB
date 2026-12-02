@@ -138,3 +138,45 @@ The endpoint compares ideal p=1 state-vector QAOA with exact classical enumerati
 - Noisy channels, mid-circuit measurement/reset, and higher QAOA depth are not implemented yet.
 - This is classical simulation of quantum amplitudes, not a physical QPU. Dense state-vector memory grows exponentially; limits are deliberately conservative for the current 512 MB / 0.1 CPU Render Free instance.
 - No QPU, paid compute, or live betting is triggered automatically.
+
+
+## Integrated Match-Factor classical + hybrid API
+
+The Render service exposes one paired decision flow for NHL, NBA, KHL, football and tennis:
+
+1. `POST /api/classical/score` computes the user's six-factor diagnostic score:
+   statistics/form 25, lineups/injuries 20, tactics/opponent 15,
+   motivation/psychology 20, fatigue/schedule 10, odds movement 10.
+   Each factor is rated 0–10 and must have an evidence reference. It also
+   calculates an explicit favorite-loss scenario score covering opponent
+   scoring routes, reaction after conceding, counterattack vulnerability,
+   bench depth and the risk of not scoring first.
+2. `POST /api/hybrid/analyze` accepts the same six-factor evidence and
+   upset-scenario inputs together with a separately calibrated
+   sport/market probability, timestamped odds, uncertainty, variance and
+   correlations. A candidate is eligible only when its six-factor evidence
+   is complete and its conservative EV is positive.
+3. Eligible candidates enter one shared QUBO portfolio across all five sports.
+   Exact enumeration, classical simulated annealing and local state-vector
+   QAOA are compared on the same objective. The API reports solver agreement,
+   disagreement and coverage; no forced pick is produced.
+
+Important: the 0–100 classical score is a diagnostic score, **not a probability**.
+The QAOA layer does not change or generate match probabilities. No probabilities
+are inferred from incomplete data. The probability still must come from an
+independently calibrated sport/market model; current Render deployment does
+not automatically collect and calculate all live five-sport features, lineups,
+injuries, goalie confirmations or bookmaker odds.
+
+### Endpoints
+
+- `GET /health` — service readiness.
+- `GET /api/status` — active capabilities and hard limits.
+- `GET /api/quantum/self-test` — deterministic simulator/QAOA smoke test.
+- `POST /api/classical/score` — six-factor score and favorite-loss diagnostics.
+- `POST /api/hybrid/analyze` — joint evidence gate, conservative-EV gate and portfolio solver comparison.
+- `POST /api/quantum/simulate` — bounded ideal state-vector simulation.
+- `POST /api/quantum/qaoa` — QAOA experiment against classical baselines.
+
+The system remains research/paper-only. No live bet execution, no real QPU job,
+no claim of quantum advantage and no production betting recommendation is enabled.
