@@ -91,6 +91,53 @@ snapshot, if one exists. Review pushes, voids, retirements, dead heats, overtime
 rules and Asian-market settlement manually; this first version deliberately
 supports simple mutually-exclusive outcomes only.
 
+## PostgreSQL / Supabase backing schema
+
+A persistent PostgreSQL schema has been provisioned in the existing Supabase
+Free project. The migration source is versioned in
+`research/match-factor-quantum/migrations/`:
+
+1. `001_create_postgres_prediction_archive.sql`
+2. `002_harden_mfq_trigger_function_search_path.sql`
+
+It creates the private `mfq` schema with three tables:
+`predictions`, `odds_snapshots`, and `settlements`. RLS is enabled on all
+three tables. No policies or grants are provided to `anon` or
+`authenticated`; only the server-side `service_role` receives schema/table
+access. Never expose a service-role key in a browser, mobile client, public
+repository, or logs.
+
+Database triggers enforce append-only records, pre-kickoff prediction and odds
+writes, valid probability distributions, matching complete odds outcomes,
+source provenance with explicit `rights_verified=true`, and settlement only
+after kickoff. Trigger functions use a fixed empty search path and are not
+directly executable by public client roles.
+
+The migration was applied to the connected Supabase project and verified:
+all three tables exist with RLS enabled; the two migrations are recorded.
+A transaction-level smoke test inserted a valid prediction and odds snapshot,
+then verified rejection of a prediction update, invalid probability sum,
+mismatched odds outcomes, and a pre-kickoff settlement. The test transaction
+was rolled back; the database contains no test records.
+
+**API integration:** an authenticated FastAPI adapter is implemented in
+`archive_api.py` and mounted at `/api/archive` by `mfq_quantum_lab.py`.
+It provides protected status, prediction, odds and settlement endpoints.
+It fails closed unless both `MFQ_ARCHIVE_DATABASE_URL` and
+`MFQ_ARCHIVE_API_KEY` are configured as private server environment variables.
+The API has not yet been enabled in Render, and no live writes have been made.
+
+Before enabling it, configure a dedicated least-privilege PostgreSQL login
+role with only SELECT/INSERT access and matching RLS policies, store its
+connection string and a high-entropy bearer key in Render's secret environment,
+and verify the actual Render-to-Supabase connection. Render's network requires
+Supavisor session mode (IPv4, port 5432) rather than the Free project's
+IPv6-only direct connection. Do not use the Supabase service-role key as the
+application's routine database credential.
+
+The SQLite CLI remains a local research tool and must not be used as Render
+persistent storage.
+
 ## Safeguards and limitations
 
 - UTC-aware timestamps and strict pre-kickoff guards prevent obvious leakage.
