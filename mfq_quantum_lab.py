@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
 RESEARCH = ROOT / "research" / "match-factor-quantum"
+DATA_HUB = ROOT / "research" / "data-hub"
 sys.path.insert(0, str(RESEARCH))
+sys.path.insert(0, str(DATA_HUB))
 
 from quantum_optimizer import (  # noqa: E402
     build_qubo,
