@@ -6,12 +6,16 @@ on:
     paths:
       - "mfq_quantum_lab.py"
       - "research/match-factor-quantum/**"
+      - "research/data-hub/**"
+      - "tests/**"
       - ".github/workflows/quantum-simulator-tests.yml"
   push:
     branches: [mfq-quantum-lab-service]
     paths:
       - "mfq_quantum_lab.py"
       - "research/match-factor-quantum/**"
+      - "research/data-hub/**"
+      - "tests/**"
       - ".github/workflows/quantum-simulator-tests.yml"
 
 jobs:
@@ -22,11 +26,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install accelerated backend
-        run: python -m pip install "numpy>=2.0,<3.0"
-      - name: Run simulator test suite
+      - name: Install application and simulator dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run full repository test suite
+        run: python -m unittest discover -s tests -v
+      - name: Run quantum simulator test suite
         working-directory: research/match-factor-quantum
         run: python -m unittest discover -v -p "test_*.py"
+      - name: Compile quantum service and research modules
+        run: python -m compileall -q mfq_quantum_lab.py research/match-factor-quantum research/data-hub tests
       - name: Benchmark NumPy backend through 20 qubits
         run: python research/match-factor-quantum/benchmark_statevector.py --max-qubits 20 --shots 128 --backend numpy
       - name: Benchmark exact solver vs simulated annealing
