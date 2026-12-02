@@ -17,6 +17,8 @@ class HybridEngineTests(unittest.TestCase):
                 "id": f"pick-{sport.lower()}",
                 "sport": sport,
                 "event_id": f"event-{index}",
+                "event_start_utc": "2026-12-03T19:00:00Z",
+                "captured_at_utc": "2026-12-02T17:00:00Z",
                 "market": "moneyline",
                 "selection": "home",
                 "odds": 2.0 + index * 0.05,
