@@ -1,4 +1,1 @@
 event_id,sport,market,prediction_time_utc,kickoff_utc,probabilities_json,odds_json,actual
-example-nba-001,NBA,moneyline,2026-12-01T18:00:00Z,2026-12-02T00:00:00Z,"{""home"":0.57,""away"":0.43}","{""home"":1.72,""away"":2.20}",home
-example-football-001,FOOTBALL,1X2,2026-12-01T18:00:00Z,2026-12-02T20:00:00Z,"{""home"":0.50,""draw"":0.27,""away"":0.23}","{""home"":1.90,""draw"":3.60,""away"":4.10}",draw
-example-tennis-001,TENNIS,match_winner,2026-12-01T18:00:00Z,2026-12-02T12:00:00Z,"{""player_a"":0.62,""player_b"":0.38}","{""player_a"":1.60,""player_b"":2.45}",player_a
