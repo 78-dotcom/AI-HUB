@@ -32,6 +32,13 @@ class QuantumJob(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class QuantumWorkerHeartbeat(Base):
+    __tablename__ = "quantum_worker_heartbeats"
+
+    worker_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class GateInput(BaseModel):
     gate: str = Field(min_length=1, max_length=8)
     qubit: int | None = Field(default=None, ge=0, le=19)
@@ -89,6 +96,33 @@ def _serialize(row: QuantumJob) -> dict[str, Any]:
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "started_at": row.started_at.isoformat() if row.started_at else None,
         "finished_at": row.finished_at.isoformat() if row.finished_at else None,
+    }
+
+
+@router.get("/status")
+async def quantum_worker_status(request: Request) -> dict[str, Any]:
+    _require_user(request)
+    with _db() as db:
+        queued = db.execute(select(func.count()).select_from(QuantumJob).where(
+            QuantumJob.status == "queued"
+        )).scalar_one()
+        running = db.execute(select(func.count()).select_from(QuantumJob).where(
+            QuantumJob.status == "running"
+        )).scalar_one()
+        last_seen = db.execute(select(func.max(QuantumWorkerHeartbeat.last_seen))).scalar_one()
+    online = False
+    last_seen_text = None
+    if last_seen:
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        online = (datetime.now(timezone.utc) - last_seen).total_seconds() < 300
+        last_seen_text = last_seen.isoformat()
+    return {
+        "database_configured": True,
+        "worker_online": online,
+        "worker_last_seen": last_seen_text,
+        "queued_jobs": int(queued or 0),
+        "running_jobs": int(running or 0),
     }
 
 
