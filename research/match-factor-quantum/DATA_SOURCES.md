@@ -125,6 +125,9 @@ Three solver paths are available:
   token in `DWAVE_API_TOKEN`, an available QPU solver, and paid/credited
   access as applicable. Returned samples are filtered for the required
   portfolio cardinality; a run with no feasible sample fails closed.
+- Local QAOA statevector simulator: Qiskit's `StatevectorSampler` runs the
+  same QAOA circuit without cloud credentials or QPU charges. This is a
+  classical simulation of quantum-circuit behaviour, not quantum hardware.
 - IBM gate-model QAOA: optional QAOA circuit using Qiskit and IBM Runtime
   Sampler V2. The QUBO is converted to an Ising Hamiltonian; COBYLA tunes
   circuit parameters from measured samples. Requires an IBM Quantum account
@@ -134,7 +137,8 @@ Three solver paths are available:
 
 Install optional dependencies separately:
 - D-Wave: `pip install -r requirements-quantum.txt`; configure `DWAVE_API_TOKEN`.
-- IBM QAOA: `pip install -r requirements-ibm-quantum.txt`; configure a saved IBM Quantum account or `IBM_QUANTUM_TOKEN`. Optional `IBM_QUANTUM_INSTANCE` selects the service instance.
+- Local QAOA simulator: `pip install -r requirements-qaoa-sim.txt`; no credentials.
+- IBM QAOA hardware: `pip install -r requirements-ibm-quantum.txt`; configure a saved IBM Quantum account or `IBM_QUANTUM_TOKEN`. Optional `IBM_QUANTUM_INSTANCE` selects the service instance.
 
 Classical comparison:
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare`
@@ -145,6 +149,9 @@ QPU execution (explicitly submits a hardware job and may incur charges):
 Side-by-side exact + classical annealing + D-Wave + IBM QAOA (each hardware
 provider must be explicitly enabled and may incur charges):
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend compare --include-dwave --include-ibm-qaoa --reads 500`
+
+Run only the local statevector QAOA simulator (no account or hardware):
+`python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend qaoa-simulator --reads 2048 --qaoa-reps 1 --qaoa-maxiter 20`
 
 Run only the IBM QAOA hardware path:
 `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --backend ibm-qaoa --reads 1024 --qaoa-reps 1 --qaoa-maxiter 20`
@@ -209,6 +216,7 @@ Official technical references:
 - D-Wave Ocean software stack: https://sdk-docs.readthedocs.io/en/latest/ocean/stack.html
 - D-Wave Leap setup and authorization: https://docs.dwavequantum.com/en/latest/ocean/index_get_started.html
 - IBM Quantum account setup: https://qiskit.qotlabs.org/docs/guides/initialize-account
+- Qiskit local StatevectorSampler: https://qiskit.qotlabs.org/docs/api/qiskit/qiskit.primitives.StatevectorSampler
 - IBM QAOA algorithm: https://qiskit.qotlabs.org/docs/tutorials/quantum-approximate-optimization-algorithm
 - IBM Quantum Sampler V2 setup and execution: https://qiskit.qotlabs.org/docs/guides/get-started-with-sampler
 - Amazon Braket quantum hardware, simulators and hybrid jobs: https://aws.amazon.com/documentation-overview/braket/
