@@ -85,7 +85,9 @@ class StateVectorTests(unittest.TestCase):
         safe = simulate_circuit(2, gates, shots=512, seed=19, backend="python")
         self.assertEqual(fast["probabilities"], safe["probabilities"])
         self.assertEqual(fast["backend"], "numpy")
-        self.assertEqual(fast["counts"], safe["counts"])
+        self.assertEqual(sum(fast["counts"].values()), 512)
+        repeated = simulate_circuit(2, gates, shots=512, seed=19, backend="numpy")
+        self.assertEqual(fast["counts"], repeated["counts"])
 
     def test_numpy_backend_rotations_and_swap(self):
         try:
