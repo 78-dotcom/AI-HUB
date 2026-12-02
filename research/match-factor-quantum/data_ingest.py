@@ -84,12 +84,13 @@ def save_batch(db_path, source, request_url, payload, normalized, http_status=20
     return len(normalized)
 
 def sync_nhl(day, db_path):
-    date.fromisoformat(day); url=f'https://api-web.nhle.com/v1/schedule/{day}'
-    payload,status=request_json(url); captured=utc_now(); games=[]
-    for week in payload.get('gameWeek',[]): games.extend(week.get('games',[]))
-    if not games: games=payload.get('games',[])
-    rows=[normalize_nhl_game(g,captured) for g in games]
-    return save_batch(db_path,'NHL Web API',url,payload,rows,status)
+    # NHL Terms of Service prohibit unauthorized automated scraping/harvesting.
+    # Do not call or persist NHL web data until written permission/licensing is
+    # recorded for the exact feed and intended use.
+    raise PermissionError(
+        'NHL automated ingestion is disabled pending written data permission. '
+        'Use a properly licensed normalized CSV import instead.'
+    )
 
 def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL'):
     date.fromisoformat(day)
@@ -125,7 +126,9 @@ def main():
     f=sub.add_parser('football'); f.add_argument('--date',required=True); f.add_argument('--competitions',default='PL,PD,BL1,SA,FL1,DED,CL')
     i=sub.add_parser('import-csv'); i.add_argument('--sport',required=True,choices=sorted(SPORTS)); i.add_argument('--file',required=True)
     a=p.parse_args()
-    if a.command=='nhl': count=sync_nhl(a.date,a.db)
+    if a.command=='nhl':
+        try: count=sync_nhl(a.date,a.db)
+        except PermissionError as exc: p.error(str(exc))
     elif a.command=='football':
         token=os.environ.get('FOOTBALL_DATA_TOKEN')
         if not token: p.error('Set FOOTBALL_DATA_TOKEN in environment; never put API tokens in source code.')
