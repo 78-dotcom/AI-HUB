@@ -62,7 +62,11 @@ def simulate_dual_backend(
 
     result = {
         "mode": "dual_backend_sequential_cross_validation",
-        "status": "MATCH" if max_probability_delta <= 1e-9 and norm_delta <= 1e-9 and probability_sum_delta <= 1e-9 else "MISMATCH",
+        "status": "MATCH" if (
+            max_probability_delta <= 1e-9 and norm_delta <= 1e-9
+            and probability_sum_delta <= 1e-9
+            and (amplitude_delta is None or amplitude_delta <= 1e-9)
+        ) else "MISMATCH",
         "qubits": qubits,
         "gates": len(gates),
         "backends": {
@@ -101,5 +105,10 @@ def simulate_dual_backend(
             "number generators; the underlying probability distributions are compared."
         ),
     }
+
+    if include_amplitudes:
+        result["amplitudes"] = numpy_result["full_amplitudes"]
+    return result
+
 
 # CI trigger note: dual-backend equivalence remains covered by test_dual_backend.py.
