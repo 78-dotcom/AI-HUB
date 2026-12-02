@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated_at": "2026-12-02",
-  "policy": "Research and bulk historical-data ingestion. Verify current availability, terms, attribution, rate limits and commercial-use rights for each source before production use. Free access does not imply unrestricted redistribution or commercial rights.",
+  "policy": "Read-only source discovery and transient analysis. Do not bulk-download, mirror, or persist raw sports records. Verify current availability, terms, attribution, rate limits and commercial-use rights for each source. Free access does not imply unlimited access or unrestricted commercial rights.",
   "sources": [
     {
       "id": "sportsdataverse_warehouse",
@@ -21,7 +21,7 @@
       "access": "Free/open packages; underlying source terms vary",
       "url": "https://www.sportsdataverse.org/",
       "priority": "top",
-      "notes": "Project currently advertises 1,262M+ rows in its warehouse and 29 open-source packages. Coverage includes play-by-play, box scores, lines and win-probability datasets. Confirm dataset-specific licence and source terms."
+      "notes": "Public project site currently advertises 1,266M+ rows in its warehouse and 29 open-source packages. Coverage includes play-by-play, box scores, lines and win-probability datasets. This is a project-level figure, not a guarantee that every row is directly queryable without limits. Verify dataset-specific licence and source terms."
     },
     {
       "id": "sportscore_multisport",
