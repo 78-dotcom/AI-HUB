@@ -251,7 +251,7 @@ def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
     job_ids = []
 
     def objective(values):
-        job = sampler.run([(isa_circuit, np.asarray([values]))], shots=shots)
+        job = sampler.run([(isa_circuit, np.asarray(values))], shots=shots)
         job_ids.append(job.job_id())
         pub = job.result()[0]
         bitstrings = pub.data.meas.get_bitstrings()
@@ -268,7 +268,7 @@ def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
     optimized = minimize(objective, initial, method="COBYLA",
                          options={"maxiter": maxiter, "rhobeg": 0.5})
     final_job = sampler.run(
-        [(isa_circuit, np.asarray([optimized.x]))], shots=shots
+        [(isa_circuit, np.asarray(optimized.x))], shots=shots
     )
     job_ids.append(final_job.job_id())
     final_pub = final_job.result()[0]
