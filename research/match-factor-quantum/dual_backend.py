@@ -17,6 +17,7 @@ def simulate_dual_backend(
     gates: list[dict[str, Any]],
     shots: int = 1024,
     seed: int = 7802,
+    include_amplitudes: bool = False,
 ) -> dict[str, Any]:
     # The current API returns at most 256 probability entries. Limit this
     # validation endpoint to <=8 qubits so the returned distribution is complete.
@@ -25,13 +26,15 @@ def simulate_dual_backend(
 
     started = perf_counter()
     numpy_result = simulate_circuit(
-        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=True
+        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=True,
+        include_full_amplitudes=include_amplitudes,
     )
     numpy_seconds = perf_counter() - started
 
     started = perf_counter()
     python_result = simulate_circuit(
-        qubits, gates, shots, seed, backend="python", include_full_probabilities=True
+        qubits, gates, shots, seed, backend="python", include_full_probabilities=True,
+        include_full_amplitudes=include_amplitudes,
     )
     python_seconds = perf_counter() - started
 
@@ -48,7 +51,16 @@ def simulate_dual_backend(
         float(numpy_result["state_norm"]) - float(python_result["state_norm"])
     )
 
-    return {
+    amplitude_delta = None
+    if include_amplitudes:
+        numpy_amplitudes = numpy_result["full_amplitudes"]
+        python_amplitudes = python_result["full_amplitudes"]
+        amplitude_delta = max(
+            (abs(complex(*a) - complex(*b)) for a, b in zip(numpy_amplitudes, python_amplitudes)),
+            default=0.0,
+        )
+
+    result = {
         "mode": "dual_backend_sequential_cross_validation",
         "status": "MATCH" if max_probability_delta <= 1e-9 and norm_delta <= 1e-9 and probability_sum_delta <= 1e-9 else "MISMATCH",
         "qubits": qubits,
@@ -77,6 +89,7 @@ def simulate_dual_backend(
             "max_probability_absolute_delta": max_probability_delta,
             "state_norm_absolute_delta": norm_delta,
             "probability_sum_absolute_delta": probability_sum_delta,
+            "max_amplitude_absolute_delta": amplitude_delta,
             "tolerance": 1e-9,
         },
         "probabilities": numpy_result["probabilities"],
