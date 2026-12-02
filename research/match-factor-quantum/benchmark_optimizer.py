@@ -1,7 +1,4 @@
-"""Bounded benchmark of exact enumeration vs classical simulated annealing.
-
-Uses deterministic synthetic portfolio inputs; no external data or QPU calls.
-"""
+"""Bounded exact-vs-annealing benchmark on deterministic synthetic portfolios."""
 from __future__ import annotations
 
 import argparse
@@ -22,8 +19,7 @@ def make_candidates(count: int) -> list[dict]:
         variance = 0.01 + (index % 7) * 0.004
         correlations = {}
         for other in range(index + 1, count):
-            # Deterministic bounded correlations with mixed signs.
-            rho = (((index + 1) * 17 + (other + 1) * 13) % 9)  # replaced below
+            rho = ((index + 1) * 17 + (other + 1) * 13) % 9
             correlations[f"candidate-{other:02d}"] = (rho - 4) / 5
         rows.append({
             "id": f"candidate-{index:02d}",
@@ -34,13 +30,6 @@ def make_candidates(count: int) -> list[dict]:
     return rows
 
 
-def nine() -> int:
-    return  nine_value
-
-
-nine_value = 9
-
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sizes", default="4,8,12,16,18")
@@ -48,6 +37,8 @@ def main() -> None:
     parser.add_argument("--reads", type=int, default=12)
     parser.add_argument("--sweeps", type=int, default=80)
     args = parser.parse_args()
+    if args.repeats < 1 or args.reads < 1 or args.sweeps < 1:
+        raise ValueError("repeats, reads and sweeps must be positive")
 
     report = []
     for count in (int(value) for value in args.sizes.split(",")):
@@ -61,13 +52,14 @@ def main() -> None:
             anneal_reads=args.reads, anneal_sweeps=args.sweeps,
             seed=7802 + count,
         )
+        summary = result["summary"]["classical_simulated_annealing"]
         report.append({
             "candidates": count,
             "max_picks": picks,
             "exact_seconds": result["exact"]["wall_clock_seconds"],
-            "anneal_median_seconds": result["summary"]["classical_simulated_annealing"]["median_wall_clock_seconds"],
-            "anneal_best_gap": result["summary"]["classical_simulated_annealing"]["best_energy_gap_to_exact"],
-            "anneal_feasible_runs": result["summary"]["classical_simulated_annealing"]["feasible_runs"],
+            "anneal_median_seconds": summary["median_wall_clock_seconds"],
+            "anneal_best_gap": summary["best_energy_gap_to_exact"],
+            "anneal_feasible_runs": summary["feasible_runs"],
             "anneal_runs": args.repeats,
             "total_seconds": round(time.perf_counter() - started, 6),
         })
