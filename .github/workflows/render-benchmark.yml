@@ -26,7 +26,7 @@ jobs:
           import urllib.request
 
           base = os.environ["BASE_URL"].rstrip("/")
-          expected = [4, 6, 8, 10, 12, 14, 16, 18]
+          expected = [4, 6, 8, 10, 12, 14, 16, 18, 20]
           deadline = time.monotonic() + 360
           last_seen = None
           while time.monotonic() < deadline:
@@ -49,7 +49,7 @@ jobs:
                   f"Render did not expose the expected benchmark version; last seen: {last_seen}"
               )
           PY
-      - name: Run 63-case benchmark on the live Render service
+      - name: Run 64-execution benchmark on the live Render service
         env:
           BASE_URL: https://mfq-quantum-lab.onrender.com
         run: |
@@ -65,11 +65,13 @@ jobs:
           import json
           from pathlib import Path
           report = json.loads(Path("render-benchmark.json").read_text())
-          assert report.get("cases") == 21, report
+          assert report.get("cases") == 22, report
           assert report.get("repeats") == 3, report
-          assert len(report.get("results", [])) == 21, report
+          assert len(report.get("results", [])) == 22, report
           assert all(row.get("passed") for row in report["results"]), report
           assert report.get("all_passed") is True, report
+          assert report.get("total_executions") == 64, report
+          assert all(row.get("repeats") == (1 if row.get("qubits") == 20 else 3) for row in report["results"]), report
           print(json.dumps(report, indent=2))
           PY
       - name: Save server benchmark report
