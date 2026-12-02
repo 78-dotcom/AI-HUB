@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -9,7 +10,7 @@ from sqlalchemy import create_engine, select
 import accounts
 import web_app
 from accounts import Base, User
-from quantum_jobs import QuantumJob, validate_job_input, QuantumJobInput
+from quantum_jobs import QuantumJob, QuantumWorkerHeartbeat, validate_job_input, QuantumJobInput
 from quantum_worker import run_circuit, claim_one, finish_job, write_heartbeat
 import quantum_lab as lab
 
@@ -65,6 +66,42 @@ class QuantumJobTests(unittest.TestCase):
             self.assertEqual(polled.json()["job"]["status"], "queued")
             listed = self.client.get("/api/quantum/jobs")
             self.assertEqual(len(listed.json()["jobs"]), 1)
+
+    def test_abandoned_job_is_requeued_once(self):
+        from quantum_jobs import _db
+        old = datetime.now(timezone.utc) - timedelta(minutes=10)
+        with _db() as db:
+            db.add(QuantumWorkerHeartbeat(worker_id="dead-worker", last_seen=old))
+            db.add(QuantumJob(
+                id="abandoned-job", user_id="user-one", kind="circuit_simulation",
+                payload={"qubits": 1, "gates": [], "shots": 8, "seed": 1},
+                status="running", attempts=1, worker_id="dead-worker", started_at=old,
+            ))
+        claimed = claim_one("replacement-worker")
+        self.assertEqual(claimed["id"], "abandoned-job")
+        with self.engine.connect() as conn:
+            row = conn.execute(select(QuantumJob.status, QuantumJob.attempts).where(
+                QuantumJob.id == "abandoned-job"
+            )).one()
+        self.assertEqual(row.status, "running")
+        self.assertEqual(row.attempts, 2)
+
+    def test_abandoned_job_at_retry_limit_is_failed(self):
+        from quantum_jobs import _db
+        old = datetime.now(timezone.utc) - timedelta(minutes=10)
+        with _db() as db:
+            db.add(QuantumWorkerHeartbeat(worker_id="dead-worker", last_seen=old))
+            db.add(QuantumJob(
+                id="twice-abandoned", user_id="user-one", kind="circuit_simulation",
+                payload={"qubits": 1, "gates": [], "shots": 8, "seed": 1},
+                status="running", attempts=2, worker_id="dead-worker", started_at=old,
+            ))
+        self.assertIsNone(claim_one("replacement-worker"))
+        with self.engine.connect() as conn:
+            row = conn.execute(select(QuantumJob.status).where(
+                QuantumJob.id == "twice-abandoned"
+            )).scalar_one()
+        self.assertEqual(row, "failed")
 
     def test_worker_heartbeat_and_status_endpoint(self):
         write_heartbeat("worker-health-test")
