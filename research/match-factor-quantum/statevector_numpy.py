@@ -41,7 +41,16 @@ def simulate_circuit_numpy(
         if not isinstance(operation, dict):
             raise ValueError(f"gate {position + 1} must be an object")
         name = str(operation.get("gate", "")).upper()
-        target = _validate_qubit(operation.get("target"), qubits, "target")
+        if name == "MCZ":
+            controls = operation.get("controls")
+            if not isinstance(controls, list) or len(controls) != qubits:
+                raise ValueError("MCZ requires a controls list containing every qubit")
+            validated = [_validate_qubit(q, qubits, "control") for q in controls]
+            if len(set(validated)) != qubits:
+                raise ValueError("MCZ controls must contain every qubit exactly once")
+            state[-1] *= -1.0
+        else:
+            target = _validate_qubit(operation.get("target"), qubits, "target")
         if name in {"CNOT", "CX"}:
             control = _validate_qubit(operation.get("control"), qubits, "control")
             if control == target:
