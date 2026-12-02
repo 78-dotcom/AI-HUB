@@ -14,6 +14,7 @@ import json
 import math
 import os
 import random
+import statistics
 import time
 from pathlib import Path
 
@@ -191,23 +192,117 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
             "warning": "QUBO optimizes supplied EV/risk/correlation inputs only. It does not improve or validate the underlying match probabilities."}
 
 
+def benchmark_solvers(candidates: list[dict], max_picks: int,
+                      repeats: int = 10, risk_aversion: float = 0.25,
+                      anneal_reads: int = 100, anneal_sweeps: int = 2000,
+                      seed: int = 42, include_dwave: bool = False,
+                      qpu_reads: int = 100) -> dict:
+    """Repeat identical QUBO trials and report quality, feasibility and runtime.
+
+    Exact enumeration is run once as the small-instance optimum. Classical
+    annealing is repeated with deterministic, distinct seeds. QPU submissions
+    are never made unless include_dwave=True; each requested repeat is a
+    separate hardware submission and may incur provider charges.
+    """
+    if repeats < 1:
+        raise ValueError("repeats must be positive")
+    qubo, offset = build_qubo(candidates, max_picks, risk_aversion)
+    ids = [str(c["id"]) for c in candidates]
+    exact_started = time.perf_counter()
+    exact = exact_solve(qubo, offset, ids, max_picks)
+    exact_wall = time.perf_counter() - exact_started
+
+    trials = {"classical_simulated_annealing": []}
+    for index in range(repeats):
+        started = time.perf_counter()
+        result = simulated_annealing(
+            qubo, offset, ids, max_picks,
+            reads=anneal_reads, sweeps=anneal_sweeps, seed=seed + index
+        )
+        result["wall_clock_seconds"] = round(time.perf_counter() - started, 6)
+        trials["classical_simulated_annealing"].append(result)
+
+    if include_dwave:
+        trials["dwave_qpu"] = []
+        for _ in range(repeats):
+            started = time.perf_counter()
+            result = dwave_qpu_solve(qubo, ids, max_picks, num_reads=qpu_reads)
+            result["wall_clock_seconds"] = round(time.perf_counter() - started, 6)
+            trials["dwave_qpu"].append(result)
+
+    summary = {}
+    for backend, rows in trials.items():
+        energies = [float(row["energy"]) for row in rows]
+        wall_times = [float(row["wall_clock_seconds"]) for row in rows]
+        frequencies = {}
+        for row in rows:
+            key = tuple(row["selected"])
+            frequencies[key] = frequencies.get(key, 0) + 1
+        summary[backend] = {
+            "runs": len(rows),
+            "feasible_runs": sum(len(row["selected"]) == max_picks for row in rows),
+            "best_energy": min(energies),
+            "median_energy": statistics.median(energies),
+            "mean_energy": statistics.fmean(energies),
+            "worst_energy": max(energies),
+            "median_wall_clock_seconds": round(statistics.median(wall_times), 6),
+            "mean_wall_clock_seconds": round(statistics.fmean(wall_times), 6),
+            "best_energy_gap_to_exact": round(min(energies) - exact["energy"], 10),
+            "most_frequent_selection": [
+                {"selected": list(selection), "count": count}
+                for selection, count in sorted(frequencies.items(),
+                    key=lambda item: (-item[1], item[0]))[:5]
+            ],
+        }
+    return {
+        "benchmark": "repeated_identical_qubo_solver_comparison",
+        "candidate_count": len(candidates),
+        "max_picks": max_picks,
+        "repeats": repeats,
+        "exact": {**exact, "wall_clock_seconds": round(exact_wall, 6)},
+        "summary": summary,
+        "trials": trials,
+        "warning": (
+            "Wall-clock timings are environment- and queue-dependent. "
+            "Compare QPU provider timing and total cost separately; repeated "
+            "hardware runs may incur charges. This optimizes supplied portfolio "
+            "inputs and does not validate match probabilities."
+        ),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Compare classical and quantum-annealing portfolio optimizers")
     parser.add_argument("--input", required=True, help="JSON with candidates and max_picks")
     parser.add_argument("--backend", choices=("compare", "dwave-qpu"), default="compare")
     parser.add_argument("--reads", type=int, default=100)
     parser.add_argument("--sweeps", type=int, default=2000)
+    parser.add_argument("--benchmark-repeats", type=int, default=10,
+                        help="Number of independent solver trials in benchmark mode")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--risk-aversion", type=float, default=0.25)
     parser.add_argument("--include-dwave", action="store_true",
-                        help="Explicitly submit a QPU job; requires DWAVE_API_TOKEN and may incur charges")
+                        help="Explicitly submit QPU jobs; requires DWAVE_API_TOKEN and may incur charges")
+    parser.add_argument("--benchmark", action="store_true",
+                        help="Repeat solvers on the same QUBO and report energy, feasibility and timing")
     parser.add_argument("--skip-exact", action="store_true",
                         help="Skip exact enumeration for instances larger than 24 candidates")
     args = parser.parse_args()
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
     candidates = payload["candidates"]
     k = int(payload["max_picks"])
-    if args.backend == "compare":
+    if args.benchmark:
+        if args.backend != "compare":
+            parser.error("--benchmark requires --backend compare")
+        if args.skip_exact:
+            parser.error("benchmark mode requires exact enumeration as the reference")
+        result = benchmark_solvers(
+            candidates, k, repeats=args.benchmark_repeats,
+            risk_aversion=args.risk_aversion, anneal_reads=args.reads,
+            anneal_sweeps=args.sweeps, seed=args.seed,
+            include_dwave=args.include_dwave, qpu_reads=args.reads
+        )
+    elif args.backend == "compare":
         result = optimize_portfolio(candidates, k, args.risk_aversion,
                                     include_exact=not args.skip_exact,
                                     anneal_reads=args.reads, anneal_sweeps=args.sweeps,
