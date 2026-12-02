@@ -23,7 +23,7 @@ class BacktestTests(unittest.TestCase):
             bt.evaluate([self.row(pred="2026-01-01T11:00:00Z")])
 
     def test_normalizes_probabilities(self):
-        row = self.row(ph="6", pd="2", pa="2")
+        row = self.row(ph="0.3", pd="0.1", pa="0.1")
         probs = bt.validate_prediction_rows([row])[0]["probabilities"]
         self.assertAlmostEqual(sum(probs.values()), 1.0)
         self.assertAlmostEqual(probs["home"], 0.6)
