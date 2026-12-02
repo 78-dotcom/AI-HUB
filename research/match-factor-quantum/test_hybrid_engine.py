@@ -24,6 +24,29 @@ class HybridEngineTests(unittest.TestCase):
                 "probability_uncertainty": 0.02,
                 "variance": 0.01 + index * 0.001,
                 "correlations": {},
+                "factors": {
+                    "statistics_form": 8,
+                    "lineups_injuries": 8,
+                    "tactics_opponent": 8,
+                    "motivation_psychology": 8,
+                    "fatigue_schedule": 8,
+                    "odds_movement": 8,
+                },
+                "upset_scenario": {
+                    "opponent_scoring_routes": 3,
+                    "favorite_reaction_after_conceding": 8,
+                    "counterattack_vulnerability": 3,
+                    "substitutions_depth": 8,
+                    "favorite_not_scoring_first_risk": 3,
+                },
+                "evidence_refs": {
+                    "statistics_form": "last-10 verified",
+                    "lineups_injuries": "official lineup report",
+                    "tactics_opponent": "matchup analysis",
+                    "motivation_psychology": "verified schedule context",
+                    "fatigue_schedule": "rest/travel schedule",
+                    "odds_movement": "timestamped odds snapshot",
+                },
             })
         return HybridAnalyzeRequest(
             candidates=candidates,
