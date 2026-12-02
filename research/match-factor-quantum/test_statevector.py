@@ -55,5 +55,9 @@ class StateVectorTests(unittest.TestCase):
             simulate_circuit(1, [{"gate": "MAGIC", "target": 0}])
 
 
+    def test_cpu_work_budget_rejected(self):
+        with self.assertRaises(ValueError):
+            simulate_circuit(20, [{"gate": "H", "target": 0}] * 25)
+
 if __name__ == "__main__":
     unittest.main()
