@@ -48,7 +48,7 @@ class DualBackendTests(unittest.TestCase):
         self.assert_match(1, [{"gate": "RY", "target": 0, "theta": 1e-8}])
 
     def test_rejects_out_of_range_qubit_count(self):
-        for qubits in (0, 19, True):
+        for qubits in (0, 21, True):
             with self.subTest(qubits=qubits):
                 with self.assertRaises(ValueError):
                     simulate_dual_backend(qubits, [])
@@ -79,6 +79,23 @@ class DualBackendTests(unittest.TestCase):
             with self.subTest(algorithm=algorithm):
                 with self.assertRaisesRegex(ValueError, "18-qubit"):
                     build_benchmark(algorithm, 18)
+
+    def test_twenty_qubit_ghz_uses_sparse_validation(self):
+        circuit = build_benchmark("ghz", 20)
+        self.assertEqual(len(circuit["gates"]), 20)
+        result = simulate_dual_backend(
+            20, circuit["gates"], shots=8, seed=3, full_distribution=False,
+        )
+        self.assertEqual(result["status"], "MATCH")
+        self.assertFalse(result["comparison"]["complete_distribution"])
+        self.assertEqual(result["comparison"]["states_compared"], 2)
+        self.assertEqual(result["distribution_summary"]["nonzero_states"], 2)
+        with self.assertRaisesRegex(ValueError, "sparse-output"):
+            simulate_dual_backend(20, circuit["gates"], shots=8, seed=3)
+        for algorithm in ("qft", "grover"):
+            with self.subTest(algorithm=algorithm):
+                with self.assertRaisesRegex(ValueError, "20-qubit"):
+                    build_benchmark(algorithm, 20)
 
     def test_empty_circuit(self):
         probs = self.assert_match(3, [])
