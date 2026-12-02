@@ -77,7 +77,8 @@ def _matrix(name: str, theta: float | None = None):
 
 
 def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
-                     shots: int = 1024, seed: int = 7802) -> dict[str, Any]:
+                     shots: int = 1024, seed: int = 7802,
+                     include_full_probabilities: bool = False) -> dict[str, Any]:
     estimated = memory_estimate_bytes(qubits)
     if estimated > MAX_STATE_BYTES:
         raise ValueError("requested state exceeds the simulator memory budget")
@@ -177,6 +178,7 @@ def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
         "probabilities_truncated": nonzero_count > 256,
         "qubit_bit_order": "q0 is the least-significant bit (rightmost in bitstrings)",
         "hardware_qpu": False,
+        **({"full_probabilities": list(probabilities)} if include_full_probabilities else {}),
     }
 
 
@@ -186,6 +188,7 @@ def simulate_circuit(
     shots: int = 1024,
     seed: int = 7802,
     backend: str = "auto",
+    include_full_probabilities: bool = False,
 ) -> dict[str, Any]:
     """Run using NumPy when available; retain an explicit pure-Python fallback."""
     if backend not in {"auto", "numpy", "python"}:
@@ -197,7 +200,7 @@ def simulate_circuit(
             if backend == "numpy":
                 raise ValueError("NumPy backend requested but NumPy is not installed")
         else:
-            return simulate_circuit_numpy(qubits, gates, shots, seed)
-    result = _simulate_circuit_python(qubits, gates, shots, seed)
+            return simulate_circuit_numpy(qubits, gates, shots, seed, include_full_probabilities)
+    result = _simulate_circuit_python(qubits, gates, shots, seed, include_full_probabilities)
     result["backend"] = "python"
     return result

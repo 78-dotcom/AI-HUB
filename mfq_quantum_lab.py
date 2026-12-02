@@ -34,6 +34,7 @@ from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E4
 from hybrid_engine import create_hybrid_router  # noqa: E402
 from classical_engine import create_classical_router  # noqa: E402
 from probability_engine import create_probability_router  # noqa: E402
+from dual_backend import simulate_dual_backend  # noqa: E402
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
@@ -64,6 +65,13 @@ class EvaluationRequest(BaseModel):
 class QuantumSimulateRequest(BaseModel):
     backend: str = Field(default="auto", pattern="^(auto|numpy|python)$")
     qubits: int = Field(ge=1, le=20)
+    gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    shots: int = Field(default=1024, ge=1, le=10000)
+    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+
+
+class DualBackendRequest(BaseModel):
+    qubits: int = Field(ge=1, le=8)
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
@@ -276,6 +284,24 @@ def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
             ),
         }
     except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
+
+
+@app.post("/api/quantum/dual-backend")
+def quantum_dual_backend(request: DualBackendRequest) -> dict[str, Any]:
+    """Cross-validate NumPy and pure-Python state-vector engines on one circuit."""
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
+    try:
+        return simulate_dual_backend(
+            qubits=request.qubits,
+            gates=request.gates,
+            shots=request.shots,
+            seed=request.seed,
+        )
+    except (ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         QUANTUM_SLOT.release()
