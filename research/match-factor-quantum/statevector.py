@@ -47,6 +47,12 @@ def _single_gate(state: list[complex], n: int, target: int,
             state[i1] = m10 * a + m11 * b
 
 
+def _validate_state_index(index: Any, n: int, label: str = "marked_state") -> int:
+    if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < (1 << n):
+        raise ValueError(f"{label} must be an integer in [0, {(1 << n) - 1}]")
+    return index
+
+
 def _matrix(name: str, theta: float | None = None):
     s = 1 / math.sqrt(2)
     matrices = {
@@ -108,10 +114,16 @@ def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
                 raise ValueError("MCZ controls must contain every qubit exactly once")
             mask = (1 << qubits) - 1
             state[mask] = -state[mask]
+        elif name == "ORACLE":
+            marked_state = _validate_state_index(operation.get("marked_state"), qubits)
+            state[marked_state] = -state[marked_state]
+        elif name == "DIFFUSION":
+            mean_amplitude = sum(state) / len(state)
+            state = [2 * mean_amplitude - amplitude for amplitude in state]
         else:
             target = _validate_qubit(operation.get("target"), qubits, "target")
-        if name == "MCZ":
-            pass  # The all-controls phase flip was applied above.
+        if name in {"MCZ", "ORACLE", "DIFFUSION"}:
+            pass  # High-level diagonal/reflection operators applied above.
         elif name in {"CNOT", "CX"}:
             control = _validate_qubit(operation.get("control"), qubits, "control")
             if control == target:
