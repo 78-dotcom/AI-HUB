@@ -48,7 +48,7 @@ class DualBackendTests(unittest.TestCase):
         self.assert_match(1, [{"gate": "RY", "target": 0, "theta": 1e-8}])
 
     def test_rejects_out_of_range_qubit_count(self):
-        for qubits in (0, 17, True):
+        for qubits in (0, 19, True):
             with self.subTest(qubits=qubits):
                 with self.assertRaises(ValueError):
                     simulate_dual_backend(qubits, [])
@@ -67,6 +67,18 @@ class DualBackendTests(unittest.TestCase):
         result = simulate_dual_backend(16, [{"gate": "H", "target": 0}], shots=32, seed=3)
         self.assertEqual(result["status"], "MATCH")
         self.assertEqual(result["comparison"]["states_compared"], 65536)
+
+    def test_eighteen_qubit_ghz_cross_validation(self):
+        circuit = build_benchmark("ghz", 18)
+        self.assertEqual(len(circuit["gates"]), 18)
+        result = simulate_dual_backend(18, circuit["gates"], shots=16, seed=3)
+        self.assertEqual(result["status"], "MATCH")
+        self.assertEqual(result["comparison"]["states_compared"], 262144)
+        self.assertLessEqual(result["comparison"]["max_probability_absolute_delta"], 1e-9)
+        for algorithm in ("qft", "grover"):
+            with self.subTest(algorithm=algorithm):
+                with self.assertRaisesRegex(ValueError, "18-qubit"):
+                    build_benchmark(algorithm, 18)
 
     def test_empty_circuit(self):
         probs = self.assert_match(3, [])
