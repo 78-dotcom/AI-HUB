@@ -151,12 +151,12 @@ The Render service exposes one paired decision flow for NHL, NBA, KHL, football 
    calculates an explicit favorite-loss scenario score covering opponent
    scoring routes, reaction after conceding, counterattack vulnerability,
    bench depth and the risk of not scoring first.
-2. `POST /api/hybrid/analyze` accepts the same six-factor evidence and
+3. `POST /api/hybrid/analyze` accepts the same six-factor evidence and
    upset-scenario inputs together with a separately calibrated
    sport/market probability, timestamped odds, uncertainty, variance and
    correlations. A candidate is eligible only when its six-factor evidence
    is complete and its conservative EV is positive.
-3. Eligible candidates enter one shared QUBO portfolio across all five sports.
+4. Eligible candidates enter one shared QUBO portfolio across all five sports.
    Exact enumeration, classical simulated annealing and local state-vector
    QAOA are compared on the same objective. The API reports solver agreement,
    disagreement and coverage; no forced pick is produced.
