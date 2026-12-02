@@ -69,12 +69,16 @@ def _play_set(p1,p2,first_server,rng):
     games=[0,0]; server=first_server
     while True:
         if games[0]==6 and games[1]==6:
-            return _play_tiebreak(p1,p2,server,rng)
+            # In a tiebreak, the player who served the first point receives
+            # the first game of the next set.
+            return _play_tiebreak(p1,p2,server,rng), 3-server
         win=_play_game(p1 if server==1 else p2,rng)
         games[0 if (win and server==1) or (not win and server==2) else 1]+=1
         server=3-server
         if max(games)>=6 and abs(games[0]-games[1])>=2:
-            return games[0]>games[1]
+            # Keep the actual service rotation across set boundaries. Sets can
+            # contain an odd or even number of games (e.g. 6-3 vs 6-4).
+            return games[0]>games[1], server
 
 def simulate_tennis(p1_serve_point, p2_serve_point, best_of=3,
                     iterations=50000, seed=42):
@@ -86,9 +90,8 @@ def simulate_tennis(p1_serve_point, p2_serve_point, best_of=3,
     for _ in range(iterations):
         sets=[0,0]; first=1
         while max(sets)<needed:
-            won=_play_set(p1,p2,first,rng)
+            won,first=_play_set(p1,p2,first,rng)
             sets[0 if won else 1]+=1
-            first=3-first
         wins[0 if sets[0]>sets[1] else 1]+=1
         key=f"{sets[0]}-{sets[1]}"
         set_counts[key]=set_counts.get(key,0)+1
