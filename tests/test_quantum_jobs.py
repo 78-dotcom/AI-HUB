@@ -52,6 +52,7 @@ class QuantumJobTests(unittest.TestCase):
         })
 
     def test_submit_and_poll_owned_job(self):
+        write_heartbeat("worker-test")
         with patch("quantum_jobs.account_user", return_value={"id": "user-one"}):
             submitted = self.client.post("/api/quantum/jobs", json={
                 "qubits": 2,
@@ -123,9 +124,16 @@ class QuantumJobTests(unittest.TestCase):
                     payload={"qubits": 1, "gates": [], "shots": 8, "seed": 1},
                     status="queued", attempts=0,
                 ))
+        write_heartbeat("worker-test")
         with patch("quantum_jobs.account_user", return_value={"id": "user-one"}):
             response = self.client.post("/api/quantum/jobs", json={"qubits": 1})
         self.assertEqual(response.status_code, 429)
+
+    def test_submit_refuses_when_worker_is_offline(self):
+        with patch("quantum_jobs.account_user", return_value={"id": "user-one"}):
+            response = self.client.post("/api/quantum/jobs", json={"qubits": 1})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("worker is offline", response.json()["detail"])
 
     def test_submit_requires_individual_account(self):
         response = self.client.post("/api/quantum/jobs", json={"qubits": 2})
