@@ -120,9 +120,25 @@ def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
         elif name == "DIFFUSION":
             mean_amplitude = sum(state) / len(state)
             state = [2 * mean_amplitude - amplitude for amplitude in state]
+        elif name == "CPHASE":
+            control = _validate_qubit(operation.get("control"), qubits, "control")
+            target = _validate_qubit(operation.get("target"), qubits, "target")
+            if control == target:
+                raise ValueError("CPHASE control and target must differ")
+            try:
+                theta = float(operation.get("theta"))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("CPHASE requires a finite theta") from exc
+            if not math.isfinite(theta):
+                raise ValueError("CPHASE requires a finite theta")
+            phase = complex(math.cos(theta), math.sin(theta))
+            cmask, tmask = 1 << control, 1 << target
+            for index in range(len(state)):
+                if index & cmask and index & tmask:
+                    state[index] *= phase
         else:
             target = _validate_qubit(operation.get("target"), qubits, "target")
-        if name in {"MCZ", "ORACLE", "DIFFUSION"}:
+        if name in {"MCZ", "ORACLE", "DIFFUSION", "CPHASE"}:
             pass  # High-level diagonal/reflection operators applied above.
         elif name in {"CNOT", "CX"}:
             control = _validate_qubit(operation.get("control"), qubits, "control")
