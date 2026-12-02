@@ -1,6 +1,6 @@
 # MFQ Data Hub — universal sports ingestion
 
-This module is the data foundation for MFQ Quantum Lab. It is intentionally **sport-agnostic**: the first job is to ingest, preserve, inspect and benchmark data from any sport, not to predict only NHL/NBA/KHL/football/tennis.
+This module is the data discovery foundation for MFQ Quantum Lab. It is intentionally **sport-agnostic**: the first job is to scan, index and benchmark public sports data sources without copying or storing their datasets.
 
 ## Design
 
@@ -11,9 +11,9 @@ This module is the data foundation for MFQ Quantum Lab. It is intentionally **sp
 5. **Leakage protection** — prediction features must be timestamped and captured strictly before event start. Post-event fields are outcomes only.
 6. **Benchmarking** — test throughput and parsing against small, medium and large local files before connecting predictors.
 
-## Run the local loader
+## Run the read-only scanner
 
-Uses only Python standard library; no API key or paid service is required.
+Uses only Python standard library; no API key or paid service is required. It reads public catalogue, repository, release and asset metadata only.
 
 ```bash
 python research/data-hub/ingest.py init --db ./mfq-data/datahub.sqlite
@@ -48,8 +48,8 @@ These deliberately cover flat CSV, compressed archives, nested JSON and event-le
 ## Current limitations
 
 - No automatic internet crawler or arbitrary-URL fetch endpoint is exposed. This avoids SSRF, accidental overload and unreviewed scraping.
-- This is a raw ingestion and benchmarking foundation, not a live-score API or a prediction model.
-- SQLite is a convenient local test store, not a claim of unlimited cloud storage. For durable large-scale storage, configure persistent storage or a separate object store after selecting the hosting budget and licence-compatible target.
+- This is a read-only source discovery and metadata scanner, not a live-score API or a prediction model. It does not yet query every provider's data API; those read-only adapters will be added source by source.
+- No dataset storage is used. Only source metadata is returned to the console; source records are neither downloaded nor copied.
 
 
 ## Free-scale storage reality (important)
