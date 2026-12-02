@@ -1,7 +1,7 @@
 """Coordinated dual-backend validation for MFQ's classical state-vector engines.
 
 Runs NumPy and pure-Python implementations sequentially on identical circuits,
-then compares their full output distributions. This is cross-validation, not
+then compares full distributions or bounded sparse outputs. This is cross-validation, not
 parallel quantum hardware and not a quantum speedup.
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ def simulate_dual_backend(
 
     started = perf_counter()
     python_result = simulate_circuit(
-        qubits, gates, shots, seed, backend="python", include_full_probabilities=True,
+        qubits, gates, shots, seed, backend="python", include_full_probabilities=full_distribution,
         include_full_amplitudes=include_amplitudes,
     )
     python_seconds = perf_counter() - started
@@ -53,10 +53,10 @@ def simulate_dual_backend(
         probability_sum_delta = abs(sum(numpy_probs) - sum(python_probs))
         compared_states = 1 << qubits
         distribution_summary = {
-            "nonzero_states": distribution_summary["nonzero_states"],
-            "minimum_probability": distribution_summary["minimum_probability"],
-            "maximum_probability": distribution_summary["maximum_probability"],
-            "probability_range": distribution_summary["probability_range"],
+            "nonzero_states": sum(1 for p in numpy_probs if p > 1e-12),
+            "minimum_probability": min(numpy_probs),
+            "maximum_probability": max(numpy_probs),
+            "probability_range": max(numpy_probs) - min(numpy_probs),
         }
     else:
         numpy_probs = {row["state"]: float(row["probability"]) for row in numpy_result["probabilities"]}
@@ -110,12 +110,7 @@ def simulate_dual_backend(
                 "counts": python_result["counts"],
             },
         },
-        "distribution_summary": {
-            "nonzero_states": sum(1 for p in numpy_probs if p > 1e-12),
-            "minimum_probability": min(numpy_probs),
-            "maximum_probability": max(numpy_probs),
-            "probability_range": max(numpy_probs) - min(numpy_probs),
-        },
+        "distribution_summary": distribution_summary,
         "comparison": {
             "complete_distribution": full_distribution,
             "states_compared": compared_states,
