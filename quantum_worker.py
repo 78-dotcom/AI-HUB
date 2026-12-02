@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 
 from accounts import _db  # noqa: E402
-from quantum_jobs import QuantumJob  # noqa: E402
+from quantum_jobs import QuantumJob, QuantumWorkerHeartbeat  # noqa: E402
 from quantum_lab import create_circuit  # noqa: E402
 
 _STOP = False
@@ -60,6 +60,16 @@ def run_circuit(payload: dict[str, Any]) -> dict[str, Any]:
         "sample_probabilities": measured.probabilities,
         "estimated_peak_memory_mb": circuit.estimated_peak_memory_mb,
     }
+
+
+def write_heartbeat(worker_id: str) -> None:
+    now = datetime.now(timezone.utc)
+    with _db() as db:
+        row = db.get(QuantumWorkerHeartbeat, worker_id)
+        if row is None:
+            db.add(QuantumWorkerHeartbeat(worker_id=worker_id, last_seen=now))
+        else:
+            row.last_seen = now
 
 
 def claim_one(worker_id: str) -> dict[str, Any] | None:
@@ -116,7 +126,9 @@ def main() -> None:
     poll_seconds = max(0.25, min(float(os.getenv("QUANTUM_WORKER_POLL_SECONDS", "2")), 30.0))
     print(f"MFQ Quantum Lab worker started: {worker_id}", flush=True)
     while not _STOP:
-        if not process_one(worker_id):
+        processed = process_one(worker_id)
+        write_heartbeat(worker_id)
+        if not processed:
             time.sleep(poll_seconds)
     print("MFQ Quantum Lab worker stopped cleanly.", flush=True)
 
