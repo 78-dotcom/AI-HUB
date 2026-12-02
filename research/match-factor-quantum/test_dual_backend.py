@@ -3,6 +3,7 @@ import math
 import unittest
 
 from dual_backend import simulate_dual_backend
+from quantum_benchmarks import build_benchmark
 
 
 class DualBackendTests(unittest.TestCase):
@@ -70,6 +71,35 @@ class DualBackendTests(unittest.TestCase):
     def test_empty_circuit(self):
         probs = self.assert_match(3, [])
         self.assertEqual(probs, {"000": 1.0})
+
+    def test_grover_search_uses_uniform_start_and_finds_marked_state(self):
+        for qubits, target in ((4, 7), (10, 513)):
+            with self.subTest(qubits=qubits, target=target):
+                circuit = build_benchmark("grover", qubits, target)
+                result = simulate_dual_backend(
+                    qubits, circuit["gates"], shots=32, seed=19,
+                    include_amplitudes=True,
+                )
+                self.assertEqual(result["status"], "MATCH")
+                amplitudes = [complex(*pair) for pair in result["amplitudes"]]
+                probability = abs(amplitudes[target]) ** 2
+                self.assertGreater(probability, 0.90)
+                self.assertAlmostEqual(
+                    probability, circuit["expected"]["success_probability"], places=8
+                )
+                self.assertEqual(
+                    circuit["gates"][0]["gate"], "H",
+                )
+
+    def test_oracle_and_diffusion_macro_gates_validate_indices(self):
+        for backend in ("numpy", "python"):
+            with self.subTest(backend=backend):
+                from statevector import simulate_circuit
+                with self.assertRaises(ValueError):
+                    simulate_circuit(
+                        4, [{"gate": "ORACLE", "marked_state": 16}],
+                        backend=backend,
+                    )
 
 
 if __name__ == "__main__":
