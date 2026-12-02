@@ -204,7 +204,6 @@ def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
     try:
         import numpy as np
         from scipy.optimize import minimize
-        from qiskit import transpile
         from qiskit.circuit.library import QAOAAnsatz
         from qiskit.quantum_info import SparsePauliOp
         from qiskit.transpiler import generate_preset_pass_manager
@@ -350,7 +349,11 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
                       repeats: int = 10, risk_aversion: float = 0.25,
                       anneal_reads: int = 100, anneal_sweeps: int = 2000,
                       seed: int = 42, include_dwave: bool = False,
-                      qpu_reads: int = 100) -> dict:
+                      qpu_reads: int = 100,
+                      include_ibm_qaoa: bool = False,
+                      qaoa_shots: int = 1024,
+                      qaoa_reps: int = 1,
+                      qaoa_maxiter: int = 20) -> dict:
     """Repeat identical QUBO trials and report quality, feasibility and runtime.
 
     Exact enumeration is run once as the small-instance optimum. Classical
@@ -436,7 +439,7 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Compare classical and quantum-annealing portfolio optimizers")
+    parser = argparse.ArgumentParser(description="Compare classical and quantum portfolio optimizers")
     parser.add_argument("--input", required=True, help="JSON with candidates and max_picks")
     parser.add_argument("--backend", choices=("compare", "dwave-qpu"), default="compare")
     parser.add_argument("--reads", type=int, default=100)
