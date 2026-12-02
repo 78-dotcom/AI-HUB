@@ -7,10 +7,10 @@ This isolated module is being developed alongside AI HUB's existing Match-Factor
 - Fair odds, expected value and uncertainty-adjusted EV.
 - Historical Brier score, log loss, hit rate, flat-stake ROI and closing-line value.
 - Fractional Kelly sizing with a hard 1% per-pick cap and portfolio exposure cap.
-- QUBO-inspired binary objective with classical simulated annealing.
+- Separate QUBO portfolio optimizer: exact enumeration and classical simulated annealing baselines, plus optional D-Wave quantum-annealing QPU execution. The hardware path has not yet been run.
 
 ## Honest terminology
-The optimizer is a **classical simulated-annealing heuristic**, inspired by QUBO. It is not a quantum computer, quantum annealer, QAOA, or proof of quantum advantage. The module does not fetch live sports data and does not generate independent probabilities yet.
+The legacy `engine.py` shortlist remains a **classical simulated-annealing heuristic**. The separate `quantum_optimizer.py` formulates portfolio selection as QUBO and includes an optional, genuine D-Wave quantum-annealing QPU adapter. No QPU job has yet been submitted; no quantum advantage is claimed. The quantum optimizer selects from supplied EV, variance and correlation estimates; it does not predict matches. The module does not generate independent probabilities yet.
 
 ## Run
 ```bash
@@ -30,7 +30,25 @@ Timestamps must be ISO-8601 with timezone. A row is rejected if captured_at is a
 5. Keep all selections in paper-trading until out-of-sample results are convincing.
 
 ## Next stages
-- Add verified data adapters for NBA, NHL, KHL, football and tennis.
-- Implement sport-specific last-10-game feature sets and outcome distributions.
-- Add an optional Qiskit quantum-kernel experiment, then compare it against RBF-SVM and classical baselines.
-- Connect the module to the existing Match-Factor API only after tests and review.
+- Obtain source licenses/permissions for each sport before enabling automated collection. NHL live ingestion is disabled pending written permission; NBA.com statistics are prohibited for gambling-related use under NBA.com Terms of Use Section 9.
+- Add licensed provider adapters for NBA, NHL, KHL, football and tennis, including verified player availability, lineups, confirmed goalies and market prices.
+- Implement sport-specific last-10-game feature sets and calibrated outcome distributions.
+- Evaluate a gate-model QAOA adapter (e.g. IBM Quantum) against D-Wave annealing and classical baselines on identical QUBO instances before selecting another quantum provider.
+- Connect the module to the existing Match-Factor API only after source-rights checks, out-of-sample validation, tests and review.
+
+
+## Quantum optimizer quick start
+
+See `DATA_SOURCES.md` for the QUBO formulation, platform comparison, example
+input, and commands for classical benchmarking and explicitly enabled D-Wave
+QPU runs. Install the optional adapter with
+`pip install -r requirements-quantum.txt`. A Leap token and applicable QPU
+access are required for hardware execution; no hardware job runs by default.
+
+## Data licensing guardrails
+
+Free endpoint access is not a data license. NBA.com statistics must not be
+used for gambling-related analysis under NBA.com Terms of Use Section 9.
+Automated NHL collection is disabled until written permission is obtained.
+Tennis and football datasets also require source-specific rights review before
+use in any public or revenue-generating product. See `DATA_SOURCES.md`.
