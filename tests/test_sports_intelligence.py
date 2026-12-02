@@ -7,7 +7,11 @@ from pydantic import ValidationError
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 
-from sports_intelligence import SportsIntelligenceRequest, build_recommendations  # noqa: E402
+from sports_intelligence import (  # noqa: E402
+    SportsIntelligenceRequest,
+    build_recommendations,
+    market_comparison,
+)
 
 
 class SportsIntelligenceTests(unittest.TestCase):
@@ -52,6 +56,46 @@ class SportsIntelligenceTests(unittest.TestCase):
                 "candidates": [candidate],
                 "max_picks": 4,
             })
+
+
+    def test_no_vig_market_probability_uses_complete_outcome_set(self):
+        candidate = SportsIntelligenceRequest.model_validate({
+            "candidates": [{
+                "id": "nba-2",
+                "sport": "NBA",
+                "event_id": "event-2",
+                "event_start_utc": "2027-01-01T20:00:00Z",
+                "captured_at_utc": "2027-01-01T18:00:00Z",
+                "market": "moneyline",
+                "selection": "home",
+                "odds": 1.8,
+                "classical_probability": 0.62,
+                "market_odds": {"home": 1.8, "away": 2.2},
+                "market_bookmaker": "Pinnacle",
+                "market_source": "verified snapshot",
+            }]
+        }).candidates[0]
+        result = market_comparison(candidate)
+
+        self.assertAlmostEqual(result["market_probability_no_vig"], 0.55, places=5)
+        self.assertAlmostEqual(result["model_probability_edge_pp"], 7.0, places=2)
+        self.assertEqual(result["market_margin_method"], "proportional_normalization")
+
+    def test_market_odds_require_bookmaker_and_source_provenance(self):
+        candidate = {
+            "id": "nba-3",
+            "sport": "NBA",
+            "event_id": "event-3",
+            "event_start_utc": "2027-01-01T20:00:00Z",
+            "captured_at_utc": "2027-01-01T18:00:00Z",
+            "market": "moneyline",
+            "selection": "home",
+            "odds": 1.8,
+            "classical_probability": 0.62,
+            "market_odds": {"home": 1.8, "away": 2.2},
+        }
+        with self.assertRaises(ValidationError):
+            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
 
 
 if __name__ == "__main__":
