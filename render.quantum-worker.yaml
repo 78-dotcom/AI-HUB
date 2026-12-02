@@ -7,7 +7,6 @@ services:
     region: oregon
     dockerfilePath: ./Dockerfile.quantum-worker
     dockerContext: .
-    startCommand: python quantum_worker.py
     envVars:
       - key: DATABASE_URL
         sync: false
