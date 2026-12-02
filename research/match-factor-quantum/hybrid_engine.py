@@ -7,11 +7,12 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime
 from threading import BoundedSemaphore
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from classical_engine import FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
 
@@ -29,6 +30,8 @@ class HybridCandidate(BaseModel):
     id: str = Field(min_length=1, max_length=80)
     sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
     event_id: str = Field(min_length=1, max_length=120)
+    event_start_utc: datetime
+    captured_at_utc: datetime
     market: str = Field(min_length=1, max_length=80)
     selection: str = Field(min_length=1, max_length=120)
     odds: float = Field(gt=1, le=1000)
@@ -39,6 +42,14 @@ class HybridCandidate(BaseModel):
     factors: FactorScores | None = None
     upset_scenario: UpsetScenario | None = None
     evidence_refs: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_prematch_snapshot(self):
+        if self.event_start_utc.tzinfo is None or self.captured_at_utc.tzinfo is None:
+            raise ValueError("event_start_utc and captured_at_utc must include timezone")
+        if self.captured_at_utc >= self.event_start_utc:
+            raise ValueError("snapshot must be captured strictly before event start")
+        return self
 
 
 class HybridAnalyzeRequest(BaseModel):
@@ -69,6 +80,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         if row.get("factors") is not None and row.get("upset_scenario") is not None:
             classical = score_candidate(ClassicalCandidate(
                 id=row["id"], sport=row["sport"], event_id=row["event_id"],
+                event_start_utc=row["event_start_utc"], captured_at_utc=row["captured_at_utc"],
                 factors=row["factors"], upset_scenario=row["upset_scenario"],
                 evidence_refs=row.get("evidence_refs") or {},
             ))
