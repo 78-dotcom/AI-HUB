@@ -1,0 +1,227 @@
+"""Joint classical + quantum-simulation decision layer for Match-Factor.
+
+Classical probabilities and prices are supplied by the upstream sport model.
+The QUBO/QAOA layer optimizes candidate portfolios only; it never invents or
+changes match probabilities. Local QAOA is classical state-vector emulation.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from threading import BoundedSemaphore
+from typing import Any
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from quantum_optimizer import (
+    build_qubo,
+    exact_solve,
+    local_qaoa_solve,
+    simulated_annealing,
+)
+
+SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+
+
+class HybridCandidate(BaseModel):
+    id: str = Field(min_length=1, max_length=80)
+    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
+    event_id: str = Field(min_length=1, max_length=120)
+    market: str = Field(min_length=1, max_length=80)
+    selection: str = Field(min_length=1, max_length=120)
+    odds: float = Field(gt=1, le=1000)
+    classical_probability: float = Field(gt=0.001, lt=0.999)
+    probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)
+    variance: float = Field(default=0.0, ge=0, le=10)
+    correlations: dict[str, float] = Field(default_factory=dict)
+
+
+class HybridAnalyzeRequest(BaseModel):
+    candidates: list[HybridCandidate] = Field(min_length=1, max_length=12)
+    max_picks: int = Field(default=3, ge=1, le=12)
+    risk_aversion: float = Field(default=0.25, ge=0, le=10)
+    reads: int = Field(default=30, ge=1, le=50)
+    sweeps: int = Field(default=500, ge=1, le=2000)
+    qaoa_grid_size: int = Field(default=6, ge=4, le=16)
+    qaoa_shots: int = Field(default=512, ge=1, le=5000)
+    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+
+
+def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
+    rows = [item.model_dump() for item in request.candidates]
+    ids = [row["id"] for row in rows]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Candidate IDs must be unique")
+
+    evaluated = []
+    for row in rows:
+        p = float(row["classical_probability"])
+        uncertainty = float(row["probability_uncertainty"])
+        conservative_p = max(0.001, p - uncertainty)
+        ev = p * float(row["odds"]) - 1.0
+        conservative_ev = conservative_p * float(row["odds"]) - 1.0
+        evaluated.append({
+            **row,
+            "fair_odds": round(1.0 / p, 4),
+            "classical_ev": round(ev, 6),
+            "conservative_probability": round(conservative_p, 6),
+            "conservative_ev": round(conservative_ev, 6),
+            "classical_gate": "ELIGIBLE" if conservative_ev > 0 else "PASS",
+        })
+
+    eligible = [row for row in evaluated if row["conservative_ev"] > 0]
+    coverage = {
+        sport: {
+            "submitted": sum(row["sport"] == sport for row in evaluated),
+            "eligible": sum(row["sport"] == sport for row in eligible),
+        }
+        for sport in SPORTS
+    }
+    if not eligible:
+        return {
+            "mode": "hybrid_classical_plus_local_qaoa",
+            "status": "NO_BET",
+            "coverage": coverage,
+            "candidates": evaluated,
+            "portfolio": [],
+            "reason": "No candidate has positive conservative EV; optimizer was not run.",
+            "probability_source": "classical model input",
+            "quantum_role": "portfolio optimization and independent solver cross-check only",
+            "hardware_qpu": False,
+        }
+
+    effective_picks = min(request.max_picks, len(eligible))
+    eligible_ids = {row["id"] for row in eligible}
+    optimizer_rows = []
+    for row in eligible:
+        correlations = {
+            other: value for other, value in (row.get("correlations") or {}).items()
+            if other in eligible_ids and other != row["id"]
+        }
+        optimizer_rows.append({
+            "id": row["id"],
+            "ev": row["conservative_ev"],
+            "variance": row["variance"],
+            "correlations": correlations,
+        })
+
+    qubo, offset = build_qubo(
+        optimizer_rows, effective_picks, request.risk_aversion
+    )
+    candidate_ids = [row["id"] for row in eligible]
+    exact = exact_solve(qubo, offset, candidate_ids, effective_picks)
+    annealed = simulated_annealing(
+        qubo, offset, candidate_ids, effective_picks,
+        reads=request.reads, sweeps=request.sweeps, seed=request.seed,
+    )
+    qaoa = local_qaoa_solve(
+        qubo, offset, candidate_ids, effective_picks,
+        grid_size=request.qaoa_grid_size,
+        shots=request.qaoa_shots,
+        seed=request.seed,
+    )
+
+    votes = {
+        "classical_exact": set(exact["selected"]),
+        "classical_simulated_annealing": set(annealed["selected"]),
+    }
+    if qaoa["feasible"]:
+        votes["local_qaoa_statevector"] = set(qaoa["selected"])
+    vote_counts = Counter(
+        candidate_id for selected in votes.values() for candidate_id in selected
+    )
+    quorum = 2 if len(votes) >= 2 else 1
+    consensus = [
+        candidate_id for candidate_id, count in vote_counts.items()
+        if count >= quorum
+    ]
+    # The exact solver is the ground-truth baseline for these bounded instances.
+    ranked = sorted(
+        set(consensus),
+        key=lambda cid: (
+            vote_counts[cid],
+            cid in set(exact["selected"]),
+            next(row["conservative_ev"] for row in eligible if row["id"] == cid),
+        ),
+        reverse=True,
+    )
+    if len(ranked) < effective_picks:
+        for cid in exact["selected"]:
+            if cid not in ranked:
+                ranked.append(cid)
+    selected_ids = ranked[:effective_picks]
+
+    selected_rows = []
+    for row in evaluated:
+        if row["id"] in selected_ids:
+            selected_rows.append({
+                "id": row["id"],
+                "sport": row["sport"],
+                "event_id": row["event_id"],
+                "market": row["market"],
+                "selection": row["selection"],
+                "odds": row["odds"],
+                "classical_probability": row["classical_probability"],
+                "fair_odds": row["fair_odds"],
+                "classical_ev": row["classical_ev"],
+                "conservative_ev": row["conservative_ev"],
+                "solver_votes": vote_counts[row["id"]],
+                "qaoa_agrees_with_exact": row["id"] in set(qaoa["selected"]) == (row["id"] in set(exact["selected"])) if qaoa["feasible"] else None,
+            })
+
+    disagreement = (
+        sorted(set(exact["selected"]) ^ set(qaoa["selected"]))
+        if qaoa["feasible"] else None
+    )
+    return {
+        "mode": "hybrid_classical_plus_local_qaoa",
+        "status": "ANALYZED",
+        "coverage": coverage,
+        "candidate_count": len(evaluated),
+        "eligible_count": len(eligible),
+        "requested_max_picks": request.max_picks,
+        "effective_max_picks": effective_picks,
+        "classical_probability_source": "caller-supplied classical sport model; unchanged by QAOA",
+        "classical_value_gate": "positive conservative EV required",
+        "portfolio": selected_rows,
+        "solver_comparison": {
+            "exact_classical": exact,
+            "classical_simulated_annealing": annealed,
+            "local_qaoa_statevector": qaoa,
+            "qaoa_vs_exact_selection_disagreement": disagreement,
+            "consensus_quorum": quorum,
+            "consensus_votes": dict(vote_counts),
+        },
+        "quantum_role": (
+            "Local QAOA explores the same risk-adjusted QUBO as the classical "
+            "solvers. Solver agreement is used as a cross-check; it does not "
+            "change the classical match probabilities."
+        ),
+        "hardware_qpu": False,
+        "live_betting": False,
+        "warning": (
+            "Research/paper mode. The local QAOA is classical state-vector "
+            "emulation, not a physical QPU and not evidence of quantum advantage. "
+            "Missing sport coverage is shown explicitly."
+        ),
+    }
+
+
+def create_hybrid_router(slot: BoundedSemaphore) -> APIRouter:
+    router = APIRouter()
+
+    @router.post("/api/hybrid/analyze")
+    def hybrid_analyze(request: HybridAnalyzeRequest) -> dict[str, Any]:
+        if not slot.acquire(blocking=False):
+            raise HTTPException(
+                status_code=429,
+                detail="Quantum simulator is busy; retry shortly",
+            )
+        try:
+            return analyze_hybrid(request)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        finally:
+            slot.release()
+
+    return router
