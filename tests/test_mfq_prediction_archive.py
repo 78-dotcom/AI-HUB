@@ -16,11 +16,11 @@ class PredictionArchiveTests(unittest.TestCase):
         self.record = {
             "prediction_id": "p-001", "event_id": "nba-001", "sport": "NBA",
             "market": "moneyline", "kickoff_utc": "2026-12-10T20:00:00Z",
-            "prediction_time_utc": "2026-12-03T10:00:00Z",
+            "prediction_time_utc": "2026-12-02T10:00:00Z",
             "probabilities": {"home": 0.6, "away": 0.4},
             "model_name": "baseline", "model_version": "0.1.0",
             "data_sources": [{"name": "licensed-test-feed",
-                "captured_at_utc": "2026-12-03T09:50:00Z", "rights_verified": True}],
+                "captured_at_utc": "2026-12-02T09:50:00Z", "rights_verified": True}],
         }
 
     def tearDown(self):
@@ -28,7 +28,7 @@ class PredictionArchiveTests(unittest.TestCase):
 
     def test_append_prediction_and_export_after_settlement(self):
         pid = add_prediction(self.db, self.record)
-        add_odds(self.db, pid, "ExampleBook", "2026-12-03T11:00:00Z",
+        add_odds(self.db, pid, "ExampleBook", "2026-12-02T11:00:00Z",
                  {"home": 1.7, "away": 2.2}, "licensed odds feed")
         settle_prediction(self.db, pid, "home", "moneyline standard",
                           "2026-12-10T23:00:00Z", "official result feed")
@@ -58,13 +58,13 @@ class PredictionArchiveTests(unittest.TestCase):
 
     def test_rejects_source_captured_after_prediction(self):
         bad = dict(self.record, data_sources=[{"name":"late",
-            "captured_at_utc":"2026-12-03T10:01:00Z", "rights_verified":True}])
+            "captured_at_utc":"2026-12-02T10:01:00Z", "rights_verified":True}])
         with self.assertRaisesRegex(ValueError, "after prediction"):
             add_prediction(self.db, bad)
 
     def test_requires_verified_rights(self):
         bad = dict(self.record, data_sources=[{"name":"unverified",
-            "captured_at_utc":"2026-12-10T17:00:00Z", "rights_verified":False}])
+            "captured_at_utc":"2026-12-02T09:00:00Z", "rights_verified":False}])
         with self.assertRaisesRegex(ValueError, "rights"):
             add_prediction(self.db, bad)
 
@@ -76,7 +76,7 @@ class PredictionArchiveTests(unittest.TestCase):
     def test_odds_must_be_pre_kickoff_and_complete(self):
         pid=add_prediction(self.db,self.record)
         with self.assertRaisesRegex(ValueError, "exactly match"):
-            add_odds(self.db,pid,"Book","2026-12-03T11:00:00Z",
+            add_odds(self.db,pid,"Book","2026-12-02T11:00:00Z",
                      {"home":1.7,"draw":3.0,"away":2.2},"feed")
         with self.assertRaisesRegex(ValueError, "before kickoff"):
             add_odds(self.db,pid,"Book","2026-12-10T20:00:00Z",
@@ -85,7 +85,7 @@ class PredictionArchiveTests(unittest.TestCase):
     def test_rejects_settlement_before_kickoff_or_unknown_outcome(self):
         pid=add_prediction(self.db,self.record)
         with self.assertRaisesRegex(ValueError, "cannot precede"):
-            settle_prediction(self.db,pid,"home","rule","2026-12-03T11:00:00Z","results")
+            settle_prediction(self.db,pid,"home","rule","2026-12-02T11:00:00Z","results")
         with self.assertRaisesRegex(ValueError, "not in"):
             settle_prediction(self.db,pid,"draw","rule","2026-12-10T23:00:00Z","results")
 
