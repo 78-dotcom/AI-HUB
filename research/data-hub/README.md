@@ -50,3 +50,12 @@ These deliberately cover flat CSV, compressed archives, nested JSON and event-le
 - No automatic internet crawler or arbitrary-URL fetch endpoint is exposed. This avoids SSRF, accidental overload and unreviewed scraping.
 - This is a raw ingestion and benchmarking foundation, not a live-score API or a prediction model.
 - SQLite is a convenient local test store, not a claim of unlimited cloud storage. For durable large-scale storage, configure persistent storage or a separate object store after selecting the hosting budget and licence-compatible target.
+
+
+## Free-scale storage reality (important)
+
+- Render Free web services have an **ephemeral filesystem**: SQLite files and downloaded archives disappear on restart, spin-down or redeploy. Free services also cannot attach persistent disks. Do not treat the Lab service as a permanent data lake.
+- Hugging Face Hub provides best-effort public storage, not an unlimited guaranteed free bucket; its documentation explicitly asks users needing substantial storage to upgrade or seek a grant.
+- Cloudflare R2 currently includes 10 GB-month of Standard storage and free request allowances; storage beyond that is billed. It is not unlimited free storage.
+- Therefore the no-cost-first architecture is **federated / upstream-first**: keep large raw archives at their original public hosts, stream or download only the required partitions for each experiment, and persist compact validated features/results. Do not mirror entire datasets unless their licence allows it and storage is available.
+- For durable multi-GB/TB storage, a genuinely unlimited free option cannot be promised. We can still benchmark very large public datasets by processing them in batches from their upstream releases, subject to provider bandwidth/rate limits and Render's free outbound-traffic restrictions.
