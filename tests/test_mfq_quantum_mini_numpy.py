@@ -30,6 +30,14 @@ class NumpyQuantumMiniTests(unittest.TestCase):
         self.assertEqual(p, {"11": 1.0})
         self.assertEqual(qm.NumpyQuantumCircuit(2).x(0).swap(0, 1).probabilities(), {"01": 1.0})
 
+    def test_dense_probability_output_guard(self):
+        qc = qm.NumpyQuantumCircuit(17, max_qubits=20, memory_budget_mb=512)
+        for q in range(17):
+            qc.h(q)
+        with self.assertRaises(ValueError):
+            qc.probabilities()
+        self.assertEqual(len(qc.measure(shots=8, seed=4).counts), 8)
+
     def test_memory_guard_before_allocation(self):
         with self.assertRaises(MemoryError):
             qm.NumpyQuantumCircuit(24, max_qubits=24, memory_budget_mb=512)
