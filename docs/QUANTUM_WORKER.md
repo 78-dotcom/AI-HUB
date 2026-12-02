@@ -14,7 +14,7 @@ sampled results. Each job is scoped to the submitting individual account.
 
 The preview/shared-workspace session cannot submit jobs: an individual account
 and configured `DATABASE_URL` are required. The API accepts only an allowlist
-of gates, 1–20 qubits, up to 200 gates, and 1–10,000 measurement shots. The worker
+of gates, 1–20 qubits, up to 200 gates, and 1–10,000 measurement shots. Each account may have at most three queued/running jobs at a time. The worker
 has a 256 MiB estimated peak-memory budget for a single circuit. It returns sampled
 counts, not an exponentially large full probability dictionary.
 
