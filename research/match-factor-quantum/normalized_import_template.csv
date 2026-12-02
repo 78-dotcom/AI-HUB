@@ -1,0 +1,2 @@
+source_event_id,start_time_utc,home_name,away_name,status,home_score,away_score,competition,season,source
+example-001,2026-12-03T19:00:00Z,Team A,Team B,SCHEDULED,,,Example League,2026-2027,manual_verified
