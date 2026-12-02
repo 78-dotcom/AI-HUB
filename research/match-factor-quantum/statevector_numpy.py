@@ -54,9 +54,22 @@ def simulate_circuit_numpy(
             state[marked_state] *= -1.0
         elif name == "DIFFUSION":
             state = 2.0 * state.mean() - state
+        elif name == "CPHASE":
+            control = _validate_qubit(operation.get("control"), qubits, "control")
+            target = _validate_qubit(operation.get("target"), qubits, "target")
+            if control == target:
+                raise ValueError("CPHASE control and target must differ")
+            try:
+                theta = float(operation.get("theta"))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("CPHASE requires a finite theta") from exc
+            if not math.isfinite(theta):
+                raise ValueError("CPHASE requires a finite theta")
+            mask = ((indices & (1 << control)) != 0) & ((indices & (1 << target)) != 0)
+            state[mask] *= complex(math.cos(theta), math.sin(theta))
         else:
             target = _validate_qubit(operation.get("target"), qubits, "target")
-        if name in {"MCZ", "ORACLE", "DIFFUSION"}:
+        if name in {"MCZ", "ORACLE", "DIFFUSION", "CPHASE"}:
             pass  # High-level diagonal/reflection operators applied above.
         elif name in {"CNOT", "CX"}:
             control = _validate_qubit(operation.get("control"), qubits, "control")
