@@ -26,10 +26,10 @@ def build_benchmark(algorithm: str, qubits: int, target: int = 0) -> dict[str, A
     elif algorithm == "qft":
         # Prepare |1>, then apply the standard QFT network.
         gates.append({"gate": "X", "target": 0})
-        for j in range(qubits):
+        for j in reversed(range(qubits)):
             gates.append({"gate": "H", "target": j})
-            for k in range(j + 1, qubits):
-                angle = math.pi / (2 ** (k - j))
+            for k in range(j):
+                angle = math.pi / (2 ** (j - k))
                 # Controlled phase decomposition, up to an irrelevant global phase.
                 gates.extend([
                     {"gate": "RZ", "target": j, "theta": angle / 2},
