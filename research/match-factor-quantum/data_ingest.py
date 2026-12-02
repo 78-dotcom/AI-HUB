@@ -100,15 +100,30 @@ def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL'):
     rows=[normalize_football_match(m,captured) for m in payload.get('matches',[])]
     return save_batch(db_path,'football-data.org v4',url,payload,rows,status)
 
+def validate_import_rights(row):
+    required = ('license_name', 'license_url', 'rights_for_betting',
+                'rights_for_storage', 'rights_for_public_commercial_use')
+    missing = [key for key in required if not (row.get(key) or '').strip()]
+    if missing:
+        raise ValueError(f'CSV missing mandatory rights declarations: {missing}')
+    if not row['license_url'].strip().startswith(('https://', 'http://')):
+        raise ValueError('license_url must be an http(s) URL to the applicable terms')
+    denied = [key for key in required[2:] if row[key].strip().lower() not in ('yes', 'true', '1')]
+    if denied:
+        raise PermissionError(f'Data source is not cleared for this project: {denied}')
+    return True
+
 def import_normalized_csv(csv_path, sport, db_path):
     sport=sport.upper()
     if sport not in SPORTS: raise ValueError(f'sport must be one of {sorted(SPORTS)}')
     captured=utc_now(); raw_rows=[]; normalized=[]
     with Path(csv_path).open(newline='',encoding='utf-8-sig') as f:
-        reader=csv.DictReader(f); required={'source_event_id','start_time_utc','home_name','away_name'}
+        reader=csv.DictReader(f); required={'source_event_id','start_time_utc','home_name','away_name',
+          'license_name','license_url','rights_for_betting','rights_for_storage','rights_for_public_commercial_use'}
         missing=required-set(reader.fieldnames or [])
         if missing: raise ValueError(f'CSV missing columns: {sorted(missing)}')
         for row in reader:
+            validate_import_rights(row)
             source=(row.get('source') or 'user_csv').strip(); sid=row['source_event_id'].strip(); raw_rows.append(dict(row))
             normalized.append({'event_id':stable_id(sport,source,sid),'sport':sport,
               'start_time_utc':parse_utc(row['start_time_utc']),'home_name':row['home_name'].strip(),'away_name':row['away_name'].strip(),
