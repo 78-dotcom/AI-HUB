@@ -36,7 +36,7 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(payload["hardware_qpu"], "disabled")
         self.assertEqual(payload["live_betting"], "disabled")
         self.assertEqual(payload["limits"]["statevector_qubits"], 20)
-        self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14])
+        self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14, 16])
 
     def test_self_test_all_checks_pass(self):
         response = self.client.get("/api/quantum/self-test")
@@ -71,9 +71,10 @@ class QuantumLabAPITests(unittest.TestCase):
         response = self.client.get("/api/quantum/benchmark-suite?repeats=1")
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
-        self.assertEqual(payload["cases"], 18)
+        self.assertEqual(payload["cases"], 20)
+        self.assertEqual(payload["deferred_cases"], [{"qubits": 16, "algorithm": "grover", "reason": "exceeds current CPU work budget"}])
         self.assertTrue(payload["all_passed"])
-        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10, 12, 14})
+        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10, 12, 14, 16})
         self.assertTrue(all(row["states_compared"] == 1 << row["qubits"] for row in payload["results"]))
         self.assertTrue(all(row["cross_validation_passed"] for row in payload["results"]))
         self.assertTrue(all(row["algorithm_validation_passed"] for row in payload["results"]))
