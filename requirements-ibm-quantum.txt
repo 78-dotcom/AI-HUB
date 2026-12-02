@@ -1,0 +1,4 @@
+# Optional IBM gate-model QAOA backend. Hardware access and usage may be chargeable.
+qiskit>=2.5,<3
+qiskit-ibm-runtime>=0.47,<1
+scipy>=1.13,<2
