@@ -77,6 +77,13 @@ class PredictionPayload(BaseModel):
     def uppercase_sport(cls, value: str) -> str:
         return value.upper()
 
+    @field_validator("probabilities", mode="before")
+    @classmethod
+    def reject_boolean_probabilities(cls, value):
+        if isinstance(value, dict) and any(isinstance(item, bool) for item in value.values()):
+            raise ValueError("Probabilities must be numeric, not boolean")
+        return value
+
     @field_validator("probabilities")
     @classmethod
     def validate_distribution(cls, value: dict[str, float]) -> dict[str, float]:
@@ -129,6 +136,13 @@ class OddsPayload(BaseModel):
     @classmethod
     def validate_timestamp(cls, value: datetime) -> datetime:
         return _aware(value)
+
+    @field_validator("odds", mode="before")
+    @classmethod
+    def reject_boolean_odds(cls, value):
+        if isinstance(value, dict) and any(isinstance(item, bool) for item in value.values()):
+            raise ValueError("Decimal odds must be numeric, not boolean")
+        return value
 
     @field_validator("odds")
     @classmethod
