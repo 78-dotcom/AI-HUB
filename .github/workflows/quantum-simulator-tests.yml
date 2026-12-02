@@ -2,16 +2,14 @@ name: MFQ quantum simulator tests
 
 on:
   push:
-    branches: [mfq-quantum-lab-service]
   pull_request:
-    branches: [mfq-quantum-lab-service]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: mfq-quantum-tests-${{ github.ref }}
+  group: mfq-quantum-tests-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
