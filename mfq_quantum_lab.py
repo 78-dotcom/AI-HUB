@@ -341,25 +341,36 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
         circuit = build_benchmark(request.algorithm, request.qubits, request.target)
         result = simulate_dual_backend(
             qubits=request.qubits, gates=circuit["gates"],
-            shots=request.shots, seed=request.seed,
+            shots=request.shots, seed=request.seed, include_amplitudes=True,
         )
         summary = result["distribution_summary"]
         expected = circuit["expected"]
+        amplitudes = [complex(*pair) for pair in result["amplitudes"]]
         if expected["type"] == "ghz":
             validation = {
                 "passed": summary["nonzero_states"] == 2
-                    and abs(summary["maximum_probability"] - 0.5) <= 1e-9,
-                "rule": "exactly two GHZ basis states with probability 0.5 each",
+                    and abs(amplitudes[0] - 2 ** -0.5) <= 1e-9
+                    and abs(amplitudes[-1] - 2 ** -0.5) <= 1e-9,
+                "rule": "only |0...0> and |1...1> have amplitude 1/sqrt(2)",
             }
         elif expected["type"] == "uniform":
+            size = 1 << request.qubits
+            expected_amplitudes = [
+                complex(math.cos(2 * math.pi * index / size), math.sin(2 * math.pi * index / size))
+                / math.sqrt(size)
+                for index in range(size)
+            ]
+            phase = amplitudes[0] / expected_amplitudes[0]
+            max_delta = max(abs(actual - phase * wanted)
+                            for actual, wanted in zip(amplitudes, expected_amplitudes))
             validation = {
-                "passed": summary["nonzero_states"] == (1 << request.qubits)
-                    and summary["probability_range"] <= 1e-9,
-                "rule": "all basis states have equal probability after QFT(|1>)",
+                "passed": max_delta <= 1e-8,
+                "max_expected_amplitude_delta": max_delta,
+                "rule": "QFT(|1>) amplitudes match the analytical phase ramp, up to global phase",
             }
         else:
-            marked = next((p["probability"] for p in result["probabilities"]
-                           if p["state"] == expected["target_state"]), 0.0)
+            marked_amplitude = amplitudes[request.target]
+            marked = abs(marked_amplitude) ** 2
             validation = {
                 "passed": marked > 0.90,
                 "marked_state_probability": marked,
