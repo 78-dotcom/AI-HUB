@@ -25,7 +25,7 @@ only after source permissions are resolved.
 | Features | Leakage-safe team form/Elo/rest prototypes | Sport-specific last-10 analysis, opponent strength, player stats, injuries, lineup confirmation, NHL goalies, surface/serve/return and schedule context |
 | Models | Poisson, NBA normal-score and tennis point-level prototypes | Calibration, opponent-adjustment, uncertainty estimates, model comparison and walk-forward validation per sport/market |
 | Backtesting | Metrics and leakage checks implemented | Genuine archived pre-match forecasts and odds; enough out-of-sample observations; confidence intervals and benchmark comparisons |
-| Quantum | QUBO portfolio selection; exact and classical annealing baselines; optional D-Wave QPU adapter | Real QPU run, repeated benchmark, feasibility, cost/latency/quality comparison. No quantum advantage is established |
+| Quantum | QUBO portfolio selection; exact and classical annealing baselines; optional D-Wave annealing and IBM gate-model QAOA adapters; repeated benchmark harness | Real QPU runs on both architectures, repeated benchmark, feasibility, cost/latency/quality comparison. No quantum advantage is established |
 | Portfolio risk | EV gate and flat 1% per-pick cap; QUBO pairwise risk prototype | Bankroll allocation, market settlement, correlation estimation from data, exposure caps, drawdown and stress tests |
 | Product integration | Research module in separate branch | API/UI integration, user-facing provenance and readiness status, audit log and operator controls |
 | Operations | Unit tests and GitHub Actions | Production secrets, data retention, scheduled ingestion, alerting, backups, failure recovery and security review |
@@ -78,6 +78,6 @@ only after source permissions are resolved.
 
 The latest checked GitHub Actions run before the newest rights-gate changes
 passed 75 tests and Python compilation. The subsequent rights-gate changes are
-being re-tested. The D-Wave adapter has not been run on hardware. No licensed
+being re-tested. Neither the D-Wave nor IBM QAOA adapter has been run on hardware. No licensed
 five-sport dataset, live Pinnacle feed, or profitable walk-forward result is
 currently available in this branch.
