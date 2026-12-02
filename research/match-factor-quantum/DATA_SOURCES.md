@@ -33,7 +33,12 @@ NHL: automated ingestion is disabled. Import only a normalized dataset whose lic
 Football: set FOOTBALL_DATA_TOKEN in the environment, then run:
 python research/match-factor-quantum/data_ingest.py football --date 2026-12-03
 
-CSV import: python research/match-factor-quantum/data_ingest.py import-csv --sport NBA --file normalized_import_template.csv
+CSV import: python research/match-factor-quantum/data_ingest.py import-csv --sport NBA --file licensed_normalized_data.csv
+
+Every imported row must include license_name, license_url, rights_for_betting=yes,
+rights_for_storage=yes and rights_for_public_commercial_use=yes. Missing or
+negative declarations are rejected. These declarations are an audit gate, not
+a legal determination; verify the actual provider terms before asserting yes.
 
 Python standard library only. Never commit API tokens.
 
@@ -197,6 +202,10 @@ baselines for the actual portfolio sizes encountered.
 - **Football:** football-data.org API quotas and resource entitlements vary by plan. Confirm the provider's current terms and the intended public/commercial betting use before persistent storage or redistribution. Football-data.co.uk is a separate source and is not interchangeable with football-data.org.
 - **KHL:** no live connector is enabled. Use only a documented provider with explicit rights for the intended use.
 
-The system must fail closed on missing source permission. Free access to an endpoint
-is not the same as a license to automate collection, store, train on, or use the
-data in a public or commercial betting product.
+The system must fail closed on missing source permission. CSV imports require
+an explicit license name, terms URL, and affirmative rights declarations for
+betting-related analysis, storage and public/commercial use. These are
+recorded in each raw row. The importer cannot independently validate a legal
+license, so a human must verify the underlying terms before marking any right
+as yes. Free endpoint access is not a license to automate collection, store,
+train on, or use data in a public or commercial betting product.
