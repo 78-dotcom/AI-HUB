@@ -36,3 +36,31 @@ python research/match-factor-quantum/data_ingest.py football --date 2026-12-03
 CSV import: python research/match-factor-quantum/data_ingest.py import-csv --sport NBA --file normalized_import_template.csv
 
 Python standard library only. Never commit API tokens.
+
+## Historical backtesting (added)
+
+Use `backtest.py` only with predictions that were actually archived before each
+match. Required CSV columns:
+
+`event_id,kickoff_utc,prediction_time_utc,p_home,p_draw,p_away,actual`
+
+- Timestamps must include a timezone (UTC recommended).
+- `prediction_time_utc` must be strictly earlier than `kickoff_utc`; the
+  evaluator rejects rows that violate this leakage guard.
+- `actual` is one of `home,draw,away`.
+- Metrics: multiclass log loss, multiclass Brier score, accuracy and top-class
+  calibration buckets, alongside uniform-probability baselines.
+- Example: `python research/match-factor-quantum/backtest.py --csv predictions.csv`
+
+No historical predictions are reconstructed from final scores. A valid
+backtest starts only after genuine pre-match forecasts have been saved.
+
+## Odds and market margin
+
+The backtest module also provides proportional overround removal for a complete
+mutually-exclusive market. Supply real bookmaker prices with bookmaker,
+market, capture timestamp and event identifiers in your own archive. This
+prototype does not connect to Pinnacle or any bookmaker and does not invent
+prices. For Asian handicaps, totals with push possibilities, and correlated
+markets, use market-specific settlement/probability logic rather than the
+simple 1/X normalization.
