@@ -1,0 +1,52 @@
+# MFQ Data Hub — universal sports ingestion
+
+This module is the data foundation for MFQ Quantum Lab. It is intentionally **sport-agnostic**: the first job is to ingest, preserve, inspect and benchmark data from any sport, not to predict only NHL/NBA/KHL/football/tennis.
+
+## Design
+
+1. **Source registry** — `catalog.json` lists candidate APIs, bulk archives and discovery portals. Every source has a stable ID, sport tags, access mode and caveats.
+2. **Raw-first ingestion** — keep the original row as JSON, plus source ID, dataset name, source file, sport tag, event date (when available), entity key and content hash. Never throw away provider-specific columns.
+3. **Normalised layer later** — map source-specific records into common entities (sport, competition, season, event, team, athlete, participant, market, statistic). Preserve raw provenance.
+4. **Quality gates** — schema validity, duplicate detection, timestamp/timezone checks, missingness, impossible values, source freshness and licence status.
+5. **Leakage protection** — prediction features must be timestamped and captured strictly before event start. Post-event fields are outcomes only.
+6. **Benchmarking** — test throughput and parsing against small, medium and large local files before connecting predictors.
+
+## Run the local loader
+
+Uses only Python standard library; no API key or paid service is required.
+
+```bash
+python research/data-hub/ingest.py init --db ./mfq-data/datahub.sqlite
+python research/data-hub/ingest.py ingest --db ./mfq-data/datahub.sqlite --file ./datasets/sample.csv --source-id local_upload --sport football --dataset sample
+python research/data-hub/ingest.py stats --db ./mfq-data/datahub.sqlite
+```
+
+Supported input formats:
+- CSV and gzip-compressed CSV (`.csv`, `.csv.gz`)
+- JSON Lines and gzip JSONL (`.jsonl`, `.ndjson`, optionally `.gz`)
+- JSON arrays or a single JSON object (`.json`; loaded as one document)
+
+CSV/JSONL are streamed in batches. The JSON array mode is intended for small/medium files; convert very large arrays to JSONL first. Raw payloads are stored as compact JSON in SQLite. For very large multi-terabyte archives, use this loader for validation/sampling and move the raw lake to a dedicated object store/warehouse with persistent storage; a free Render web-service filesystem is ephemeral and is not a permanent data lake.
+
+## First-wave sources
+
+See [catalog.json](./catalog.json). Best initial bulk test set:
+- NFL play-by-play: nflverse
+- Cricket ball-by-ball: Cricsheet
+- Football event data: StatsBomb Open Data
+- NHL shot-level: MoneyPuck (non-commercial restrictions apply)
+- ATP/WTA match history: Jeff Sackmann repositories
+- Olympic multi-sport athlete-event archive
+- OpenPowerlifting CSV
+
+These deliberately cover flat CSV, compressed archives, nested JSON and event-level data. After ingestion benchmarks, add more sports from SCORE and SportsDataverse indexes.
+
+## Rights and reliability
+
+“Free to download” is not the same as “public domain”, “commercially reusable”, or “unlimited API access”. Check the upstream terms for each dataset, preserve attribution, store licence metadata, respect robots/rate limits, and do not redistribute restricted source files. Sources marked experimental or discovery are not approved production feeds.
+
+## Current limitations
+
+- No automatic internet crawler or arbitrary-URL fetch endpoint is exposed. This avoids SSRF, accidental overload and unreviewed scraping.
+- This is a raw ingestion and benchmarking foundation, not a live-score API or a prediction model.
+- SQLite is a convenient local test store, not a claim of unlimited cloud storage. For durable large-scale storage, configure persistent storage or a separate object store after selecting the hosting budget and licence-compatible target.
