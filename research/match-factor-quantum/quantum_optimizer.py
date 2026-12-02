@@ -160,7 +160,9 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
                        include_exact: bool = True,
                        anneal_reads: int = 100,
                        anneal_sweeps: int = 2000,
-                       seed: int = 42) -> dict:
+                       seed: int = 42,
+                       include_dwave: bool = False,
+                       qpu_reads: int = 100) -> dict:
     qubo, offset = build_qubo(candidates, max_picks, risk_aversion, cardinality_penalty)
     ids = [str(c["id"]) for c in candidates]
     results = []
@@ -168,12 +170,24 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
         results.append(exact_solve(qubo, offset, ids, max_picks))
     results.append(simulated_annealing(qubo, offset, ids, max_picks,
                                        anneal_reads, anneal_sweeps, seed))
+    if include_dwave:
+        results.append(dwave_qpu_solve(qubo, ids, max_picks, qpu_reads))
+    energy_by_backend = {r["backend"]: r["energy"] for r in results}
     return {"problem": "risk_adjusted_bet_portfolio_selection",
             "candidate_count": len(candidates), "max_picks": max_picks,
             "risk_aversion": risk_aversion, "qubo_offset": offset,
             "results": results,
-            "comparison": {"exact_vs_annealing_energy_gap":
-                round(results[1]["energy"] - results[0]["energy"], 10) if include_exact else None},
+            "comparison": {
+                "exact_vs_annealing_energy_gap":
+                    round(energy_by_backend["classical_simulated_annealing"] - energy_by_backend["classical_exact"], 10)
+                    if include_exact else None,
+                "exact_vs_dwave_energy_gap":
+                    round(energy_by_backend["dwave_qpu"] - energy_by_backend["classical_exact"], 10)
+                    if include_exact and include_dwave else None,
+                "annealing_vs_dwave_energy_gap":
+                    round(energy_by_backend["dwave_qpu"] - energy_by_backend["classical_simulated_annealing"], 10)
+                    if include_dwave else None
+            },
             "warning": "QUBO optimizes supplied EV/risk/correlation inputs only. It does not improve or validate the underlying match probabilities."}
 
 
@@ -185,14 +199,20 @@ def main():
     parser.add_argument("--sweeps", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--risk-aversion", type=float, default=0.25)
+    parser.add_argument("--include-dwave", action="store_true",
+                        help="Explicitly submit a QPU job; requires DWAVE_API_TOKEN and may incur charges")
+    parser.add_argument("--skip-exact", action="store_true",
+                        help="Skip exact enumeration for instances larger than 24 candidates")
     args = parser.parse_args()
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
     candidates = payload["candidates"]
     k = int(payload["max_picks"])
     if args.backend == "compare":
         result = optimize_portfolio(candidates, k, args.risk_aversion,
+                                    include_exact=not args.skip_exact,
                                     anneal_reads=args.reads, anneal_sweeps=args.sweeps,
-                                    seed=args.seed)
+                                    seed=args.seed, include_dwave=args.include_dwave,
+                                    qpu_reads=args.reads)
     else:
         qubo, offset = build_qubo(candidates, k, args.risk_aversion)
         ids = [str(c["id"]) for c in candidates]
