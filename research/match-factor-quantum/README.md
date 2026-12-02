@@ -97,4 +97,4 @@ test suite.
 
 ## MFQ Quantum Mini capacity upgrade
 
-The circuit sandbox now includes an optional NumPy vectorized statevector backend with a conservative pre-allocation memory guard. Start at 20 qubits; the default 512 MiB estimated peak budget permits up to 22 qubits when explicitly requested. See [QUANTUM_MINI.md](QUANTUM_MINI.md) for memory estimates, installation and limitations. The dependency-free 12-qubit Python backend remains available as a fallback. Both are classical simulations; no quantum advantage is claimed.
+The circuit sandbox now includes an optional NumPy vectorized statevector backend with a conservative pre-allocation memory guard. Start at 20 qubits; the default 256 MiB estimated peak budget permits 21 qubits when explicitly requested. See [QUANTUM_MINI.md](QUANTUM_MINI.md) for memory estimates, installation and limitations. The dependency-free 12-qubit Python backend remains available as a fallback. Both are classical simulations; no quantum advantage is claimed.
