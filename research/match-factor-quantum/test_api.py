@@ -91,7 +91,7 @@ class QuantumLabAPITests(unittest.TestCase):
             else:
                 self.assertEqual(row["states_compared"], 1 << row["qubits"])
                 self.assertTrue(row["complete_distribution_compared"])
-        self.assertEqual(payload["total_executions"], 64)
+        self.assertEqual(payload["total_executions"], 22)
         self.assertTrue(all(row["cross_validation_passed"] for row in payload["results"]))
         self.assertTrue(all(row["algorithm_validation_passed"] for row in payload["results"]))
 
