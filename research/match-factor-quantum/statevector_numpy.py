@@ -17,7 +17,7 @@ from statevector import (
 
 def simulate_circuit_numpy(
     qubits: int, gates: list[dict[str, Any]], shots: int = 1024, seed: int = 7802,
-    include_full_probabilities: bool = False
+    include_full_probabilities: bool = False, include_full_amplitudes: bool = False
 ) -> dict[str, Any]:
     estimated = memory_estimate_bytes(qubits)
     if estimated > MAX_STATE_BYTES:
@@ -132,4 +132,6 @@ def simulate_circuit_numpy(
         "qubit_bit_order": "q0 is the least-significant bit (rightmost in bitstrings)",
         "hardware_qpu": False,
         **({"full_probabilities": probabilities.tolist()} if include_full_probabilities else {}),
+        **({"full_amplitudes": [[float(a.real), float(a.imag)] for a in state]}
+           if include_full_amplitudes else {}),
     }
