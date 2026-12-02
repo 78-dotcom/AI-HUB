@@ -14,8 +14,13 @@ multiclass Brier, top-outcome accuracy, calibration bins, and a no-vig market
 baseline where complete prices were archived. Results are split by sport and
 market.
 
-Example:
-`python research/match-factor-quantum/market_backtest.py --csv predictions_market_template.csv`
+`predictions_market_template.csv` contains only the header. It is intentionally
+blank: no synthetic example rows are included, because fabricated historical
+predictions or outcomes must never enter a real backtest. Populate it only with
+genuinely archived pre-match predictions, odds snapshots and settled outcomes.
+
+Example command (after adding real archived rows):
+`python research/match-factor-quantum/market_backtest.py --csv predictions_market.csv`
 
 JSON fields must use the same mutually-exclusive outcome keys, for example
 `{"home":0.57,"away":0.43}` and
