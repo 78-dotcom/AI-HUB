@@ -6,10 +6,11 @@ historically validated model responsibility.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 FACTOR_WEIGHTS = {
     "statistics_form": 25,
@@ -43,9 +44,19 @@ class ClassicalCandidate(BaseModel):
     id: str = Field(min_length=1, max_length=80)
     sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
     event_id: str = Field(min_length=1, max_length=120)
+    event_start_utc: datetime
+    captured_at_utc: datetime
     factors: FactorScores
     upset_scenario: UpsetScenario
     evidence_refs: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_prematch_snapshot(self):
+        if self.event_start_utc.tzinfo is None or self.captured_at_utc.tzinfo is None:
+            raise ValueError("event_start_utc and captured_at_utc must include timezone")
+        if self.captured_at_utc >= self.event_start_utc:
+            raise ValueError("snapshot must be captured strictly before event start")
+        return self
 
 
 def score_candidate(candidate: ClassicalCandidate) -> dict[str, Any]:
@@ -71,6 +82,8 @@ def score_candidate(candidate: ClassicalCandidate) -> dict[str, Any]:
         "id": candidate.id,
         "sport": candidate.sport,
         "event_id": candidate.event_id,
+        "event_start_utc": candidate.event_start_utc.isoformat(),
+        "captured_at_utc": candidate.captured_at_utc.isoformat(),
         "classical_score_100": round(score, 2),
         "factor_weights": FACTOR_WEIGHTS,
         "factor_scores": factors,
