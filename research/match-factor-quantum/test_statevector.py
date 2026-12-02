@@ -1,0 +1,63 @@
+import unittest
+
+from statevector import simulate_circuit
+
+
+class StateVectorTests(unittest.TestCase):
+    def test_hadamard_is_uniform(self):
+        result = simulate_circuit(1, [{"gate": "H", "target": 0}], shots=2000, seed=7)
+        probs = {row["state"]: row["probability"] for row in result["probabilities"]}
+        self.assertAlmostEqual(probs["0"], 0.5, places=10)
+        self.assertAlmostEqual(probs["1"], 0.5, places=10)
+
+    def test_bell_state(self):
+        result = simulate_circuit(2, [
+            {"gate": "H", "target": 0},
+            {"gate": "CNOT", "control": 0, "target": 1},
+        ], shots=1000, seed=11)
+        self.assertEqual(set(result["counts"]), {"00", "11"})
+        probs = {row["state"]: row["probability"] for row in result["probabilities"]}
+        self.assertAlmostEqual(probs["00"], 0.5, places=10)
+        self.assertAlmostEqual(probs["11"], 0.5, places=10)
+
+    def test_x_then_x_returns_zero(self):
+        result = simulate_circuit(1, [
+            {"gate": "X", "target": 0},
+            {"gate": "X", "target": 0},
+        ], shots=20)
+        self.assertEqual(result["counts"], {"0": 20})
+
+    def test_swap(self):
+        result = simulate_circuit(2, [
+            {"gate": "X", "target": 0},
+            {"gate": "SWAP", "target": 0, "other": 1},
+        ], shots=20)
+        self.assertEqual(result["counts"], {"10": 20})
+
+    def test_cz_phase_preserves_probabilities(self):
+        result = simulate_circuit(2, [
+            {"gate": "H", "target": 0},
+            {"gate": "H", "target": 1},
+            {"gate": "CZ", "control": 0, "target": 1},
+        ], shots=2000)
+        self.assertEqual(set(result["counts"]), {"00", "01", "10", "11"})
+
+    def test_invalid_qubit_rejected(self):
+        with self.assertRaises(ValueError):
+            simulate_circuit(2, [{"gate": "H", "target": 2}])
+
+    def test_memory_limit_rejected(self):
+        with self.assertRaises(ValueError):
+            simulate_circuit(21, [])
+
+    def test_unknown_gate_rejected(self):
+        with self.assertRaises(ValueError):
+            simulate_circuit(1, [{"gate": "MAGIC", "target": 0}])
+
+
+    def test_cpu_work_budget_rejected(self):
+        with self.assertRaises(ValueError):
+            simulate_circuit(20, [{"gate": "H", "target": 0}] * 25)
+
+if __name__ == "__main__":
+    unittest.main()

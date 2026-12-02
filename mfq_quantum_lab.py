@@ -20,6 +20,7 @@ DATA_HUB = ROOT / "research" / "data-hub"
 sys.path.insert(0, str(RESEARCH))
 sys.path.insert(0, str(DATA_HUB))
 
+from statevector import simulate_circuit  # noqa: E402
 from quantum_optimizer import (  # noqa: E402
     build_qubo,
     exact_solve,
@@ -48,6 +49,13 @@ class CandidateInput(BaseModel):
 
 class EvaluationRequest(BaseModel):
     rows: list[dict[str, Any]] = Field(min_length=1, max_length=5000)
+
+
+class QuantumSimulateRequest(BaseModel):
+    qubits: int = Field(ge=1, le=20)
+    gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    shots: int = Field(default=1024, ge=1, le=10000)
+    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
 
 class OptimizeRequest(BaseModel):
@@ -116,13 +124,27 @@ def status() -> dict[str, Any]:
         "name": "MFQ Quantum Lab",
         "version": app.version,
         "portfolio_optimizer": "QUBO",
-        "backends": ["classical_exact", "classical_simulated_annealing"],
+        "backends": ["dense_statevector", "classical_exact", "classical_simulated_annealing"],
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
         "prediction_engine": "not included; inputs are supplied by the operator",
         "limits": {"max_candidates": 30, "exact_solver_candidates": 18,
                    "max_picks": 18, "max_reads": 50, "max_sweeps": 2000},
     }
+
+
+@app.post("/api/quantum/simulate")
+def quantum_simulate(request: QuantumSimulateRequest) -> dict[str, Any]:
+    """Run a bounded ideal state-vector circuit in classical memory."""
+    try:
+        return simulate_circuit(
+            qubits=request.qubits,
+            gates=request.gates,
+            shots=request.shots,
+            seed=request.seed,
+        )
+    except (ValueError, ArithmeticError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/api/optimize")

@@ -1,0 +1,27 @@
+name: MFQ quantum simulator tests
+
+on:
+  pull_request:
+    branches: [mfq-quantum-lab-service]
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - ".github/workflows/quantum-simulator-tests.yml"
+  push:
+    branches: [mfq-quantum-lab-service]
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - ".github/workflows/quantum-simulator-tests.yml"
+
+jobs:
+  statevector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run simulator tests
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_statevector.py
