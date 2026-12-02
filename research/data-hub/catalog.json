@@ -4,6 +4,26 @@
   "policy": "Research and bulk historical-data ingestion. Verify current availability, terms, attribution, rate limits and commercial-use rights for each source before production use. Free access does not imply unrestricted redistribution or commercial rights.",
   "sources": [
     {
+      "id": "sportsdataverse_warehouse",
+      "name": "SportsDataverse open data warehouse",
+      "sports": [
+        "american_football",
+        "college_football",
+        "basketball",
+        "wnba",
+        "hockey",
+        "soccer",
+        "baseball",
+        "softball",
+        "multi-sport"
+      ],
+      "kind": "Open data warehouse + R/Python/Node packages",
+      "access": "Free/open packages; underlying source terms vary",
+      "url": "https://www.sportsdataverse.org/",
+      "priority": "top",
+      "notes": "Project currently advertises 1,262M+ rows in its warehouse and 29 open-source packages. Coverage includes play-by-play, box scores, lines and win-probability datasets. Confirm dataset-specific licence and source terms."
+    },
+    {
       "id": "sportscore_multisport",
       "name": "SportScore",
       "sports": [
