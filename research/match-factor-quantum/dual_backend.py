@@ -24,34 +24,29 @@ def simulate_dual_backend(
         raise ValueError("dual-backend validation supports 1 to 8 qubits")
 
     started = perf_counter()
-    numpy_result = simulate_circuit(qubits, gates, shots, seed, backend="numpy")
+    numpy_result = simulate_circuit(\n        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=True\n    )
     numpy_seconds = perf_counter() - started
 
     started = perf_counter()
-    python_result = simulate_circuit(qubits, gates, shots, seed, backend="python")
+    python_result = simulate_circuit(\n        qubits, gates, shots, seed, backend="python", include_full_probabilities=True\n    )
     python_seconds = perf_counter() - started
 
-    def distribution(result: dict[str, Any]) -> dict[str, float]:
-        return {
-            row["state"]: float(row["probability"])
-            for row in result["probabilities"]
-        }
-
-    numpy_probs = distribution(numpy_result)
-    python_probs = distribution(python_result)
-    all_states = set(numpy_probs) | set(python_probs)
+    numpy_probs = numpy_result["full_probabilities"]
+    python_probs = python_result["full_probabilities"]
+    if len(numpy_probs) != (1 << qubits) or len(python_probs) != (1 << qubits):
+        raise ArithmeticError("backend returned an incomplete probability vector")
     max_probability_delta = max(
-        (abs(numpy_probs.get(state, 0.0) - python_probs.get(state, 0.0))
-         for state in all_states),
+        (abs(float(a) - float(b)) for a, b in zip(numpy_probs, python_probs)),
         default=0.0,
     )
+    probability_sum_delta = abs(sum(numpy_probs) - sum(python_probs))
     norm_delta = abs(
         float(numpy_result["state_norm"]) - float(python_result["state_norm"])
     )
 
     return {
         "mode": "dual_backend_sequential_cross_validation",
-        "status": "MATCH" if max_probability_delta <= 1e-9 and norm_delta <= 1e-9 else "MISMATCH",
+        "status": "MATCH" if max_probability_delta <= 1e-9 and norm_delta <= 1e-9 and probability_sum_delta <= 1e-9 else "MISMATCH",
         "qubits": qubits,
         "gates": len(gates),
         "backends": {
