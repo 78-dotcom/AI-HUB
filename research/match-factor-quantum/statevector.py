@@ -178,6 +178,7 @@ def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
         "probabilities_truncated": nonzero_count > 256,
         "qubit_bit_order": "q0 is the least-significant bit (rightmost in bitstrings)",
         "hardware_qpu": False,
+        **({"full_probabilities": list(probabilities)} if include_full_probabilities else {}),
     }
 
 
@@ -187,6 +188,7 @@ def simulate_circuit(
     shots: int = 1024,
     seed: int = 7802,
     backend: str = "auto",
+    include_full_probabilities: bool = False,
 ) -> dict[str, Any]:
     """Run using NumPy when available; retain an explicit pure-Python fallback."""
     if backend not in {"auto", "numpy", "python"}:
