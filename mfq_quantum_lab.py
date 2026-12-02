@@ -22,6 +22,7 @@ sys.path.insert(0, str(RESEARCH))
 sys.path.insert(0, str(DATA_HUB))
 
 from statevector import simulate_circuit  # noqa: E402
+from noise import simulate_noisy_circuit  # noqa: E402
 from quantum_optimizer import (  # noqa: E402
     build_qubo,
     exact_solve,
@@ -60,6 +61,15 @@ class QuantumSimulateRequest(BaseModel):
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+
+
+class NoisyQuantumRequest(BaseModel):
+    qubits: int = Field(ge=1, le=8)
+    gates: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    shots: int = Field(default=256, ge=1, le=512)
+    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+    depolarizing: float = Field(default=0.0, ge=0, le=1)
+    amplitude_damping: float = Field(default=0.0, ge=0, le=1)
 
 
 class LocalQAOARequest(BaseModel):
@@ -256,6 +266,26 @@ def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
             ),
         }
     except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
+
+
+@app.post("/api/quantum/noisy-simulate")
+def quantum_noisy_simulate(request: NoisyQuantumRequest) -> dict[str, Any]:
+    """Run a bounded noisy-circuit Monte-Carlo trajectory simulation."""
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
+    try:
+        return simulate_noisy_circuit(
+            qubits=request.qubits,
+            gates=request.gates,
+            shots=request.shots,
+            seed=request.seed,
+            depolarizing=request.depolarizing,
+            amplitude_damping=request.amplitude_damping,
+        )
+    except (ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     finally:
         QUANTUM_SLOT.release()
