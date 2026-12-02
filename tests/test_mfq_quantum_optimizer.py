@@ -17,7 +17,7 @@ class QuantumOptimizerTests(unittest.TestCase):
     def test_qubo_builds_symmetric_pair_term(self):
         q,offset=qm.build_qubo(CANDIDATES,2)
         self.assertIn(("hockey_a","basketball_b"),q)
-        self.assertAlmostEqual(q[("hockey_a","basketball_b")],q[("hockey_a","basketball_b")])
+        self.assertAlmostEqual(q[("hockey_a","basketball_b")], 4.25 + 0.25 * 0.9 * (0.20 * 0.18) ** 0.5)
         self.assertGreater(offset,0)
 
     def test_exact_respects_cardinality_and_finds_best(self):
@@ -51,5 +51,9 @@ class QuantumOptimizerTests(unittest.TestCase):
 
     def test_rejects_zero_cardinality(self):
         with self.assertRaises(ValueError): qm.build_qubo(CANDIDATES,0)
+
+    def test_exact_and_annealing_energy_match_on_tiny_case(self):
+        result=qm.optimize_portfolio(CANDIDATES,2,anneal_reads=50,anneal_sweeps=500,seed=19)
+        self.assertGreaterEqual(result["comparison"]["exact_vs_annealing_energy_gap"],-1e-10)
 
 if __name__=="__main__": unittest.main()
