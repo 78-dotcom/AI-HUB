@@ -75,7 +75,7 @@ class QuantumSimulateRequest(BaseModel):
 class QuantumBenchmarkRequest(BaseModel):
     algorithm: str = Field(pattern="^(ghz|qft|grover)$")
     qubits: int = Field(ge=4, le=16)
-    target: int = Field(default=0, ge=0, le=16383)
+    target: int = Field(default=0, ge=0, le=65535)
     shots: int = Field(default=256, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
