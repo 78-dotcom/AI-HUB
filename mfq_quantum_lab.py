@@ -74,8 +74,8 @@ class QuantumSimulateRequest(BaseModel):
 
 class QuantumBenchmarkRequest(BaseModel):
     algorithm: str = Field(pattern="^(ghz|qft|grover)$")
-    qubits: int = Field(ge=4, le=18)
-    target: int = Field(default=0, ge=0, le=262143)
+    qubits: int = Field(ge=4, le=20)
+    target: int = Field(default=0, ge=0, le=1048575)
     shots: int = Field(default=256, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
@@ -177,8 +177,9 @@ def status() -> dict[str, Any]:
             "max_reads": 50,
             "max_sweeps": 2000,
             "statevector_qubits": 20,
-            "benchmark_qubits": [4, 6, 8, 10, 12, 14, 16, 18],
+            "benchmark_qubits": [4, 6, 8, 10, 12, 14, 16, 18, 20],
             "dual_backend_qubits": 18,
+            "sparse_validation_qubits": 20,
             "statevector_backend": "NumPy vectorized (auto) with pure-Python fallback",
             "statevector_gates": 1000,
             "statevector_shots": 10000,
@@ -344,12 +345,24 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
         circuit = build_benchmark(request.algorithm, request.qubits, request.target)
         result = simulate_dual_backend(
             qubits=request.qubits, gates=circuit["gates"],
-            shots=request.shots, seed=request.seed, include_amplitudes=True,
+            shots=request.shots, seed=request.seed,
+            include_amplitudes=request.qubits <= 18,
+            full_distribution=request.qubits <= 18,
         )
         summary = result["distribution_summary"]
         expected = circuit["expected"]
-        amplitudes = [complex(*pair) for pair in result["amplitudes"]]
-        if expected["type"] == "ghz":
+        if expected["type"] == "ghz" and request.qubits == 20:
+            sparse = {row["state"]: row["probability"] for row in result["probabilities"]}
+            zero_state, one_state = "0" * request.qubits, "1" * request.qubits
+            validation = {
+                "passed": summary["nonzero_states"] == 2
+                    and set(sparse) == {zero_state, one_state}
+                    and abs(sparse[zero_state] - 0.5) <= 1e-9
+                    and abs(sparse[one_state] - 0.5) <= 1e-9,
+                "rule": "sparse GHZ output contains only |0...0> and |1...1> at probability 0.5",
+            }
+        elif expected["type"] == "ghz":
+            amplitudes = [complex(*pair) for pair in result["amplitudes"]]
             validation = {
                 "passed": summary["nonzero_states"] == 2
                     and abs(amplitudes[0] - 2 ** -0.5) <= 1e-9
@@ -401,17 +414,19 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
     started = __import__("time").perf_counter()
     rows = []
     try:
-        for qubits in (4, 6, 8, 10, 12, 14, 16, 18):
-            algorithms = ("ghz",) if qubits == 18 else (("ghz", "qft") if qubits == 16 else ("ghz", "qft", "grover"))
+        for qubits in (4, 6, 8, 10, 12, 14, 16, 18, 20):
+            algorithms = ("ghz",) if qubits in {18, 20} else (("ghz", "qft") if qubits == 16 else ("ghz", "qft", "grover"))
             for algorithm in algorithms:
                 circuit = build_benchmark(algorithm, qubits, 0)
                 numpy_times, python_times, deltas = [], [], []
                 cross_valid = True
                 algorithm_valid = True
-                for repeat in range(repeats):
+                case_repeats = 1 if qubits == 20 else repeats
+                for repeat in range(case_repeats):
                     result = simulate_dual_backend(
                         qubits=qubits, gates=circuit["gates"], shots=32,
-                        seed=7802 + repeat, include_amplitudes=True,
+                        seed=7802 + repeat, include_amplitudes=qubits <= 18,
+                        full_distribution=qubits <= 18,
                     )
                     numpy_times.append(result["backends"]["numpy"]["seconds"])
                     python_times.append(result["backends"]["python"]["seconds"])
@@ -422,7 +437,16 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                     # validate each output against the algorithm's expected state.
                     amplitudes = [complex(*pair) for pair in result["amplitudes"]]
                     expected = circuit["expected"]
-                    if expected["type"] == "ghz":
+                    if expected["type"] == "ghz" and qubits == 20:
+                        sparse = {row["state"]: row["probability"] for row in result["probabilities"]}
+                        zero_state, one_state = "0" * qubits, "1" * qubits
+                        case_valid = (
+                            result["distribution_summary"]["nonzero_states"] == 2
+                            and set(sparse) == {zero_state, one_state}
+                            and abs(sparse[zero_state] - 0.5) <= 1e-9
+                            and abs(sparse[one_state] - 0.5) <= 1e-9
+                        )
+                    elif expected["type"] == "ghz":
                         case_valid = (
                             result["distribution_summary"]["nonzero_states"] == 2
                             and abs(amplitudes[0] - 2 ** -0.5) <= 1e-9
@@ -454,8 +478,9 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                 rows.append({
                     "algorithm": algorithm, "qubits": qubits,
                     "gate_count": len(circuit["gates"]),
-                    "states_compared": 1 << qubits,
-                    "repeats": repeats,
+                    "states_compared": result["comparison"]["states_compared"],
+                    "complete_distribution_compared": result["comparison"]["complete_distribution"],
+                    "repeats": case_repeats,
                     "cross_validation_passed": cross_valid,
                     "algorithm_validation_passed": algorithm_valid,
                     "passed": cross_valid and algorithm_valid,
@@ -465,13 +490,16 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                 })
         return {
             "suite": "MFQ bounded cross-backend performance sweep",
-            "sizes": [4, 6, 8, 10, 12, 14, 16, 18], "algorithms": ["ghz", "qft", "grover"],
+            "sizes": [4, 6, 8, 10, 12, 14, 16, 18, 20], "algorithms": ["ghz", "qft", "grover"],
             "deferred_cases": [
                 {"qubits": 16, "algorithm": "grover", "reason": "exceeds current CPU work budget"},
                 {"qubits": 18, "algorithm": "qft", "reason": "exceeds current CPU work budget"},
                 {"qubits": 18, "algorithm": "grover", "reason": "exceeds current CPU work budget"},
+                {"qubits": 20, "algorithm": "qft", "reason": "exceeds current CPU work budget"},
+                {"qubits": 20, "algorithm": "grover", "reason": "exceeds current CPU work budget"},
             ],
             "repeats": repeats, "cases": len(rows),
+            "total_executions": sum(row["repeats"] for row in rows),
             "all_passed": all(row["passed"] for row in rows),
             "total_elapsed_seconds": round(__import__("time").perf_counter() - started, 6),
             "results": rows,
