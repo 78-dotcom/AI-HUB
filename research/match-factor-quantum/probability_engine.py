@@ -6,7 +6,7 @@ parameters. It does not collect sports data or infer missing rates/serve stats.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -30,7 +30,7 @@ class ProbabilityRequest(BaseModel):
     away_sd: float = Field(default=12.0, gt=0, le=40)
     player1_serve_point_win: float | None = Field(default=None, gt=0.01, lt=0.99)
     player2_serve_point_win: float | None = Field(default=None, gt=0.01, lt=0.99)
-    best_of: int = Field(default=3, ge=3, le=5)
+    best_of: Literal[3, 5] = 3
     iterations: int = Field(default=20000, ge=1000, le=50000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
