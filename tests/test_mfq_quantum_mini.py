@@ -1,6 +1,12 @@
+import importlib.util
 import math
+from pathlib import Path
 import unittest
-from research.match_factor_quantum.quantum_mini import QuantumCircuit
+
+MODULE=Path(__file__).resolve().parents[1]/"research"/"match-factor-quantum"/"quantum_mini.py"
+spec=importlib.util.spec_from_file_location("mfq_quantum_mini",MODULE)
+qm=importlib.util.module_from_spec(spec); spec.loader.exec_module(qm)
+QuantumCircuit=qm.QuantumCircuit
 
 class QuantumMiniTests(unittest.TestCase):
     def test_initial_and_x(self):
