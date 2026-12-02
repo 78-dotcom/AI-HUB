@@ -218,7 +218,9 @@ def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
         raise ValueError("shots, reps and maxiter must be positive")
 
     token = token or os.getenv("IBM_QUANTUM_TOKEN")
-    service = QiskitRuntimeService(token=token) if token else QiskitRuntimeService()
+    instance = os.getenv("IBM_QUANTUM_INSTANCE")
+    service = (QiskitRuntimeService(token=token, instance=instance)
+               if token else QiskitRuntimeService())
     backend = (service.backend(backend_name) if backend_name else
                service.least_busy(operational=True, simulator=False,
                                   min_num_qubits=len(candidate_ids)))
@@ -441,7 +443,7 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
 def main():
     parser = argparse.ArgumentParser(description="Compare classical and quantum portfolio optimizers")
     parser.add_argument("--input", required=True, help="JSON with candidates and max_picks")
-    parser.add_argument("--backend", choices=("compare", "dwave-qpu"), default="compare")
+    parser.add_argument("--backend", choices=("compare", "dwave-qpu", "ibm-qaoa"), default="compare")
     parser.add_argument("--reads", type=int, default=100)
     parser.add_argument("--sweeps", type=int, default=2000)
     parser.add_argument("--benchmark-repeats", type=int, default=10,
@@ -486,12 +488,25 @@ def main():
                                     qaoa_shots=args.reads,
                                     qaoa_reps=args.qaoa_reps,
                                     qaoa_maxiter=args.qaoa_maxiter)
-    else:
+    elif args.backend == "dwave-qpu":
+        if args.include_ibm_qaoa:
+            parser.error("--include-ibm-qaoa is only valid with --backend compare")
         qubo, offset = build_qubo(candidates, k, args.risk_aversion)
         ids = [str(c["id"]) for c in candidates]
         result = {"problem": "risk_adjusted_bet_portfolio_selection",
                   "qubo_offset": offset,
                   "result": dwave_qpu_solve(qubo, ids, k, args.reads)}
+    else:
+        if args.include_dwave:
+            parser.error("--include-dwave is only valid with --backend compare")
+        qubo, offset = build_qubo(candidates, k, args.risk_aversion)
+        ids = [str(c["id"]) for c in candidates]
+        result = {"problem": "risk_adjusted_bet_portfolio_selection",
+                  "qubo_offset": offset,
+                  "result": ibm_qaoa_solve(
+                      qubo, offset, ids, k, shots=args.reads,
+                      reps=args.qaoa_reps, maxiter=args.qaoa_maxiter
+                  )}
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
