@@ -1,489 +1,295 @@
-"""Isolated MFQ Quantum Lab API and lightweight dashboard.
-
-Research/paper-only service. It never fetches odds, predicts matches, or places bets.
-All candidate EV/variance/correlation inputs must be supplied by the operator.
-No quantum hardware calls are exposed by this service.
-"""
-from __future__ import annotations
-
 import sys
-from threading import BoundedSemaphore
+import unittest
 from pathlib import Path
-from typing import Any
+from unittest.mock import patch
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
+from fastapi.testclient import TestClient
 
-ROOT = Path(__file__).resolve().parent
-RESEARCH = ROOT / "research" / "match-factor-quantum"
-DATA_HUB = ROOT / "research" / "data-hub"
-sys.path.insert(0, str(RESEARCH))
-sys.path.insert(0, str(DATA_HUB))
-
-from statevector import simulate_circuit  # noqa: E402
-from quantum_optimizer import (  # noqa: E402
-    build_qubo,
-    exact_solve,
-    simulated_annealing,
-    local_qaoa_solve,
-)
-from engine import Candidate, metrics  # noqa: E402
-from scan_sources import scan_all  # noqa: E402
-from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
-from hybrid_engine import create_hybrid_router  # noqa: E402
-from classical_engine import create_classical_router  # noqa: E402
-from probability_engine import create_probability_router  # noqa: E402
-from dual_backend import simulate_dual_backend  # noqa: E402
-
-QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
-
-app = FastAPI(
-    title="MFQ Quantum Lab",
-    version="0.1.0",
-    description=(
-        "Isolated research lab with a dense state-vector quantum circuit simulator, "
-        "local QAOA emulation and classical portfolio baselines. No live betting or QPU calls."
-    ),
-)
-app.include_router(create_hybrid_router(QUANTUM_SLOT))
-app.include_router(create_classical_router())
-app.include_router(create_probability_router(QUANTUM_SLOT))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+import mfq_quantum_lab
 
 
-class CandidateInput(BaseModel):
-    id: str = Field(min_length=1, max_length=80)
-    ev: float = Field(gt=0, le=5)
-    variance: float = Field(default=0.0, ge=0, le=10)
-    correlations: dict[str, float] = Field(default_factory=dict)
+class BusySlot:
+    def acquire(self, blocking=False):
+        return False
+
+    def release(self):
+        raise AssertionError("release must not be called when acquire fails")
 
 
-class EvaluationRequest(BaseModel):
-    rows: list[dict[str, Any]] = Field(min_length=1, max_length=5000)
+class QuantumLabAPITests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(mfq_quantum_lab.app)
 
+    def tearDown(self):
+        self.client.close()
 
-class QuantumSimulateRequest(BaseModel):
-    backend: str = Field(default="auto", pattern="^(auto|numpy|python)$")
-    qubits: int = Field(ge=1, le=20)
-    gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
-    shots: int = Field(default=1024, ge=1, le=10000)
-    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+    def test_health_and_status_are_explicit_about_simulation(self):
+        health = self.client.get("/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json()["status"], "ok")
 
+        status = self.client.get("/api/status")
+        self.assertEqual(status.status_code, 200)
+        payload = status.json()
+        self.assertEqual(payload["hardware_qpu"], "disabled")
+        self.assertEqual(payload["live_betting"], "disabled")
+        self.assertEqual(payload["limits"]["statevector_qubits"], 20)
 
-class DualBackendRequest(BaseModel):
-    qubits: int = Field(ge=1, le=8)
-    gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
-    shots: int = Field(default=1024, ge=1, le=10000)
-    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
+    def test_self_test_all_checks_pass(self):
+        response = self.client.get("/api/quantum/self-test")
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["status"], "passed")
+        self.assertTrue(all(item["passed"] for item in payload["checks"]))
+        check_names = {item["name"] for item in payload["checks"]}
+        self.assertIn("dual_backend_bell_cross_validation", check_names)
 
-
-class LocalQAOARequest(BaseModel):
-    max_picks: int = Field(ge=1, le=12)
-    candidates: list[CandidateInput] = Field(min_length=1, max_length=12)
-    risk_aversion: float = Field(default=0.25, ge=0, le=10)
-    grid_size: int = Field(default=10, ge=4, le=16)
-    shots: int = Field(default=2048, ge=1, le=5000)
-    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
-
-
-class OptimizeRequest(BaseModel):
-    max_picks: int = Field(ge=1, le=18)
-    candidates: list[CandidateInput] = Field(min_length=1, max_length=30)
-    risk_aversion: float = Field(default=0.25, ge=0, le=10)
-    reads: int = Field(default=20, ge=1, le=50)
-    sweeps: int = Field(default=500, ge=1, le=2000)
-    seed: int = Field(default=7802, ge=0, le=2**31 - 1)
-
-
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": "mfq-quantum-lab", "mode": "research-paper-only"}
-
-
-@app.get("/api/data-sources/scan")
-def scan_data_sources() -> dict[str, Any]:
-    """Read public source/release metadata only; never fetch dataset payloads."""
-    try:
-        return scan_all(delay=0.4)
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Source scan failed: {exc}") from exc
-
-
-@app.get("/api/read/nhl/schedule/{day}")
-def read_nhl_schedule(day: str) -> dict[str, Any]:
-    """Fetch one NHL schedule date transiently; no raw payload is persisted."""
-    try:
-        return {"source": "NHL public web API", "mode": "read-only-transient", "data": schedule(day)}
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except UpstreamError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
-@app.get("/api/read/nhl/scores/{day}")
-def read_nhl_scores(day: str) -> dict[str, Any]:
-    """Fetch one NHL scores date transiently; no raw payload is persisted."""
-    try:
-        return {"source": "NHL public web API", "mode": "read-only-transient", "data": scores(day)}
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except UpstreamError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
-@app.get("/api/read/nhl/game/{game_id}/{kind}")
-def read_nhl_game(game_id: int, kind: str) -> dict[str, Any]:
-    """Fetch a single NHL boxscore, play-by-play or landing page in memory."""
-    try:
-        return {
-            "source": "NHL public web API",
-            "mode": "read-only-transient",
-            "data": game_data(game_id, kind),
-        }
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except UpstreamError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
-@app.get("/api/status")
-def status() -> dict[str, Any]:
-    return {
-        "name": "MFQ Quantum Lab",
-        "version": app.version,
-        "portfolio_optimizer": "QUBO",
-        "backends": ["dense_statevector", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
-        "hardware_qpu": "disabled",
-        "live_betting": "disabled",
-        "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
-        "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
-        "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
-        "hybrid_engine": "six-factor evidence gate + conservative EV + QUBO exact/annealing/local-QAOA comparison",
-        "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
-        "limits": {
-            "max_candidates": 30,
-            "exact_solver_candidates": 18,
-            "max_picks": 18,
-            "max_reads": 50,
-            "max_sweeps": 2000,
-            "statevector_qubits": 20,
-            "statevector_backend": "NumPy vectorized (auto) with pure-Python fallback",
-            "statevector_gates": 1000,
-            "statevector_shots": 10000,
-            "qaoa_candidate_qubits": 12,
-            "qaoa_grid_size": 16,
-            "qaoa_shots": 5000,
-        },
-    }
-
-
-@app.get("/api/quantum/self-test")
-def quantum_self_test() -> dict[str, Any]:
-    """Small deterministic smoke test for the live circuit and QAOA engines."""
-    checks = []
-    if not QUANTUM_SLOT.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
-    try:
-        hadamard = simulate_circuit(
-            1, [{"gate": "H", "target": 0}], shots=512, seed=7
-        )
-        h_probs = {row["state"]: row["probability"] for row in hadamard["probabilities"]}
-        import numpy as np
-        backend_ok = hadamard.get("backend") == "numpy"
-        checks.append({
-            "name": "numpy_backend_selected",
-            "passed": backend_ok,
-            "backend": hadamard.get("backend"),
-            "numpy_version": np.__version__,
-        })
-        h_ok = (
-            abs(h_probs.get("0", 0.0) - 0.5) < 1e-10
-            and abs(h_probs.get("1", 0.0) - 0.5) < 1e-10
-        )
-        checks.append({"name": "hadamard_superposition", "passed": h_ok})
-
-        bell = simulate_circuit(
-            2,
-            [{"gate": "H", "target": 0},
-             {"gate": "CNOT", "control": 0, "target": 1}],
-            shots=512, seed=11,
-        )
-        bell_ok = set(bell["counts"]).issubset({"00", "11"}) and set(bell["counts"]) == {"00", "11"}
-        checks.append({"name": "bell_entanglement", "passed": bell_ok})
-
-        dual_result = simulate_dual_backend(
-            qubits=2,
-            gates=[
+    def test_dual_backend_endpoint_cross_validates_bell_pair(self):
+        response = self.client.post("/api/quantum/dual-backend", json={
+            "qubits": 2,
+            "gates": [
                 {"gate": "H", "target": 0},
                 {"gate": "CNOT", "control": 0, "target": 1},
             ],
-            shots=512,
-            seed=11,
-        )
-        dual_comparison = dual_result["comparison"]
-        dual_ok = (
-            dual_result["status"] == "MATCH"
-            and dual_comparison["complete_distribution"] is True
-            and dual_comparison["states_compared"] == 4
-            and dual_comparison["max_probability_absolute_delta"] <= 1e-9
-            and dual_comparison["state_norm_absolute_delta"] <= 1e-9
-            and dual_comparison["probability_sum_absolute_delta"] <= 1e-9
-            and dual_result["hardware_qpu"] is False
-        )
-        checks.append({
-            "name": "dual_backend_bell_cross_validation",
-            "passed": dual_ok,
-            "status": dual_result["status"],
-            "states_compared": dual_comparison["states_compared"],
-            "max_probability_absolute_delta": dual_comparison["max_probability_absolute_delta"],
-            "state_norm_absolute_delta": dual_comparison["state_norm_absolute_delta"],
-            "probability_sum_absolute_delta": dual_comparison["probability_sum_absolute_delta"],
-            "tolerance": dual_comparison["tolerance"],
-            "numpy_seconds": dual_result["backends"]["numpy"]["seconds"],
-            "python_seconds": dual_result["backends"]["python"]["seconds"],
+            "shots": 128,
+            "seed": 7,
         })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["status"], "MATCH")
+        self.assertEqual(payload["comparison"]["states_compared"], 4)
+        self.assertLessEqual(
+            payload["comparison"]["max_probability_absolute_delta"], 1e-9
+        )
+        self.assertFalse(payload["hardware_qpu"])
 
-        sample_candidates = [
-            {"id": "A", "ev": 0.20, "variance": 0.01},
-            {"id": "B", "ev": 0.10, "variance": 0.01},
+    def test_benchmark_api_algorithms_at_4_6_8_10_qubits(self):
+        for qubits in (4, 6, 8, 10):
+            for algorithm in ("ghz", "qft", "grover"):
+                response = self.client.post("/api/quantum/benchmark", json={
+                    "algorithm": algorithm, "qubits": qubits, "target": 0,
+                    "shots": 32, "seed": 19,
+                })
+                self.assertEqual(response.status_code, 200, f"{algorithm}/{qubits}: {response.text}")
+                payload = response.json()
+                self.assertEqual(payload["cross_validation"]["status"], "MATCH")
+                self.assertEqual(payload["cross_validation"]["comparison"]["states_compared"], 1 << qubits)
+                self.assertTrue(payload["validation"]["passed"], f"{algorithm}/{qubits}: {payload['validation']}")
+
+    def test_simulate_bell_pair_through_api(self):
+        response = self.client.post("/api/quantum/simulate", json={
+            "qubits": 2,
+            "gates": [
+                {"gate": "H", "target": 0},
+                {"gate": "CNOT", "control": 0, "target": 1},
+            ],
+            "shots": 128,
+            "seed": 7,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(set(payload["counts"]), {"00", "11"})
+        self.assertFalse(payload["hardware_qpu"])
+
+    def test_simulate_rejects_unknown_gate(self):
+        response = self.client.post("/api/quantum/simulate", json={
+            "qubits": 1, "gates": [{"gate": "NOT_A_GATE", "target": 0}],
+        })
+        self.assertEqual(response.status_code, 422)
+
+    def test_optimize_compares_annealing_to_exact(self):
+        response = self.client.post("/api/optimize", json={
+            "max_picks": 1,
+            "candidates": [
+                {"id": "A", "ev": 0.20, "variance": 0.01},
+                {"id": "B", "ev": 0.10, "variance": 0.02},
+                {"id": "C", "ev": 0.05, "variance": 0.01},
+            ],
+            "reads": 4,
+            "sweeps": 20,
+            "seed": 9,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["exact"]["selected"], ["A"])
+        self.assertEqual(len(payload["classical_simulated_annealing"]["selected"]), 1)
+        self.assertEqual(len(payload["classical_simulated_annealing"]["selected"]), 1)
+
+    def test_optimize_rejects_duplicate_ids_and_invalid_cardinality(self):
+        duplicate = self.client.post("/api/optimize", json={
+            "max_picks": 1,
+            "candidates": [
+                {"id": "A", "ev": 0.2},
+                {"id": "A", "ev": 0.1},
+            ],
+        })
+        self.assertEqual(duplicate.status_code, 422)
+
+        cardinality = self.client.post("/api/optimize", json={
+            "max_picks": 3,
+            "candidates": [{"id": "A", "ev": 0.2}],
+        })
+        self.assertEqual(cardinality.status_code, 422)
+
+    def test_local_qaoa_endpoint_is_explicitly_classical(self):
+        response = self.client.post("/api/quantum/qaoa", json={
+            "max_picks": 1,
+            "candidates": [
+                {"id": "A", "ev": 0.20, "variance": 0.01},
+                {"id": "B", "ev": 0.10, "variance": 0.01},
+            ],
+            "grid_size": 4,
+            "shots": 128,
+            "seed": 7,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["mode"], "research-paper-only")
+        self.assertFalse(payload["local_qaoa_statevector"]["hardware_qpu"])
+        self.assertEqual(payload["exact_classical"]["selected"], ["A"])
+
+    def test_classical_scoring_endpoint_returns_weighted_score_not_probability(self):
+        response = self.client.post("/api/classical/score", json={"candidates": [{
+            "id": "score-1",
+            "sport": "NHL",
+            "event_id": "game-1",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
+            "factors": {
+                "statistics_form": 8, "lineups_injuries": 8,
+                "tactics_opponent": 8, "motivation_psychology": 8,
+                "fatigue_schedule": 8, "odds_movement": 8,
+            },
+            "upset_scenario": {
+                "opponent_scoring_routes": 3,
+                "favorite_reaction_after_conceding": 8,
+                "counterattack_vulnerability": 3,
+                "substitutions_depth": 8,
+                "favorite_not_scoring_first_risk": 3,
+            },
+            "evidence_refs": {
+                "statistics_form": "last-10",
+                "lineups_injuries": "official",
+                "tactics_opponent": "scout",
+                "motivation_psychology": "verified",
+                "fatigue_schedule": "schedule",
+                "odds_movement": "snapshot",
+            },
+        }]})
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()["candidates"][0]
+        self.assertEqual(result["classical_score_100"], 80.0)
+        self.assertIsNone(result["probability"])
+        self.assertTrue(result["evidence_complete"])
+
+    def test_hybrid_endpoint_requires_classical_evidence_and_positive_ev(self):
+        candidate = {
+            "id": "hybrid-1", "sport": "NHL", "event_id": "game-1",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
+            "market": "moneyline", "selection": "home", "odds": 2.0,
+            "classical_probability": 0.60, "probability_uncertainty": 0.02,
+            "variance": 0.01,
+            "factors": {
+                "statistics_form": 8, "lineups_injuries": 8,
+                "tactics_opponent": 8, "motivation_psychology": 8,
+                "fatigue_schedule": 8, "odds_movement": 8,
+            },
+            "upset_scenario": {
+                "opponent_scoring_routes": 3,
+                "favorite_reaction_after_conceding": 8,
+                "counterattack_vulnerability": 3,
+                "substitutions_depth": 8,
+                "favorite_not_scoring_first_risk": 3,
+            },
+            "evidence_refs": {
+                "statistics_form": "last-10",
+                "lineups_injuries": "official",
+                "tactics_opponent": "scout",
+                "motivation_psychology": "verified",
+                "fatigue_schedule": "schedule",
+                "odds_movement": "snapshot",
+            },
+        }
+        response = self.client.post("/api/hybrid/analyze", json={
+            "candidates": [candidate], "max_picks": 1,
+            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+            "qaoa_shots": 128, "seed": 17,
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["status"], "ANALYZED")
+        self.assertEqual(len(payload["portfolio"]), 1)
+        self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
+        self.assertFalse(payload["hardware_qpu"])
+
+        candidate["evidence_refs"].pop("lineups_injuries")
+        incomplete = self.client.post("/api/hybrid/analyze", json={
+            "candidates": [candidate], "max_picks": 1,
+            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+            "qaoa_shots": 128, "seed": 17,
+        })
+        self.assertEqual(incomplete.status_code, 200, incomplete.text)
+        self.assertEqual(incomplete.json()["status"], "NO_BET")
+
+    def test_classical_probability_endpoint_supports_all_five_sports(self):
+        base = {
+            "event_id": "probability-test",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
+            "iterations": 1000,
+            "seed": 12,
+        }
+        cases = [
+            ("NHL", {"home_rate": 3.1, "away_rate": 2.7}),
+            ("KHL", {"home_rate": 2.8, "away_rate": 2.2}),
+            ("FOOTBALL", {"home_rate": 1.6, "away_rate": 1.1}),
+            ("NBA", {"home_mean": 112, "away_mean": 108}),
+            ("TENNIS", {"player1_serve_point_win": 0.65, "player2_serve_point_win": 0.62}),
         ]
-        qubo, offset = build_qubo(sample_candidates, 1, 0.25)
-        exact = exact_solve(qubo, offset, ["A", "B"], 1)
-        qaoa = local_qaoa_solve(
-            qubo, offset, ["A", "B"], 1,
-            grid_size=16, shots=5000, seed=7,
-        )
-        qaoa_ok = qaoa["feasible"] and qaoa["selected"] == exact["selected"]
-        checks.append({
-            "name": "qaoa_matches_exact_two_candidate_case",
-            "passed": qaoa_ok,
-            "exact_selection": exact["selected"],
-            "qaoa_selection": qaoa["selected"],
-            "energy_gap": (
-                round(qaoa["energy"] - exact["energy"], 10)
-                if qaoa["feasible"] else None
-            ),
+        for sport, parameters in cases:
+            response = self.client.post("/api/classical/probability", json={
+                **base, "sport": sport, **parameters,
+            })
+            self.assertEqual(response.status_code, 200, f"{sport}: {response.text}")
+            payload = response.json()
+            self.assertEqual(payload["sport"], sport)
+            self.assertIn("probabilities", payload)
+            self.assertAlmostEqual(sum(payload["probabilities"].values()), 1.0, delta=0.02)
+
+    def test_classical_probability_rejects_post_start_snapshot(self):
+        response = self.client.post("/api/classical/probability", json={
+            "sport": "NHL", "event_id": "late",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-03T19:00:00Z",
+            "home_rate": 3.0, "away_rate": 2.5,
+            "iterations": 1000,
         })
-        return {
-            "status": "passed" if all(item["passed"] for item in checks) else "failed",
-            "checks": checks,
-            "note": "Deterministic smoke tests of classical quantum-state emulation; not a QPU test.",
-        }
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Quantum self-test failed: {exc}") from exc
-    finally:
-        QUANTUM_SLOT.release()
+        self.assertEqual(response.status_code, 422)
 
+    def test_busy_engine_returns_429(self):
+        with patch.object(mfq_quantum_lab, "QUANTUM_SLOT", BusySlot()):
+            response = self.client.post("/api/quantum/simulate", json={
+                "qubits": 1, "gates": [], "shots": 8,
+            })
+        self.assertEqual(response.status_code, 429)
 
-@app.post("/api/quantum/qaoa")
-def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
-    """Compare local state-vector QAOA against classical baselines."""
-    candidates = [item.model_dump() for item in request.candidates]
-    if request.max_picks > len(candidates):
-        raise HTTPException(status_code=422, detail="max_picks cannot exceed candidate count")
-    ids = [str(item["id"]) for item in candidates]
-    if len(set(ids)) != len(ids):
-        raise HTTPException(status_code=422, detail="candidate IDs must be unique")
-    if not QUANTUM_SLOT.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
-    try:
-        qubo, offset = build_qubo(
-            candidates, request.max_picks, request.risk_aversion
-        )
-        exact = exact_solve(qubo, offset, ids, request.max_picks)
-        annealed = simulated_annealing(
-            qubo, offset, ids, request.max_picks,
-            reads=30, sweeps=500, seed=request.seed,
-        )
-        qaoa = local_qaoa_solve(
-            qubo, offset, ids, request.max_picks,
-            grid_size=request.grid_size, shots=request.shots, seed=request.seed,
-        )
-        return {
-            "mode": "research-paper-only",
-            "problem": "risk_adjusted_portfolio_selection",
-            "candidate_count": len(candidates),
-            "exact_classical": exact,
-            "classical_simulated_annealing": annealed,
-            "local_qaoa_statevector": qaoa,
-            "qaoa_energy_gap_vs_exact": (
-                round(qaoa["energy"] - exact["energy"], 10)
-                if qaoa["feasible"] else None
-            ),
-            "notice": (
-                "Local QAOA is a classical ideal state-vector simulation, not a QPU. "
-                "Compare it with exact and annealing baselines; no predictive edge is implied."
-            ),
-        }
-    except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    finally:
-        QUANTUM_SLOT.release()
-
-
-@app.post("/api/quantum/dual-backend")
-def quantum_dual_backend(request: DualBackendRequest) -> dict[str, Any]:
-    """Cross-validate NumPy and pure-Python state-vector engines on one circuit."""
-    if not QUANTUM_SLOT.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
-    try:
-        return simulate_dual_backend(
-            qubits=request.qubits,
-            gates=request.gates,
-            shots=request.shots,
-            seed=request.seed,
-        )
-    except (ValueError, ArithmeticError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    finally:
-        QUANTUM_SLOT.release()
-
-
-@app.post("/api/quantum/simulate")
-def quantum_simulate(request: QuantumSimulateRequest) -> dict[str, Any]:
-    """Run a bounded ideal state-vector circuit in classical memory."""
-    if not QUANTUM_SLOT.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
-    try:
-        return simulate_circuit(
-            qubits=request.qubits,
-            gates=request.gates,
-            shots=request.shots,
-            seed=request.seed,
-            backend=request.backend,
-        )
-    except (ValueError, ArithmeticError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    finally:
-        QUANTUM_SLOT.release()
-
-
-@app.post("/api/optimize")
-def optimize(request: OptimizeRequest) -> dict[str, Any]:
-    candidates = [item.model_dump() for item in request.candidates]
-    if request.max_picks > len(candidates):
-        raise HTTPException(status_code=422, detail="max_picks cannot exceed candidate count")
-    ids = [str(c["id"]) for c in candidates]
-    if len(set(ids)) != len(ids):
-        raise HTTPException(status_code=422, detail="candidate IDs must be unique")
-    # Keep classical portfolio optimization within the same single-job budget
-    # as state-vector and QAOA work on the small Render instance.
-    if not QUANTUM_SLOT.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="Quantum/optimization engine is busy; retry shortly")
-    try:
-        qubo, offset = build_qubo(
-            candidates,
-            max_picks=request.max_picks,
-            risk_aversion=request.risk_aversion,
-        )
-        annealed = simulated_annealing(
-            qubo, offset, ids, request.max_picks,
-            reads=request.reads, sweeps=request.sweeps, seed=request.seed,
-        )
-        exact = None
-        if len(candidates) <= 18:
-            exact = exact_solve(qubo, offset, ids, request.max_picks)
-        return {
-            "mode": "research-paper-only",
-            "candidate_count": len(candidates),
-            "required_picks": request.max_picks,
-            "qubo_variables": len(ids),
-            "exact": exact,
-            "classical_simulated_annealing": annealed,
-            "same_solution": bool(exact and exact["selected"] == annealed["selected"]),
-            "notice": (
-                "This optimizes supplied estimates only. It does not predict matches, "
-                "verify data rights, fetch odds, or place bets. No QPU was contacted."
-            ),
-        }
-    except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    finally:
-        QUANTUM_SLOT.release()
-
-
-@app.post("/api/evaluate")
-def evaluate(request: EvaluationRequest) -> dict[str, Any]:
-    """Validate pre-match snapshots and score settled historical forecasts."""
-    parsed = []
-    try:
-        for index, row in enumerate(request.rows):
-            candidate = Candidate(**row)
-            candidate.validate()
-            parsed.append(candidate)
-    except (TypeError, ValueError, KeyError) as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Invalid row {len(parsed) + 1}: {exc}",
-        ) from exc
-
-    settled = sum(item.outcome is not None for item in parsed)
-    response: dict[str, Any] = {
-        "mode": "research-paper-only",
-        "rows_received": len(parsed),
-        "settled_rows": settled,
-        "unsettled_rows": len(parsed) - settled,
-        "metrics": metrics(parsed) if settled else None,
-        "candidates": [
-            {
-                "event_id": item.event_id,
-                "sport": item.sport,
-                "market": item.market,
-                "selection": item.selection,
-                "odds": item.odds,
-                "model_probability": item.probability,
-                "fair_odds": round(item.fair_odds, 4),
-                "raw_ev": round(item.ev, 6),
-                "conservative_probability": round(item.conservative_probability, 6),
-                "conservative_ev": round(item.conservative_ev, 6),
-                "eligible_by_conservative_ev": item.conservative_ev > 0,
-            }
-            for item in parsed
-        ],
-        "notice": (
-            "Historical metrics are descriptive, not proof of predictive edge. "
-            "Snapshots at or after event start are rejected. No data is fetched "
-            "and no bets are placed."
-        ),
-    }
-    return response
-
-
-@app.get("/", response_class=HTMLResponse)
-def dashboard() -> str:
-    return """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MFQ Quantum Lab</title><style>
-:root{color-scheme:dark}body{font:15px system-ui;margin:0;background:#101522;color:#edf2fa}
-main{max-width:900px;margin:32px auto;padding:0 18px}h1{margin-bottom:4px}
-p,small{color:#aab8ca}.panel{background:#192235;border:1px solid #2b3b55;border-radius:12px;padding:16px;margin:16px 0}
-textarea{width:100%;min-height:230px;box-sizing:border-box;background:#0d1421;color:#e8f0fb;border:1px solid #344763;border-radius:8px;padding:12px;font:13px ui-monospace,monospace}
-button{background:#8bb7ff;color:#081321;border:0;border-radius:8px;padding:11px 18px;font-weight:700}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1421;padding:14px;border-radius:8px}
-.tag{display:inline-block;border:1px solid #59708d;border-radius:20px;padding:4px 9px;margin:4px 5px 4px 0;font-size:12px}
-</style></head><body><main>
-<h1>MFQ Quantum Lab</h1><p>Изолированная исследовательская лаборатория оптимизации портфеля.</p>
-<div class="panel"><span class="tag">QUBO</span><span class="tag">Classical exact</span><span class="tag">Simulated annealing</span><span class="tag">QPU disabled</span>
-<p>Вставьте проверенные оценки EV, дисперсии и корреляций. Лаборатория сравнит классические методы на одной задаче.</p>
-<textarea id="payload">{
-  "max_picks": 2,
-  "candidates": [
-    {"id":"candidate-A","ev":0.08,"variance":0.15,"correlations":{"candidate-B":0.75}},
-    {"id":"candidate-B","ev":0.10,"variance":0.20,"correlations":{"candidate-A":0.75}},
-    {"id":"candidate-C","ev":0.06,"variance":0.10,"correlations":{}}
-  ]
-}</textarea><p><button onclick="run()">Запустить сравнение</button></p><pre id="result">Ожидаю входные данные…</pre></div>
-<div class="panel"><b>Ограничения</b><p>Не предсказывает матчи и не получает коэффициенты. Не отправляет ставки. Не использует квантовое оборудование и не запускает платные QPU-задачи. Результат зависит от качества входных оценок.</p></div>
-<script>
-async function run(){const out=document.getElementById('result');out.textContent='Вычисление…';try{
-const body=JSON.parse(document.getElementById('payload').value);
-const r=await fetch('/api/optimize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-const data=await r.json();out.textContent=JSON.stringify(data,null,2);
-}catch(e){out.textContent='Ошибка: '+e.message}}
-</script></main></body></html>"""
+    def test_evaluate_rejects_snapshot_at_event_start(self):
+        response = self.client.post("/api/evaluate", json={"rows": [{
+            "event_id": "event-1",
+            "event_time": "2026-12-03T19:00:00Z",
+            "captured_at": "2026-12-03T19:00:00Z",
+            "sport": "NHL",
+            "market": "moneyline",
+            "selection": "home",
+            "bookmaker": "test",
+            "odds": 1.8,
+            "probability": 0.6,
+        }]})
+        self.assertEqual(response.status_code, 422)
 
 
 if __name__ == "__main__":
-    import os
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "10000")))
+    unittest.main()
