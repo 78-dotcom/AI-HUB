@@ -37,6 +37,8 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(payload["live_betting"], "disabled")
         self.assertEqual(payload["limits"]["statevector_qubits"], 20)
         self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14, 16, 18, 20])
+        self.assertEqual(payload["limits"]["dual_backend_qubits"], 18)
+        self.assertEqual(payload["limits"]["sparse_validation_qubits"], 20)
 
     def test_self_test_all_checks_pass(self):
         response = self.client.get("/api/quantum/self-test")
