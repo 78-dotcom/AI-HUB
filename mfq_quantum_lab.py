@@ -32,6 +32,7 @@ from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
 from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
 from hybrid_engine import create_hybrid_router  # noqa: E402
+from classical_engine import create_classical_router  # noqa: E402
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
@@ -44,6 +45,7 @@ app = FastAPI(
     ),
 )
 app.include_router(create_hybrid_router(QUANTUM_SLOT))
+app.include_router(create_classical_router())
 
 
 class CandidateInput(BaseModel):
@@ -143,7 +145,10 @@ def status() -> dict[str, Any]:
         "backends": ["dense_statevector", "local_qaoa_statevector", "classical_exact", "classical_simulated_annealing"],
         "hardware_qpu": "disabled",
         "live_betting": "disabled",
-        "prediction_engine": "not included; inputs are supplied by the operator",
+        "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
+        "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
+        "hybrid_engine": "six-factor evidence gate + conservative EV + QUBO exact/annealing/local-QAOA comparison",
+        "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
         "limits": {
             "max_candidates": 30,
             "exact_solver_candidates": 18,
