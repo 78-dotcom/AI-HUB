@@ -42,6 +42,14 @@ class NumpyQuantumMiniTests(unittest.TestCase):
         with self.assertRaises(MemoryError):
             qm.NumpyQuantumCircuit(24, max_qubits=24, memory_budget_mb=512)
 
+    def test_render_safe_default_profile(self):
+        qc = qm.NumpyQuantumCircuit(20)
+        self.assertEqual(qc.memory_budget_mb, 256)
+        qc21 = qm.NumpyQuantumCircuit(21, max_qubits=22)
+        self.assertLessEqual(qc21.estimated_peak_memory_mb, 256)
+        with self.assertRaises(MemoryError):
+            qm.NumpyQuantumCircuit(22, max_qubits=22)
+
     def test_budget_allows_explicit_larger_profile(self):
         qc = qm.NumpyQuantumCircuit(20, max_qubits=24, memory_budget_mb=512)
         self.assertLessEqual(qc.estimated_peak_memory_mb, 512)
