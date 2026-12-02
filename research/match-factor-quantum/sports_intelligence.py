@@ -28,16 +28,6 @@ class SportsIntelligenceCandidate(HybridCandidate):
 
     @model_validator(mode="after")
     def validate_market_snapshot(self):
-        if not self.market_odds:
-            return self
-        if not 2 <= len(self.market_odds) <= 10:
-            raise ValueError("market_odds must contain 2 to 10 mutually exclusive outcomes")
-        if self.selection not in self.market_odds:
-            raise ValueError("selection must be a key in market_odds")
-        if any(not math.isfinite(value) or value <= 1 for value in self.market_odds.values()):
-            raise ValueError("all market odds must be finite decimal odds greater than 1")
-        if not self.market_bookmaker.strip() or not self.market_source.strip():
-            raise ValueError("market_bookmaker and market_source are required with market_odds")
         if self.factors is not None and self.upset_scenario is not None:
             required = (
                 "statistics_form", "lineups_injuries", "tactics_opponent",
@@ -59,6 +49,16 @@ class SportsIntelligenceCandidate(HybridCandidate):
                     raise ValueError(
                         "six-factor evidence must include at least two distinct source references"
                     )
+        if not self.market_odds:
+            return self
+        if not 2 <= len(self.market_odds) <= 10:
+            raise ValueError("market_odds must contain 2 to 10 mutually exclusive outcomes")
+        if self.selection not in self.market_odds:
+            raise ValueError("selection must be a key in market_odds")
+        if any(not math.isfinite(value) or value <= 1 for value in self.market_odds.values()):
+            raise ValueError("all market odds must be finite decimal odds greater than 1")
+        if not self.market_bookmaker.strip() or not self.market_source.strip():
+            raise ValueError("market_bookmaker and market_source are required with market_odds")
         return self
 
 
