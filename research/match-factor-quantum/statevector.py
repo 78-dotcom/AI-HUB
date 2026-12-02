@@ -78,7 +78,8 @@ def _matrix(name: str, theta: float | None = None):
 
 def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
                      shots: int = 1024, seed: int = 7802,
-                     include_full_probabilities: bool = False) -> dict[str, Any]:
+                     include_full_probabilities: bool = False,
+                     include_full_amplitudes: bool = False) -> dict[str, Any]:
     estimated = memory_estimate_bytes(qubits)
     if estimated > MAX_STATE_BYTES:
         raise ValueError("requested state exceeds the simulator memory budget")
@@ -191,6 +192,8 @@ def _simulate_circuit_python(qubits: int, gates: list[dict[str, Any]],
         "qubit_bit_order": "q0 is the least-significant bit (rightmost in bitstrings)",
         "hardware_qpu": False,
         **({"full_probabilities": list(probabilities)} if include_full_probabilities else {}),
+        **({"full_amplitudes": [[float(a.real), float(a.imag)] for a in state]}
+           if include_full_amplitudes else {}),
     }
 
 
@@ -201,6 +204,7 @@ def simulate_circuit(
     seed: int = 7802,
     backend: str = "auto",
     include_full_probabilities: bool = False,
+    include_full_amplitudes: bool = False,
 ) -> dict[str, Any]:
     """Run using NumPy when available; retain an explicit pure-Python fallback."""
     if backend not in {"auto", "numpy", "python"}:
@@ -212,7 +216,11 @@ def simulate_circuit(
             if backend == "numpy":
                 raise ValueError("NumPy backend requested but NumPy is not installed")
         else:
-            return simulate_circuit_numpy(qubits, gates, shots, seed, include_full_probabilities)
-    result = _simulate_circuit_python(qubits, gates, shots, seed, include_full_probabilities)
+            return simulate_circuit_numpy(
+                qubits, gates, shots, seed, include_full_probabilities, include_full_amplitudes
+            )
+    result = _simulate_circuit_python(
+        qubits, gates, shots, seed, include_full_probabilities, include_full_amplitudes
+    )
     result["backend"] = "python"
     return result
