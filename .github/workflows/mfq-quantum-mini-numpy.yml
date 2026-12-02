@@ -9,6 +9,10 @@ on:
       - "requirements-quantum-mini-numpy.txt"
       - "tests/test_mfq_quantum_mini_numpy.py"
       - "tests/test_mfq_quantum_lab.py"
+      - "tests/test_quantum_jobs.py"
+      - "quantum_jobs.py"
+      - "quantum_worker.py"
+      - "web_app.py"
       - ".github/workflows/mfq-quantum-mini-numpy.yml"
   workflow_dispatch:
 
@@ -27,6 +31,6 @@ jobs:
       - name: Install optional NumPy backend
         run: python -m pip install -r requirements-quantum-mini-numpy.txt
       - name: Run NumPy simulator and backend selector tests
-        run: python -m unittest tests/test_mfq_quantum_mini_numpy.py tests/test_mfq_quantum_lab.py -v
+        run: python -m unittest tests/test_mfq_quantum_mini_numpy.py tests/test_mfq_quantum_lab.py tests/test_quantum_jobs.py -v
       - name: Compile simulator
         run: python -m py_compile research/match-factor-quantum/quantum_mini_numpy.py
