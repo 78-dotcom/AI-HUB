@@ -136,7 +136,9 @@ class DualBackendTests(unittest.TestCase):
 
     def test_qft_uses_compact_controlled_phase_network(self):
         circuit = build_benchmark("qft", 10)
-        self.assertEqual(len(circuit["gates"]), 60)
+        # One X prepares |1>, ten Hadamards, 45 controlled phases,
+        # and five final swaps.
+        self.assertEqual(len(circuit["gates"]), 61)
         self.assertEqual(
             sum(gate["gate"] == "CPHASE" for gate in circuit["gates"]), 45
         )
