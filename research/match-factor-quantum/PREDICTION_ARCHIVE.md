@@ -120,11 +120,23 @@ then verified rejection of a prediction update, invalid probability sum,
 mismatched odds outcomes, and a pre-kickoff settlement. The test transaction
 was rolled back; the database contains no test records.
 
-**Important:** this is database provisioning, not yet application integration.
-The MFQ API does not write to these tables yet. Do not enable archive writes
-until a server-side authenticated adapter is implemented, credentials are
-stored as private service secrets, and end-to-end tests pass. The SQLite CLI
-remains a local research tool and must not be used as Render persistent storage.
+**API integration:** an authenticated FastAPI adapter is implemented in
+`archive_api.py` and mounted at `/api/archive` by `mfq_quantum_lab.py`.
+It provides protected status, prediction, odds and settlement endpoints.
+It fails closed unless both `MFQ_ARCHIVE_DATABASE_URL` and
+`MFQ_ARCHIVE_API_KEY` are configured as private server environment variables.
+The API has not yet been enabled in Render, and no live writes have been made.
+
+Before enabling it, configure a dedicated least-privilege PostgreSQL login
+role with only SELECT/INSERT access and matching RLS policies, store its
+connection string and a high-entropy bearer key in Render's secret environment,
+and verify the actual Render-to-Supabase connection. Render's network requires
+Supavisor session mode (IPv4, port 5432) rather than the Free project's
+IPv6-only direct connection. Do not use the Supabase service-role key as the
+application's routine database credential.
+
+The SQLite CLI remains a local research tool and must not be used as Render
+persistent storage.
 
 ## Safeguards and limitations
 
