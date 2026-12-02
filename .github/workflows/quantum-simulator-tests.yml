@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install accelerated backend\n        run: python -m pip install "numpy>=2.0,<3.0"\n      - name: Run simulator tests
+      - name: Install accelerated backend
+        run: python -m pip install "numpy>=2.0,<3.0"
+      - name: Run simulator test suite
         working-directory: research/match-factor-quantum
-        run: python -m unittest -v test_statevector.py
+        run: python -m unittest discover -v -p "test_*.py"
