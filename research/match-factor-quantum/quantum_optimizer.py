@@ -172,6 +172,131 @@ def dwave_qpu_solve(qubo: dict, candidate_ids: list[str], max_picks: int,
         }
 
 
+def qubo_to_ising(qubo: dict, offset: float = 0.0) -> dict:
+    """Convert x^T Q x (binary variables) to H = c + sum h_i Z_i + sum J_ij Z_i Z_j."""
+    linear = {}
+    quadratic = {}
+    constant = float(offset)
+    for (i, j), raw in qubo.items():
+        value = float(raw)
+        if i == j:
+            constant += value / 2.0
+            linear[i] = linear.get(i, 0.0) - value / 2.0
+        else:
+            constant += value / 4.0
+            linear[i] = linear.get(i, 0.0) - value / 4.0
+            linear[j] = linear.get(j, 0.0) - value / 4.0
+            key = tuple(sorted((i, j)))
+            quadratic[key] = quadratic.get(key, 0.0) + value / 4.0
+    return {"constant": constant, "linear": linear, "quadratic": quadratic}
+
+
+def ibm_qaoa_solve(qubo: dict, offset: float, candidate_ids: list[str],
+                   max_picks: int, shots: int = 1024, reps: int = 1,
+                   maxiter: int = 20, seed: int = 42,
+                   token: str | None = None,
+                   backend_name: str | None = None) -> dict:
+    """Run gate-model QAOA with IBM Quantum Runtime Sampler V2.
+
+    Each COBYLA objective evaluation submits a hardware job. This is deliberately
+    opt-in, can be slow/chargeable, and is intended for small QUBOs only.
+    """
+    try:
+        import numpy as np
+        from scipy.optimize import minimize
+        from qiskit import transpile
+        from qiskit.circuit.library import QAOAAnsatz
+        from qiskit.quantum_info import SparsePauliOp
+        from qiskit.transpiler import generate_preset_pass_manager
+        from qiskit_ibm_runtime import QiskitRuntimeService, SamplerV2
+    except ImportError as exc:
+        raise RuntimeError(
+            "Install requirements-ibm-quantum.txt to enable IBM QAOA"
+        ) from exc
+    if len(candidate_ids) > 20:
+        raise ValueError("IBM QAOA prototype is limited to 20 candidate qubits")
+    if shots < 1 or reps < 1 or maxiter < 1:
+        raise ValueError("shots, reps and maxiter must be positive")
+
+    token = token or os.getenv("IBM_QUANTUM_TOKEN")
+    service = QiskitRuntimeService(token=token) if token else QiskitRuntimeService()
+    backend = (service.backend(backend_name) if backend_name else
+               service.least_busy(operational=True, simulator=False,
+                                  min_num_qubits=len(candidate_ids)))
+    ising = qubo_to_ising(qubo, offset)
+    n = len(candidate_ids)
+    terms = []
+    for cid, coefficient in ising["linear"].items():
+        label = ["I"] * n
+        label[n - 1 - candidate_ids.index(cid)] = "Z"
+        terms.append(("".join(label), coefficient))
+    for (left, right), coefficient in ising["quadratic"].items():
+        label = ["I"] * n
+        label[n - 1 - candidate_ids.index(left)] = "Z"
+        label[n - 1 - candidate_ids.index(right)] = "Z"
+        terms.append(("".join(label), coefficient))
+    if not terms:
+        raise ValueError("QUBO has no non-constant terms")
+    cost_operator = SparsePauliOp.from_list(terms)
+    circuit = QAOAAnsatz(cost_operator=cost_operator, reps=reps)
+    circuit.measure_all()
+    pass_manager = generate_preset_pass_manager(optimization_level=2,
+                                                 backend=backend)
+    isa_circuit = pass_manager.run(circuit)
+    parameters = list(isa_circuit.parameters)
+    sampler = SamplerV2(mode=backend)
+    rng = np.random.default_rng(seed)
+    initial = rng.uniform(-np.pi, np.pi, len(parameters))
+    job_ids = []
+
+    def objective(values):
+        job = sampler.run([(isa_circuit, np.asarray([values]))], shots=shots)
+        job_ids.append(job.job_id())
+        pub = job.result()[0]
+        bitstrings = pub.data.meas.get_bitstrings()
+        if not bitstrings:
+            raise RuntimeError("IBM Sampler returned no measurement bitstrings")
+        energies = []
+        for bitstring in bitstrings:
+            sample = {cid: int(bit) for cid, bit in
+                      zip(candidate_ids, bitstring[::-1])}
+            energies.append(qubo_energy(sample, qubo, offset))
+        return float(np.mean(energies))
+
+    started = time.perf_counter()
+    optimized = minimize(objective, initial, method="COBYLA",
+                         options={"maxiter": maxiter, "rhobeg": 0.5})
+    final_job = sampler.run(
+        [(isa_circuit, np.asarray([optimized.x]))], shots=shots
+    )
+    job_ids.append(final_job.job_id())
+    final_pub = final_job.result()[0]
+    bitstrings = final_pub.data.meas.get_bitstrings()
+    feasible = []
+    for bitstring in bitstrings:
+        sample = {cid: int(bit) for cid, bit in
+                  zip(candidate_ids, bitstring[::-1])}
+        if sum(sample.values()) == max_picks:
+            feasible.append((qubo_energy(sample, qubo, offset), sample))
+    elapsed = time.perf_counter() - started
+    if not feasible:
+        raise RuntimeError(
+            "IBM QAOA returned no feasible sample with the required portfolio size"
+        )
+    energy, best_sample = min(feasible, key=lambda row: row[0])
+    selected = sorted(cid for cid in candidate_ids if best_sample[cid])
+    return {
+        "backend": "ibm_qaoa", "selected": selected, "feasible": True,
+        "energy": float(energy), "shots": shots, "reps": reps,
+        "maxiter": maxiter, "optimizer_success": bool(optimized.success),
+        "optimizer_message": str(optimized.message),
+        "feasible_samples": len(feasible), "job_ids": job_ids,
+        "backend_name": getattr(backend, "name", str(backend)),
+        "elapsed_seconds": round(elapsed, 3),
+        "optimality": "QAOA sample; not guaranteed globally optimal",
+    }
+
+
 def optimize_portfolio(candidates: list[dict], max_picks: int,
                        risk_aversion: float = 0.25,
                        cardinality_penalty: float = 2.0,
@@ -180,7 +305,11 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
                        anneal_sweeps: int = 2000,
                        seed: int = 42,
                        include_dwave: bool = False,
-                       qpu_reads: int = 100) -> dict:
+                       qpu_reads: int = 100,
+                       include_ibm_qaoa: bool = False,
+                       qaoa_shots: int = 1024,
+                       qaoa_reps: int = 1,
+                       qaoa_maxiter: int = 20) -> dict:
     qubo, offset = build_qubo(candidates, max_picks, risk_aversion, cardinality_penalty)
     ids = [str(c["id"]) for c in candidates]
     results = []
@@ -190,6 +319,11 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
                                        anneal_reads, anneal_sweeps, seed))
     if include_dwave:
         results.append(dwave_qpu_solve(qubo, ids, max_picks, qpu_reads))
+    if include_ibm_qaoa:
+        results.append(ibm_qaoa_solve(
+            qubo, offset, ids, max_picks, shots=qaoa_shots,
+            reps=qaoa_reps, maxiter=qaoa_maxiter
+        ))
     energy_by_backend = {r["backend"]: r["energy"] for r in results}
     return {"problem": "risk_adjusted_bet_portfolio_selection",
             "candidate_count": len(candidates), "max_picks": max_picks,
@@ -204,7 +338,10 @@ def optimize_portfolio(candidates: list[dict], max_picks: int,
                     if include_exact and include_dwave else None,
                 "annealing_vs_dwave_energy_gap":
                     round(energy_by_backend["dwave_qpu"] - energy_by_backend["classical_simulated_annealing"], 10)
-                    if include_dwave else None
+                    if include_dwave else None,
+                "exact_vs_ibm_qaoa_energy_gap":
+                    round(energy_by_backend["ibm_qaoa"] - energy_by_backend["classical_exact"], 10)
+                    if include_exact and include_ibm_qaoa else None
             },
             "warning": "QUBO optimizes supplied EV/risk/correlation inputs only. It does not improve or validate the underlying match probabilities."}
 
@@ -246,6 +383,16 @@ def benchmark_solvers(candidates: list[dict], max_picks: int,
             result = dwave_qpu_solve(qubo, ids, max_picks, num_reads=qpu_reads)
             result["wall_clock_seconds"] = round(time.perf_counter() - started, 6)
             trials["dwave_qpu"].append(result)
+    if include_ibm_qaoa:
+        trials["ibm_qaoa"] = []
+        for index in range(repeats):
+            started = time.perf_counter()
+            result = ibm_qaoa_solve(
+                qubo, offset, ids, max_picks, shots=qaoa_shots,
+                reps=qaoa_reps, maxiter=qaoa_maxiter, seed=seed + index
+            )
+            result["wall_clock_seconds"] = round(time.perf_counter() - started, 6)
+            trials["ibm_qaoa"].append(result)
 
     summary = {}
     for backend, rows in trials.items():
@@ -299,7 +446,11 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--risk-aversion", type=float, default=0.25)
     parser.add_argument("--include-dwave", action="store_true",
-                        help="Explicitly submit QPU jobs; requires DWAVE_API_TOKEN and may incur charges")
+                        help="Explicitly submit D-Wave QPU jobs; requires DWAVE_API_TOKEN and may incur charges")
+    parser.add_argument("--include-ibm-qaoa", action="store_true",
+                        help="Explicitly submit IBM QAOA jobs; requires IBM Quantum access and may incur charges")
+    parser.add_argument("--qaoa-reps", type=int, default=1)
+    parser.add_argument("--qaoa-maxiter", type=int, default=20)
     parser.add_argument("--benchmark", action="store_true",
                         help="Repeat solvers on the same QUBO and report energy, feasibility and timing")
     parser.add_argument("--skip-exact", action="store_true",
@@ -317,14 +468,21 @@ def main():
             candidates, k, repeats=args.benchmark_repeats,
             risk_aversion=args.risk_aversion, anneal_reads=args.reads,
             anneal_sweeps=args.sweeps, seed=args.seed,
-            include_dwave=args.include_dwave, qpu_reads=args.reads
+            include_dwave=args.include_dwave, qpu_reads=args.reads,
+            include_ibm_qaoa=args.include_ibm_qaoa,
+            qaoa_shots=args.reads, qaoa_reps=args.qaoa_reps,
+            qaoa_maxiter=args.qaoa_maxiter
         )
     elif args.backend == "compare":
         result = optimize_portfolio(candidates, k, args.risk_aversion,
                                     include_exact=not args.skip_exact,
                                     anneal_reads=args.reads, anneal_sweeps=args.sweeps,
                                     seed=args.seed, include_dwave=args.include_dwave,
-                                    qpu_reads=args.reads)
+                                    qpu_reads=args.reads,
+                                    include_ibm_qaoa=args.include_ibm_qaoa,
+                                    qaoa_shots=args.reads,
+                                    qaoa_reps=args.qaoa_reps,
+                                    qaoa_maxiter=args.qaoa_maxiter)
     else:
         qubo, offset = build_qubo(candidates, k, args.risk_aversion)
         ids = [str(c["id"]) for c in candidates]
