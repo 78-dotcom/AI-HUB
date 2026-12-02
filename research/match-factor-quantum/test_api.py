@@ -65,6 +65,19 @@ class QuantumLabAPITests(unittest.TestCase):
         )
         self.assertFalse(payload["hardware_qpu"])
 
+    def test_benchmark_api_algorithms_at_4_6_8_10_qubits(self):
+        for qubits in (4, 6, 8, 10):
+            for algorithm in ("ghz", "qft", "grover"):
+                response = self.client.post("/api/quantum/benchmark", json={
+                    "algorithm": algorithm, "qubits": qubits, "target": 0,
+                    "shots": 32, "seed": 19,
+                })
+                self.assertEqual(response.status_code, 200, f"{algorithm}/{qubits}: {response.text}")
+                payload = response.json()
+                self.assertEqual(payload["cross_validation"]["status"], "MATCH")
+                self.assertEqual(payload["cross_validation"]["comparison"]["states_compared"], 1 << qubits)
+                self.assertTrue(payload["validation"]["passed"], f"{algorithm}/{qubits}: {payload['validation']}")
+
     def test_simulate_bell_pair_through_api(self):
         response = self.client.post("/api/quantum/simulate", json={
             "qubits": 2,
