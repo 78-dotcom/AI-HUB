@@ -3,20 +3,8 @@ name: MFQ quantum simulator tests
 on:
   push:
     branches: [mfq-quantum-lab-service]
-    paths:
-      - "mfq_quantum_lab.py"
-      - "research/match-factor-quantum/**"
-      - "research/data-hub/**"
-      - "tests/**"
-      - ".github/workflows/quantum-simulator-tests.yml"
   pull_request:
     branches: [mfq-quantum-lab-service]
-    paths:
-      - "mfq_quantum_lab.py"
-      - "research/match-factor-quantum/**"
-      - "research/data-hub/**"
-      - "tests/**"
-      - ".github/workflows/quantum-simulator-tests.yml"
   workflow_dispatch:
 
 permissions:
