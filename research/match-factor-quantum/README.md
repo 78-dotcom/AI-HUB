@@ -135,7 +135,7 @@ The endpoint compares ideal p=1 state-vector QAOA with exact classical enumerati
 
 - State-vector: 1–20 qubits, up to 1,000 gates, 10,000 shots, and a per-request amplitude-work budget.
 - Local QAOA: 1–12 candidate qubits, grid size 4–16, and 5,000 shots maximum.
-- Noisy channels, mid-circuit measurement/reset, and higher QAOA depth are not implemented yet.
+- Noisy depolarizing and amplitude-damping channels are available in the separate bounded trajectory endpoint; mid-circuit measurement/reset and higher QAOA depth are not implemented yet.
 - This is classical simulation of quantum amplitudes, not a physical QPU. Dense state-vector memory grows exponentially; limits are deliberately conservative for the current 512 MB / 0.1 CPU Render Free instance.
 - No QPU, paid compute, or live betting is triggered automatically.
 
