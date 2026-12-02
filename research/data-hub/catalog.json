@@ -1,0 +1,352 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-02",
+  "policy": "Research and bulk historical-data ingestion. Verify current availability, terms, attribution, rate limits and commercial-use rights for each source before production use. Free access does not imply unrestricted redistribution or commercial rights.",
+  "sources": [
+    {
+      "id": "sportscore_multisport",
+      "name": "SportScore",
+      "sports": [
+        "football",
+        "basketball",
+        "cricket",
+        "tennis"
+      ],
+      "kind": "REST API",
+      "access": "No-key attribution tier claimed by provider",
+      "url": "https://sportscore.com/developers/",
+      "priority": "pilot",
+      "notes": "Provider states live scores, fixtures, standings and player stats; verify endpoint uptime, exact quota and licence before relying on it."
+    },
+    {
+      "id": "thesportsdb",
+      "name": "TheSportsDB",
+      "sports": [
+        "multi-sport"
+      ],
+      "kind": "REST API + metadata",
+      "access": "Free tier with limits",
+      "url": "https://www.thesportsdb.com/",
+      "priority": "pilot",
+      "notes": "Useful for event/team/player metadata and artwork; not assumed to provide deep analytical stats."
+    },
+    {
+      "id": "api_sports",
+      "name": "API-Sports family",
+      "sports": [
+        "football",
+        "basketball",
+        "american_football",
+        "baseball",
+        "hockey",
+        "rugby",
+        "mma",
+        "motorsport"
+      ],
+      "kind": "REST APIs",
+      "access": "Free tiers are quota-limited",
+      "url": "https://www.api-sports.io/",
+      "priority": "pilot",
+      "notes": "Separate products per sport; free quotas and commercial terms must be checked per API."
+    },
+    {
+      "id": "sportsdataverse",
+      "name": "SportsDataverse",
+      "sports": [
+        "american_football",
+        "college_football",
+        "basketball",
+        "hockey",
+        "soccer",
+        "baseball",
+        "multi-sport"
+      ],
+      "kind": "Open-source packages and datasets",
+      "access": "Free downloads; dataset-specific licences",
+      "url": "https://sportsdataverse.org/",
+      "priority": "high",
+      "notes": "Research-oriented ecosystem; inspect each dataset and upstream source licence."
+    },
+    {
+      "id": "score_repository",
+      "name": "SCORE Sports Data Repository",
+      "sports": [
+        "multi-sport",
+        "athletics",
+        "swimming",
+        "tennis",
+        "volleyball",
+        "rowing",
+        "cycling",
+        "softball",
+        "table_tennis"
+      ],
+      "kind": "Curated dataset index",
+      "access": "Free public datasets; individual licences vary",
+      "url": "https://data.scorenetwork.org/",
+      "priority": "high",
+      "notes": "Excellent discovery index for academic datasets across many sports."
+    },
+    {
+      "id": "open_sports_registry",
+      "name": "Open Sports Datasets Registry",
+      "sports": [
+        "multi-sport"
+      ],
+      "kind": "Curated source index",
+      "access": "Free index; individual dataset licences vary",
+      "url": "https://github.com/jeff3388/open-sports-datasets-registry",
+      "priority": "high",
+      "notes": "Use as a discovery map, not as a data feed."
+    },
+    {
+      "id": "mon_sport_info",
+      "name": "Mon Sport Info",
+      "sports": [
+        "football",
+        "rugby",
+        "tennis",
+        "cycling",
+        "basketball",
+        "athletics",
+        "swimming",
+        "handball"
+      ],
+      "kind": "Open-data portal",
+      "access": "Open datasets with displayed licences",
+      "url": "https://www.mon-sport-info.com/en",
+      "priority": "medium",
+      "notes": "Metadata and selected open datasets; check per-dataset update dates and licence."
+    },
+    {
+      "id": "olympic_athletes",
+      "name": "Olympic athlete-event dataset",
+      "sports": [
+        "multi-sport",
+        "olympic_sports"
+      ],
+      "kind": "Bulk dataset",
+      "access": "CC BY 4.0",
+      "url": "https://github.com/moderndive/olympicAthletes",
+      "priority": "high",
+      "notes": "About 315k athlete-event rows, modern Olympics 1896-2026; athlete/event participation and medal data, not detailed match play-by-play."
+    },
+    {
+      "id": "statsbomb_open",
+      "name": "StatsBomb Open Data",
+      "sports": [
+        "football"
+      ],
+      "kind": "Bulk event data",
+      "access": "Free under dataset-specific non-commercial terms",
+      "url": "https://github.com/statsbomb/open-data",
+      "priority": "high",
+      "notes": "Detailed event-level football data and some 360 data; respect attribution and non-commercial restrictions."
+    },
+    {
+      "id": "football_data_uk",
+      "name": "football-data.co.uk",
+      "sports": [
+        "football"
+      ],
+      "kind": "CSV/Excel bulk archive",
+      "access": "Free download; terms/attribution apply",
+      "url": "https://www.football-data.co.uk/",
+      "priority": "high",
+      "notes": "Results, match statistics and historical odds for multiple leagues; useful for backtests."
+    },
+    {
+      "id": "openfootball",
+      "name": "openfootball",
+      "sports": [
+        "football"
+      ],
+      "kind": "GitHub CSV/JSON/text archives",
+      "access": "Public-domain datasets (verify repo-specific terms)",
+      "url": "https://github.com/openfootball",
+      "priority": "high",
+      "notes": "Fixtures and results across leagues and international tournaments; mostly not granular event stats."
+    },
+    {
+      "id": "football_results_1m",
+      "name": "schochastics football-data",
+      "sports": [
+        "football"
+      ],
+      "kind": "Bulk Parquet dataset",
+      "access": "ODC-BY attribution licence",
+      "url": "https://github.com/schochastics/football-data",
+      "priority": "high",
+      "notes": "Large historical results collection; check current repository version and attribution."
+    },
+    {
+      "id": "nflverse",
+      "name": "nflverse",
+      "sports": [
+        "american_football"
+      ],
+      "kind": "Bulk CSV/Parquet play-by-play",
+      "access": "Open-source project; review data terms",
+      "url": "https://github.com/nflverse/nflverse-data",
+      "priority": "high",
+      "notes": "Large NFL play-by-play and player/team datasets; ideal high-volume ingestion benchmark."
+    },
+    {
+      "id": "cricsheet",
+      "name": "Cricsheet",
+      "sports": [
+        "cricket"
+      ],
+      "kind": "Bulk JSON/YAML ball-by-ball",
+      "access": "Free open data; follow attribution/usage terms",
+      "url": "https://cricsheet.org/",
+      "priority": "high",
+      "notes": "Ball-by-ball match data across international and franchise cricket; strong test for nested JSON ingestion."
+    },
+    {
+      "id": "moneypuck_nhl",
+      "name": "MoneyPuck",
+      "sports": [
+        "ice_hockey"
+      ],
+      "kind": "Bulk CSV shot-level and game data",
+      "access": "Free for stated non-commercial/journalistic uses; verify terms",
+      "url": "https://moneypuck.com/data.htm",
+      "priority": "high",
+      "notes": "NHL shot-level data, game/team/player/goalie datasets; not assumed commercially reusable."
+    },
+    {
+      "id": "nhl_api",
+      "name": "NHL public web API",
+      "sports": [
+        "ice_hockey"
+      ],
+      "kind": "JSON API",
+      "access": "Public endpoints; no formal unrestricted SLA assumed",
+      "url": "https://api-web.nhle.com/",
+      "priority": "medium",
+      "notes": "Useful for schedules, rosters and game data; undocumented/public API stability and terms need review."
+    },
+    {
+      "id": "nba_api",
+      "name": "nba_api / NBA Stats endpoints",
+      "sports": [
+        "basketball"
+      ],
+      "kind": "Unofficial Python wrapper/API",
+      "access": "No-cost access when endpoints respond; terms and stability uncertain",
+      "url": "https://github.com/swar/nba_api",
+      "priority": "medium",
+      "notes": "Broad NBA stats access; unofficial wrapper, rate limits/blocking and commercial rights are not guaranteed."
+    },
+    {
+      "id": "lahman",
+      "name": "Lahman's Baseball Database",
+      "sports": [
+        "baseball"
+      ],
+      "kind": "Bulk CSV/R package",
+      "access": "CC BY-SA (verify current release)",
+      "url": "https://github.com/vincentarelbundock/Rdatasets",
+      "priority": "high",
+      "notes": "Historical MLB player/team/season statistics; strong tabular benchmark."
+    },
+    {
+      "id": "retrosheet",
+      "name": "Retrosheet",
+      "sports": [
+        "baseball"
+      ],
+      "kind": "Bulk event/play-by-play archives",
+      "access": "Free with required attribution/usage notice",
+      "url": "https://www.retrosheet.org/",
+      "priority": "high",
+      "notes": "Historical MLB play-by-play and game logs; follow Retrosheet's usage conditions."
+    },
+    {
+      "id": "tennis_atp",
+      "name": "Jeff Sackmann ATP tennis data",
+      "sports": [
+        "tennis"
+      ],
+      "kind": "Bulk CSV on GitHub",
+      "access": "Free repository; verify licence and attribution",
+      "url": "https://github.com/JeffSackmann/tennis_atp",
+      "priority": "high",
+      "notes": "Historical ATP match results and player rankings; not full point-by-point coverage."
+    },
+    {
+      "id": "tennis_wta",
+      "name": "Jeff Sackmann WTA tennis data",
+      "sports": [
+        "tennis"
+      ],
+      "kind": "Bulk CSV on GitHub",
+      "access": "Free repository; verify licence and attribution",
+      "url": "https://github.com/JeffSackmann/tennis_wta",
+      "priority": "high",
+      "notes": "Historical WTA match results and player rankings."
+    },
+    {
+      "id": "openpowerlifting",
+      "name": "OpenPowerlifting",
+      "sports": [
+        "powerlifting"
+      ],
+      "kind": "Bulk CSV",
+      "access": "CC0 public domain",
+      "url": "https://www.openpowerlifting.org/",
+      "priority": "high",
+      "notes": "Large competition and athlete results dataset."
+    },
+    {
+      "id": "jolpica_f1",
+      "name": "Jolpica F1 API",
+      "sports": [
+        "formula_1",
+        "motorsport"
+      ],
+      "kind": "REST API",
+      "access": "Open-source/free public API; check current quota and terms",
+      "url": "https://github.com/jolpica/jolpica-f1",
+      "priority": "medium",
+      "notes": "Successor ecosystem to Ergast; historical race, driver, constructor and result data."
+    },
+    {
+      "id": "ufcstats",
+      "name": "UFCStats",
+      "sports": [
+        "mma"
+      ],
+      "kind": "Public statistics website",
+      "access": "Public pages; no bulk/API licence assumed",
+      "url": "http://ufcstats.com/",
+      "priority": "experimental",
+      "notes": "Potential source for fight stats; use only after terms and responsible crawl policy review."
+    },
+    {
+      "id": "kaggle_datasets",
+      "name": "Kaggle sports datasets",
+      "sports": [
+        "multi-sport"
+      ],
+      "kind": "Bulk dataset marketplace/repository",
+      "access": "Free account/download for many datasets; licences vary",
+      "url": "https://www.kaggle.com/datasets?tags=Sports",
+      "priority": "discovery",
+      "notes": "Do not ingest blindly: verify dataset provenance, licence, freshness and duplicate content."
+    },
+    {
+      "id": "huggingface_datasets",
+      "name": "Hugging Face Datasets sports search",
+      "sports": [
+        "multi-sport"
+      ],
+      "kind": "Bulk datasets / dataset hosting",
+      "access": "Many public datasets are free; licences vary",
+      "url": "https://huggingface.co/datasets?search=sports",
+      "priority": "discovery",
+      "notes": "Potential public dataset lake and reproducible versioned storage; dataset licences remain independent."
+    }
+  ]
+}
