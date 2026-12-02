@@ -1,0 +1,15 @@
+# OPTIONAL PAID SERVICE — do not import/apply until a worker plan is approved.
+services:
+  - type: worker
+    name: ai-hub-quantum-worker
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerfilePath: ./Dockerfile.quantum-worker
+    dockerContext: .
+    startCommand: python quantum_worker.py
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: QUANTUM_WORKER_POLL_SECONDS
+        value: "2"
