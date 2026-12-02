@@ -13,6 +13,11 @@ REVOKE ALL ON TABLE mfq.archive_ingest_keys FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA mfq TO service_role;
 GRANT SELECT, UPDATE ON TABLE mfq.archive_ingest_keys TO service_role;
 
+-- Store only the SHA-256 digest; the raw ingestion key lives in Render secrets.
+INSERT INTO mfq.archive_ingest_keys (key_name, secret_sha256, enabled)
+VALUES ('render-mfq', 'df22c47afb69c5aa3c37a5fb49da6a7ebec0833e59c8f8c841bf4fff6666246f', true)
+ON CONFLICT (key_name) DO NOTHING;
+
 ALTER TABLE mfq.odds_snapshots ADD COLUMN IF NOT EXISTS idempotency_key uuid;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_mfq_odds_idempotency_key
     ON mfq.odds_snapshots (idempotency_key) WHERE idempotency_key IS NOT NULL;
