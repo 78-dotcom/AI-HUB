@@ -18,15 +18,18 @@ def simulate_dual_backend(
     shots: int = 1024,
     seed: int = 7802,
     include_amplitudes: bool = False,
+    full_distribution: bool = True,
 ) -> dict[str, Any]:
-    # Compare complete 2**n probability vectors, capped at 18 qubits to keep
-    # CPU and memory bounded on the current small Render instance.
-    if not isinstance(qubits, int) or isinstance(qubits, bool) or not 1 <= qubits <= 18:
-        raise ValueError("dual-backend validation supports 1 to 18 qubits")
+    # Full probability vectors are capped at 18 qubits. At 19–20 qubits,
+    # only sparse-output validation is permitted for known low-support circuits.
+    if not isinstance(qubits, int) or isinstance(qubits, bool) or not 1 <= qubits <= 20:
+        raise ValueError("dual-backend validation supports 1 to 20 qubits")
+    if qubits > 18 and (full_distribution or include_amplitudes):
+        raise ValueError("19–20 qubit dual-backend validation requires sparse-output mode without full amplitudes")
 
     started = perf_counter()
     numpy_result = simulate_circuit(
-        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=True,
+        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=full_distribution,
         include_full_amplitudes=include_amplitudes,
     )
     numpy_seconds = perf_counter() - started
@@ -38,15 +41,41 @@ def simulate_dual_backend(
     )
     python_seconds = perf_counter() - started
 
-    numpy_probs = numpy_result["full_probabilities"]
-    python_probs = python_result["full_probabilities"]
-    if len(numpy_probs) != (1 << qubits) or len(python_probs) != (1 << qubits):
-        raise ArithmeticError("backend returned an incomplete probability vector")
-    max_probability_delta = max(
-        (abs(float(a) - float(b)) for a, b in zip(numpy_probs, python_probs)),
-        default=0.0,
-    )
-    probability_sum_delta = abs(sum(numpy_probs) - sum(python_probs))
+    if full_distribution:
+        numpy_probs = numpy_result["full_probabilities"]
+        python_probs = python_result["full_probabilities"]
+        if len(numpy_probs) != (1 << qubits) or len(python_probs) != (1 << qubits):
+            raise ArithmeticError("backend returned an incomplete probability vector")
+        max_probability_delta = max(
+            (abs(float(a) - float(b)) for a, b in zip(numpy_probs, python_probs)),
+            default=0.0,
+        )
+        probability_sum_delta = abs(sum(numpy_probs) - sum(python_probs))
+        compared_states = 1 << qubits
+        distribution_summary = {
+            "nonzero_states": distribution_summary["nonzero_states"],
+            "minimum_probability": distribution_summary["minimum_probability"],
+            "maximum_probability": distribution_summary["maximum_probability"],
+            "probability_range": distribution_summary["probability_range"],
+        }
+    else:
+        numpy_probs = {row["state"]: float(row["probability"]) for row in numpy_result["probabilities"]}
+        python_probs = {row["state"]: float(row["probability"]) for row in python_result["probabilities"]}
+        if not numpy_probs or not python_probs:
+            raise ArithmeticError("sparse backend output contains no probability rows")
+        states = sorted(set(numpy_probs) | set(python_probs))
+        max_probability_delta = max(
+            abs(numpy_probs.get(state, 0.0) - python_probs.get(state, 0.0))
+            for state in states
+        )
+        probability_sum_delta = abs(sum(numpy_probs.values()) - sum(python_probs.values()))
+        compared_states = len(states)
+        distribution_summary = {
+            "nonzero_states": sum(1 for p in numpy_probs.values() if p > 1e-12),
+            "minimum_probability": min(numpy_probs.values()),
+            "maximum_probability": max(numpy_probs.values()),
+            "probability_range": max(numpy_probs.values()) - min(numpy_probs.values()),
+        }
     norm_delta = abs(
         float(numpy_result["state_norm"]) - float(python_result["state_norm"])
     )
@@ -88,8 +117,8 @@ def simulate_dual_backend(
             "probability_range": max(numpy_probs) - min(numpy_probs),
         },
         "comparison": {
-            "complete_distribution": True,
-            "states_compared": 1 << qubits,
+            "complete_distribution": full_distribution,
+            "states_compared": compared_states,
             "max_probability_absolute_delta": max_probability_delta,
             "state_norm_absolute_delta": norm_delta,
             "probability_sum_absolute_delta": probability_sum_delta,
@@ -101,8 +130,8 @@ def simulate_dual_backend(
         "quantum_advantage_claimed": False,
         "note": (
             "Both classical implementations execute sequentially on the same CPU. "
-            "Sampling counts may differ because the backends use different random "
-            "number generators; the underlying probability distributions are compared."
+            + ("Complete probability vectors are compared." if full_distribution else
+               "Sparse mode compares the returned top-probability rows only; use it for known low-support circuits such as GHZ.")
         ),
     }
 
