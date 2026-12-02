@@ -98,5 +98,44 @@ class SportsIntelligenceTests(unittest.TestCase):
             SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
 
 
+    def test_complete_six_factor_evidence_requires_two_distinct_sources(self):
+        candidate = {
+            "id": "nhl-crosscheck",
+            "sport": "NHL",
+            "event_id": "event-crosscheck",
+            "event_start_utc": "2027-01-01T20:00:00Z",
+            "captured_at_utc": "2027-01-01T18:00:00Z",
+            "market": "moneyline",
+            "selection": "home",
+            "odds": 1.8,
+            "classical_probability": 0.62,
+            "factors": {
+                "statistics_form": 8,
+                "lineups_injuries": 8,
+                "tactics_opponent": 8,
+                "motivation_psychology": 8,
+                "fatigue_schedule": 8,
+                "odds_movement": 8,
+            },
+            "upset_scenario": {
+                "opponent_scoring_routes": 4,
+                "favorite_reaction_after_conceding": 7,
+                "counterattack_vulnerability": 3,
+                "substitutions_depth": 7,
+                "favorite_not_scoring_first_risk": 4,
+            },
+            "evidence_refs": {
+                "statistics_form": "https://one-source.example/stats",
+                "lineups_injuries": "https://one-source.example/lineups",
+                "tactics_opponent": "https://one-source.example/tactics",
+                "motivation_psychology": "https://one-source.example/news",
+                "fatigue_schedule": "https://one-source.example/schedule",
+                "odds_movement": "https://one-source.example/odds",
+            },
+        }
+        with self.assertRaisesRegex(ValidationError, "two distinct source references"):
+            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+
+
 if __name__ == "__main__":
     unittest.main()
