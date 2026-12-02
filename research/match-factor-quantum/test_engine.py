@@ -1,10 +1,12 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import sys
 
 MODULE = Path(__file__).with_name("engine.py")
 spec = importlib.util.spec_from_file_location("mfq_engine", MODULE)
 engine = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = engine
 spec.loader.exec_module(engine)
 
 class EngineTests(unittest.TestCase):
