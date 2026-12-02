@@ -11,7 +11,7 @@ import numpy as np
 
 from statevector import (
     MAX_GATES, MAX_SHOTS, MAX_AMPLITUDE_OPS, MAX_STATE_BYTES,
-    memory_estimate_bytes, _matrix, _validate_qubit,
+    memory_estimate_bytes, _matrix, _validate_qubit, _validate_state_index,
 )
 
 
@@ -49,10 +49,15 @@ def simulate_circuit_numpy(
             if len(set(validated)) != qubits:
                 raise ValueError("MCZ controls must contain every qubit exactly once")
             state[-1] *= -1.0
+        elif name == "ORACLE":
+            marked_state = _validate_state_index(operation.get("marked_state"), qubits)
+            state[marked_state] *= -1.0
+        elif name == "DIFFUSION":
+            state = 2.0 * state.mean() - state
         else:
             target = _validate_qubit(operation.get("target"), qubits, "target")
-        if name == "MCZ":
-            pass  # The all-controls phase flip was applied above.
+        if name in {"MCZ", "ORACLE", "DIFFUSION"}:
+            pass  # High-level diagonal/reflection operators applied above.
         elif name in {"CNOT", "CX"}:
             control = _validate_qubit(operation.get("control"), qubits, "control")
             if control == target:
