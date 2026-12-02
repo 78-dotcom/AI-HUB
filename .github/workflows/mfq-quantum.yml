@@ -1,0 +1,30 @@
+name: MFQ Quantum Lab checks
+
+on:
+  pull_request:
+    branches: [mfq-quantum-lab-service]
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - "tests/test_quantum_noise.py"
+      - ".github/workflows/mfq-quantum.yml"
+  push:
+    branches: [mfq-quantum-noise-v2]
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - "tests/test_quantum_noise.py"
+      - ".github/workflows/mfq-quantum.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run focused unit tests
+        run: python -m unittest discover -s tests -p "test_quantum_noise.py" -v
+      - name: Compile simulator and API
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/noise.py
