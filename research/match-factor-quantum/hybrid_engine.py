@@ -13,6 +13,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from classical_engine import FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
+
 from quantum_optimizer import (
     build_qubo,
     exact_solve,
@@ -34,6 +36,9 @@ class HybridCandidate(BaseModel):
     probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)
     variance: float = Field(default=0.0, ge=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
+    factors: FactorScores | None = None
+    upset_scenario: UpsetScenario | None = None
+    evidence_refs: dict[str, str] = Field(default_factory=dict)
 
 
 class HybridAnalyzeRequest(BaseModel):
@@ -60,16 +65,26 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         conservative_p = max(0.001, p - uncertainty)
         ev = p * float(row["odds"]) - 1.0
         conservative_ev = conservative_p * float(row["odds"]) - 1.0
+        classical = None
+        if row.get("factors") is not None and row.get("upset_scenario") is not None:
+            classical = score_candidate(ClassicalCandidate(
+                id=row["id"], sport=row["sport"], event_id=row["event_id"],
+                factors=row["factors"], upset_scenario=row["upset_scenario"],
+                evidence_refs=row.get("evidence_refs") or {},
+            ))
+        classical_ready = bool(classical and classical["evidence_complete"])
         evaluated.append({
             **row,
+            "classical_assessment": classical,
+            "classical_gate": "READY" if classical_ready else "INCOMPLETE",
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
             "conservative_ev": round(conservative_ev, 6),
-            "classical_gate": "ELIGIBLE" if conservative_ev > 0 else "PASS",
+            "value_gate": "POSITIVE_CONSERVATIVE_EV" if conservative_ev > 0 else "PASS",
         })
 
-    eligible = [row for row in evaluated if row["conservative_ev"] > 0]
+    eligible = [row for row in evaluated if row["conservative_ev"] > 0 and row["classical_gate"] == "READY"]
     coverage = {
         sport: {
             "submitted": sum(row["sport"] == sport for row in evaluated),
@@ -84,7 +99,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "coverage": coverage,
             "candidates": evaluated,
             "portfolio": [],
-            "reason": "No candidate has positive conservative EV; optimizer was not run.",
+            "reason": "No candidate passed both the six-factor evidence gate and positive conservative EV; optimizer was not run.",
             "probability_source": "classical model input",
             "quantum_role": "portfolio optimization and independent solver cross-check only",
             "hardware_qpu": False,
@@ -165,6 +180,9 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "fair_odds": row["fair_odds"],
                 "classical_ev": row["classical_ev"],
                 "conservative_ev": row["conservative_ev"],
+                "classical_score_100": row["classical_assessment"]["classical_score_100"],
+                "upset_risk_100": row["classical_assessment"]["upset_risk_100"],
+                "upset_risk_level": row["classical_assessment"]["upset_risk_level"],
                 "solver_votes": vote_counts[row["id"]],
                 "qaoa_agrees_with_exact": (row["id"] in set(qaoa["selected"])) == (row["id"] in set(exact["selected"])) if qaoa["feasible"] else None,
             })
@@ -181,8 +199,9 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         "eligible_count": len(eligible),
         "requested_max_picks": request.max_picks,
         "effective_max_picks": effective_picks,
-        "classical_probability_source": "caller-supplied classical sport model; unchanged by QAOA",
-        "classical_value_gate": "positive conservative EV required",
+        "classical_probability_source": "caller-supplied calibrated sport/market probability; unchanged by QAOA",
+        "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
+        "classical_value_gate": "complete six-factor evidence AND positive conservative EV required",
         "portfolio": selected_rows,
         "solver_comparison": {
             "exact_classical": exact,
