@@ -265,3 +265,13 @@ NBA.com is deliberately not used as a betting-data source: its Terms of Use
 restrict gambling-related use of its statistics. NBA coverage here uses the
 separate SportAPI provider instead. SportScore is also excluded from monetized
 workflows because its terms prohibit commercial use.
+
+
+## Remaining sport coverage and licensing gates
+
+- **KHL:** API-SPORTS lists KHL in its hockey coverage and a free tier of 100 requests/day, but its terms state that betting-platform and mass-media use may require additional rights-holder licences. The connector is not enabled for Match-Factor until written permission is obtained. No undocumented KHL endpoint or Flashscore scraping is used.
+- **Tennis:** Live Tennis API's free tier can discover live/upcoming matches and fixtures (100 requests/day), but completed-match history, detailed statistics and odds are not included in that tier. It is not enough for the required last-10 analysis, so it is not used to generate bets. Paid access is not enabled.
+- **NBA:** SportAPI is the current free-tier pilot source for NBA data. NBA.com statistics are excluded from betting analysis because NBA.com Terms of Use Section 9 expressly prohibit gambling-related use of NBA Statistics. Do not bypass this restriction by copying the same NBA.com data through another wrapper.
+- **SportScore:** Excluded from monetized workflows because its published Terms of Use limit use to personal, non-commercial purposes and prohibit commercial use.
+
+Until an independently verified, appropriately licensed source is connected for every sport, the coordinator must show missing coverage and return NO_BET rather than filling gaps with estimates or unsupported data.
