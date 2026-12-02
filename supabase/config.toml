@@ -1,0 +1,2 @@
+[functions.mfq-archive]
+verify_jwt = false
