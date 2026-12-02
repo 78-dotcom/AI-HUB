@@ -51,6 +51,7 @@ create table if not exists mfq.settlements (
   actual text not null,
   settlement_rule text not null,
   settled_at_utc timestamptz not null,
+  created_at_utc timestamptz not null default clock_timestamp(),
   source_name text not null,
   source_url text not null default '',
   notes text not null default ''
@@ -143,10 +144,11 @@ returns trigger language plpgsql as $$
 declare
   pred mfq.predictions%rowtype;
 begin
+  new.created_at_utc := clock_timestamp();
   select * into pred from mfq.predictions where prediction_id = new.prediction_id;
   if not found then raise exception 'Unknown prediction_id'; end if;
-  if new.settled_at_utc < pred.kickoff_utc or new.settled_at_utc > clock_timestamp() + interval '30 seconds' then
-    raise exception 'Settlement timestamp must be after kickoff and not in the future';
+  if new.settled_at_utc < pred.kickoff_utc or new.settled_at_utc > new.created_at_utc + interval '30 seconds' then
+    raise exception 'Settlement timestamp must be after kickoff and cannot be backdated from write time';
   end if;
   if not (pred.probabilities ? new.actual) then
     raise exception 'Settlement outcome is not present in the prediction';
