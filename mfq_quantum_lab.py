@@ -35,6 +35,7 @@ from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E4
 from hybrid_engine import create_hybrid_router  # noqa: E402
 from classical_engine import create_classical_router  # noqa: E402
 from probability_engine import create_probability_router  # noqa: E402
+from sports_intelligence import create_sports_intelligence_router  # noqa: E402
 from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
 
@@ -51,6 +52,7 @@ app = FastAPI(
 app.include_router(create_hybrid_router(QUANTUM_SLOT))
 app.include_router(create_classical_router())
 app.include_router(create_probability_router(QUANTUM_SLOT))
+app.include_router(create_sports_intelligence_router(QUANTUM_SLOT))
 
 
 class CandidateInput(BaseModel):
