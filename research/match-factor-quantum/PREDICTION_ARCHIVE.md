@@ -55,7 +55,7 @@ python research/match-factor-quantum/prediction_archive.py add-prediction --json
 The archive rejects predictions at/after kickoff, timezone-naive timestamps,
 invalid probability distributions, missing provenance, source snapshots
 captured after prediction time, and sources not marked rights-verified.
-Prediction rows are immutable: duplicate IDs fail rather than overwrite.
+Prediction rows are immutable: duplicate IDs fail rather than overwrite. The same event and market may have one record per model name/version, allowing baseline and hybrid forecasts to be archived for direct comparison without overwriting each other.
 
 ## Add odds snapshots
 
