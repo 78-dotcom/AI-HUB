@@ -19,10 +19,10 @@ def simulate_dual_backend(
     seed: int = 7802,
     include_amplitudes: bool = False,
 ) -> dict[str, Any]:
-    # The current API returns at most 256 probability entries. Limit this
-    # validation endpoint to <=8 qubits so the returned distribution is complete.
-    if not isinstance(qubits, int) or isinstance(qubits, bool) or not 1 <= qubits <= 10:
-        raise ValueError("dual-backend validation supports 1 to 10 qubits")
+    # Compare complete 2**n probability vectors, capped at 14 qubits to keep
+    # CPU and memory bounded on the current small Render instance.
+    if not isinstance(qubits, int) or isinstance(qubits, bool) or not 1 <= qubits <= 14:
+        raise ValueError("dual-backend validation supports 1 to 14 qubits")
 
     started = perf_counter()
     numpy_result = simulate_circuit(

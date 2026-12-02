@@ -48,7 +48,7 @@ class DualBackendTests(unittest.TestCase):
         self.assert_match(1, [{"gate": "RY", "target": 0, "theta": 1e-8}])
 
     def test_rejects_out_of_range_qubit_count(self):
-        for qubits in (0, 11, True):
+        for qubits in (0, 15, True):
             with self.subTest(qubits=qubits):
                 with self.assertRaises(ValueError):
                     simulate_dual_backend(qubits, [])
@@ -63,17 +63,17 @@ class DualBackendTests(unittest.TestCase):
         ])
         self.assertAlmostEqual(probs["1111"], 1 / 16, places=10)
 
-    def test_ten_qubit_cross_validation(self):
-        result = simulate_dual_backend(10, [{"gate": "H", "target": q} for q in range(10)], shots=32, seed=3)
+    def test_fourteen_qubit_cross_validation(self):
+        result = simulate_dual_backend(14, [{"gate": "H", "target": q} for q in range(14)], shots=32, seed=3)
         self.assertEqual(result["status"], "MATCH")
-        self.assertEqual(result["comparison"]["states_compared"], 1024)
+        self.assertEqual(result["comparison"]["states_compared"], 16384)
 
     def test_empty_circuit(self):
         probs = self.assert_match(3, [])
         self.assertEqual(probs, {"000": 1.0})
 
     def test_grover_search_uses_uniform_start_and_finds_marked_state(self):
-        for qubits, target in ((4, 7), (10, 513)):
+        for qubits, target in ((4, 7), (10, 513), (14, 513)):
             with self.subTest(qubits=qubits, target=target):
                 circuit = build_benchmark("grover", qubits, target)
                 result = simulate_dual_backend(
@@ -135,12 +135,12 @@ class DualBackendTests(unittest.TestCase):
         )
 
     def test_qft_uses_compact_controlled_phase_network(self):
-        circuit = build_benchmark("qft", 10)
-        # One X prepares |1>, ten Hadamards, 45 controlled phases,
-        # and five final swaps.
-        self.assertEqual(len(circuit["gates"]), 61)
+        circuit = build_benchmark("qft", 14)
+        # One X prepares |1>, fourteen Hadamards, 91 controlled phases,
+        # and seven final swaps.
+        self.assertEqual(len(circuit["gates"]), 113)
         self.assertEqual(
-            sum(gate["gate"] == "CPHASE" for gate in circuit["gates"]), 45
+            sum(gate["gate"] == "CPHASE" for gate in circuit["gates"]), 91
         )
 
 

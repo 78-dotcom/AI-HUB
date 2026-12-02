@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: Run 36-case benchmark on the live Render service
+      - name: Run 54-case benchmark on the live Render service
         env:
           BASE_URL: https://mfq-quantum-lab.onrender.com
         run: |
@@ -31,9 +31,9 @@ jobs:
           import json
           from pathlib import Path
           report = json.loads(Path("render-benchmark.json").read_text())
-          assert report.get("cases") == 12, report
+          assert report.get("cases") == 18, report
           assert report.get("repeats") == 3, report
-          assert len(report.get("results", [])) == 12, report
+          assert len(report.get("results", [])) == 18, report
           assert all(row.get("passed") for row in report["results"]), report
           assert report.get("all_passed") is True, report
           print(json.dumps(report, indent=2))

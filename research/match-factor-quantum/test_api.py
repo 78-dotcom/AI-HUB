@@ -70,15 +70,15 @@ class QuantumLabAPITests(unittest.TestCase):
         response = self.client.get("/api/quantum/benchmark-suite?repeats=1")
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
-        self.assertEqual(payload["cases"], 12)
+        self.assertEqual(payload["cases"], 18)
         self.assertTrue(payload["all_passed"])
-        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10})
+        self.assertEqual({row["qubits"] for row in payload["results"]}, {4, 6, 8, 10, 12, 14})
         self.assertTrue(all(row["states_compared"] == 1 << row["qubits"] for row in payload["results"]))
         self.assertTrue(all(row["cross_validation_passed"] for row in payload["results"]))
         self.assertTrue(all(row["algorithm_validation_passed"] for row in payload["results"]))
 
-    def test_benchmark_api_algorithms_at_4_6_8_10_qubits(self):
-        for qubits in (4, 6, 8, 10):
+    def test_benchmark_api_algorithms_at_4_6_8_10_12_14_qubits(self):
+        for qubits in (4, 6, 8, 10, 12, 14):
             for algorithm in ("ghz", "qft", "grover"):
                 response = self.client.post("/api/quantum/benchmark", json={
                     "algorithm": algorithm, "qubits": qubits, "target": 0,

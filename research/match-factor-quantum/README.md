@@ -30,6 +30,8 @@ The same pipeline accepts NHL, NBA, KHL, major football and tennis candidates. I
 - `POST /api/classical/probability` — five-sport conditional Monte Carlo probability distributions.
 - `POST /api/hybrid/analyze` — shared five-sport portfolio analysis.
 - `POST /api/quantum/simulate` — ideal dense state-vector circuit simulation.
+- `POST /api/quantum/dual-backend` — compare complete NumPy and pure-Python state distributions.
+- `POST /api/quantum/benchmark` and `GET /api/quantum/benchmark-suite` — GHZ, QFT and Grover correctness/performance tests up to 14 qubits.
 - `POST /api/quantum/qaoa` — local QAOA experiment against classical baselines.
 - `POST /api/optimize` — bounded portfolio optimizer.
 
@@ -45,10 +47,10 @@ This is classical simulation of quantum amplitudes, not a physical QPU. No hardw
 
 ## Validation status and next gates
 
-- GitHub Actions run 69 passed: full repository tests, quantum simulator tests, compile checks, state-vector benchmark through 20 qubits and exact-vs-annealing benchmark.
+- GitHub Actions currently runs the full repository suite and the dedicated quantum simulator suite on every branch update; the live Render smoke workflow separately checks the deployed API. The bounded live benchmark now covers 18 GHZ/QFT/Grover cases at 4, 6, 8, 10, 12 and 14 qubits.
 - The latest Render deployment is live and application startup completed successfully.
 - API behavior is covered by automated in-process tests, including all five sports in one hybrid portfolio, five-sport probability endpoint coverage, duplicate IDs, pre-match timestamp rejection, incomplete evidence and no-bet conditions.
-- A successful external POST smoke test against the live Render URL has not yet been recorded. Deployment health is not the same as proof of every endpoint working remotely.
+- A live production smoke test has passed against `/health`, `/api/status`, `/api/quantum/self-test`, `/api/quantum/dual-backend` and `/api/quantum/simulate`; the report is retained as a GitHub Actions artifact. Deployment health is not treated as a substitute for endpoint-level checks.
 
 Before any public betting use: obtain data rights for each source; build immutable timestamped datasets; implement verified last-10-game and lineup/goalie adapters; calibrate probabilities by sport and market using chronological walk-forward tests; measure Brier score, log loss, calibration, closing-line value and ROI with uncertainty intervals; and complete operational/security review. Keep paper trading until those gates are met.
 

@@ -74,14 +74,14 @@ class QuantumSimulateRequest(BaseModel):
 
 class QuantumBenchmarkRequest(BaseModel):
     algorithm: str = Field(pattern="^(ghz|qft|grover)$")
-    qubits: int = Field(ge=4, le=10)
-    target: int = Field(default=0, ge=0, le=1023)
+    qubits: int = Field(ge=4, le=14)
+    target: int = Field(default=0, ge=0, le=16383)
     shots: int = Field(default=256, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
 
 
 class DualBackendRequest(BaseModel):
-    qubits: int = Field(ge=1, le=8)
+    qubits: int = Field(ge=1, le=14)
     gates: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     shots: int = Field(default=1024, ge=1, le=10000)
     seed: int = Field(default=7802, ge=0, le=2**31 - 1)
@@ -391,7 +391,7 @@ def quantum_benchmark(request: QuantumBenchmarkRequest) -> dict[str, Any]:
 
 @app.get("/api/quantum/benchmark-suite")
 def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
-    """Run a bounded 4/6/8/10-qubit performance and correctness sweep."""
+    """Run a bounded 4/6/8/10/12/14-qubit performance and correctness sweep."""
     if not 1 <= repeats <= 3:
         raise HTTPException(status_code=422, detail="repeats must be between 1 and 3")
     if not QUANTUM_SLOT.acquire(blocking=False):
@@ -399,7 +399,7 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
     started = __import__("time").perf_counter()
     rows = []
     try:
-        for qubits in (4, 6, 8, 10):
+        for qubits in (4, 6, 8, 10, 12, 14):
             for algorithm in ("ghz", "qft", "grover"):
                 circuit = build_benchmark(algorithm, qubits, 0)
                 numpy_times, python_times, deltas = [], [], []
@@ -462,7 +462,7 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                 })
         return {
             "suite": "MFQ bounded cross-backend performance sweep",
-            "sizes": [4, 6, 8, 10], "algorithms": ["ghz", "qft", "grover"],
+            "sizes": [4, 6, 8, 10, 12, 14], "algorithms": ["ghz", "qft", "grover"],
             "repeats": repeats, "cases": len(rows),
             "all_passed": all(row["passed"] for row in rows),
             "total_elapsed_seconds": round(__import__("time").perf_counter() - started, 6),

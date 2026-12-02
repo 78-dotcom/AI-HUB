@@ -10,8 +10,8 @@ def _mcz(qubits: int) -> dict[str, Any]:
 
 
 def build_benchmark(algorithm: str, qubits: int, target: int = 0) -> dict[str, Any]:
-    if not isinstance(qubits, int) or isinstance(qubits, bool) or not 4 <= qubits <= 10:
-        raise ValueError("benchmark qubits must be 4, 6, 8 or 10")
+    if not isinstance(qubits, int) or isinstance(qubits, bool) or qubits not in {4, 6, 8, 10, 12, 14}:
+        raise ValueError("benchmark qubits must be one of 4, 6, 8, 10, 12 or 14")
     if algorithm not in {"ghz", "qft", "grover"}:
         raise ValueError("algorithm must be ghz, qft or grover")
     size = 1 << qubits
