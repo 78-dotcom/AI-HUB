@@ -41,6 +41,11 @@ class DualBackendTests(unittest.TestCase):
             {"gate": "RZ", "target": 1, "theta": math.pi / 7},
         ])
 
+    def test_compares_probabilities_below_display_threshold(self):
+        # The |1> probability is about 2.5e-17: too small for the public
+        # display list, but it must still be present in internal validation.
+        self.assert_match(1, [{"gate": "RY", "target": 0, "theta": 1e-8}])
+
     def test_rejects_out_of_range_qubit_count(self):
         for qubits in (0, 9, True):
             with self.subTest(qubits=qubits):
