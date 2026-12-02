@@ -18,9 +18,9 @@ class QuantumOptimizerTests(unittest.TestCase):
     def test_qubo_to_ising_preserves_binary_energies(self):
         q={("a","a"):-1.2,("b","b"):-0.6,("a","b"):0.8}
         ising=qm.qubo_to_ising(q,2.0)
-        self.assertAlmostEqual(ising["constant"],1.55)
-        self.assertAlmostEqual(ising["linear"]["a"],0.2)
-        self.assertAlmostEqual(ising["linear"]["b"],-0.1)
+        self.assertAlmostEqual(ising["constant"],1.3)
+        self.assertAlmostEqual(ising["linear"]["a"],0.4)
+        self.assertAlmostEqual(ising["linear"]["b"],0.1)
         self.assertAlmostEqual(ising["quadratic"][("a","b")],0.2)
         for a in (0,1):
             for b in (0,1):
