@@ -11,6 +11,7 @@ import web_app
 from accounts import Base, User
 from quantum_jobs import QuantumJob, validate_job_input, QuantumJobInput
 from quantum_worker import run_circuit, claim_one, finish_job
+import quantum_lab as lab
 
 
 class QuantumJobTests(unittest.TestCase):
@@ -75,10 +76,11 @@ class QuantumJobTests(unittest.TestCase):
         self.assertEqual(claimed["id"], "job-one")
         finish_job("job-one", result={"counts": {"0": 8}})
         with self.engine.connect() as conn:
-            row = conn.execute(select(QuantumJob).where(QuantumJob.id == "job-one")).scalar_one()
+            row = conn.execute(select(QuantumJob.status, QuantumJob.result).where(QuantumJob.id == "job-one")).one()
         self.assertEqual(row.status, "succeeded")
         self.assertEqual(row.result, {"counts": {"0": 8}})
 
+    @unittest.skipIf(lab.NumpyQuantumCircuit is None, "NumPy extra is installed only in the worker image")
     def test_worker_simulates_bell_pair(self):
         result = run_circuit({
             "qubits": 2,
