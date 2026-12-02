@@ -1,6 +1,6 @@
 # MFQ Quantum Lab background worker
 
-The web app submits bounded circuit-simulation jobs to the PostgreSQL-backed
+The authenticated Quantum Lab page is available at `/quantum-lab` from the AI HUB navigation. It offers Bell-pair, GHZ, and Hadamard examples, shows worker/queue health, and displays sampled results. The web app submits bounded circuit-simulation jobs to the PostgreSQL-backed
 `quantum_jobs` queue. A separate worker claims jobs with PostgreSQL
 `FOR UPDATE SKIP LOCKED`, runs the NumPy statevector simulator, and stores
 sampled results. Each job is scoped to the submitting individual account.
@@ -14,7 +14,7 @@ sampled results. Each job is scoped to the submitting individual account.
 
 The preview/shared-workspace session cannot submit jobs: an individual account
 and configured `DATABASE_URL` are required. The API accepts only an allowlist
-of gates, 1–20 qubits, up to 200 gates, and 1–10,000 measurement shots. Each account may have at most three queued/running jobs at a time. The worker
+of gates, 1–20 qubits, up to 200 gates, and 1–10,000 measurement shots. Each account may have at most three queued/running jobs at a time. Submission is rejected with HTTP 503 while the worker heartbeat is offline, so jobs are not silently left waiting. The worker
 has a 256 MiB estimated peak-memory budget for a single circuit. It returns sampled
 counts, not an exponentially large full probability dictionary.
 
