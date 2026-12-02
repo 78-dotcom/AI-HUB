@@ -30,7 +30,10 @@
 
 NHL: automated ingestion is disabled. Import only a normalized dataset whose license explicitly permits the intended collection, storage and analysis.
 
-Football: set FOOTBALL_DATA_TOKEN in the environment, then run:
+Football: automated ingestion is permission-gated. Verify the current plan and
+written terms for this application and intended public/commercial betting use,
+then set both FOOTBALL_DATA_TOKEN and FOOTBALL_DATA_USE_APPROVED=yes before
+running:
 python research/match-factor-quantum/data_ingest.py football --date 2026-12-03
 
 CSV import: python research/match-factor-quantum/data_ingest.py import-csv --sport NBA --file licensed_normalized_data.csv
@@ -199,7 +202,7 @@ baselines for the actual portfolio sizes encountered.
 - **NBA:** NBA.com Terms of Use, Section 9, expressly prohibit using NBA Statistics in connection with gambling activity, including legal gambling. Therefore NBA.com is not an allowed source for Match-Factor betting analysis. Official terms: https://www.nba.com/termsofuse. Use a separate provider only after verifying that its contract/license expressly permits betting-related analysis, storage, and the project's commercial/public use.
 - **NHL:** NHL Terms of Service, Section 2, prohibit unauthorized automated scraping/harvesting. The NHL Web API ingestion path is disabled pending written permission. A normalized CSV import is not automatically rights-cleared; source and license must be recorded before import.
 - **Tennis:** Jeff Sackmann-derived data identified above is CC BY-NC-SA 4.0; non-commercial terms may not cover a revenue-generating/public betting product. Do not ingest for such use without a compatible license or permission.
-- **Football:** football-data.org API quotas and resource entitlements vary by plan. Confirm the provider's current terms and the intended public/commercial betting use before persistent storage or redistribution. Football-data.co.uk is a separate source and is not interchangeable with football-data.org.
+- **Football:** football-data.org General Terms say an API key applies to a single registered application; its provider states free use is for non-commercial use and commercial use requires contacting the provider. Automated ingestion is disabled unless `FOOTBALL_DATA_USE_APPROVED=yes` is set after the applicable plan/terms have been verified for this application and intended use. The API also requires visible attribution. Sources: https://www.football-data.org/about and https://www.football-data.org/documentation/faq. Football-data.co.uk is a separate source and is not interchangeable with football-data.org.
 - **KHL:** no live connector is enabled. Use only a documented provider with explicit rights for the intended use.
 
 The system must fail closed on missing source permission. CSV imports require
