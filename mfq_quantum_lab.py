@@ -154,6 +154,60 @@ def status() -> dict[str, Any]:
     }
 
 
+@app.get("/api/quantum/self-test")
+def quantum_self_test() -> dict[str, Any]:
+    """Small deterministic smoke test for the live circuit and QAOA engines."""
+    checks = []
+    try:
+        hadamard = simulate_circuit(
+            1, [{"gate": "H", "target": 0}], shots=512, seed=7
+        )
+        h_probs = {row["state"]: row["probability"] for row in hadamard["probabilities"]}
+        h_ok = (
+            abs(h_probs.get("0", 0.0) - 0.5) < 1e-10
+            and abs(h_probs.get("1", 0.0) - 0.5) < 1e-10
+        )
+        checks.append({"name": "hadamard_superposition", "passed": h_ok})
+
+        bell = simulate_circuit(
+            2,
+            [{"gate": "H", "target": 0},
+             {"gate": "CNOT", "control": 0, "target": 1}],
+            shots=512, seed=11,
+        )
+        bell_ok = set(bell["counts"]).issubset({"00", "11"}) and set(bell["counts"]) == {"00", "11"}
+        checks.append({"name": "bell_entanglement", "passed": bell_ok})
+
+        sample_candidates = [
+            {"id": "A", "ev": 0.20, "variance": 0.01},
+            {"id": "B", "ev": 0.10, "variance": 0.01},
+        ]
+        qubo, offset = build_qubo(sample_candidates, 1, 0.25)
+        exact = exact_solve(qubo, offset, ["A", "B"], 1)
+        qaoa = local_qaoa_solve(
+            qubo, offset, ["A", "B"], 1,
+            grid_size=16, shots=5000, seed=7,
+        )
+        qaoa_ok = qaoa["feasible"] and qaoa["selected"] == exact["selected"]
+        checks.append({
+            "name": "qaoa_matches_exact_two_candidate_case",
+            "passed": qaoa_ok,
+            "exact_selection": exact["selected"],
+            "qaoa_selection": qaoa["selected"],
+            "energy_gap": (
+                round(qaoa["energy"] - exact["energy"], 10)
+                if qaoa["feasible"] else None
+            ),
+        })
+        return {
+            "status": "passed" if all(item["passed"] for item in checks) else "failed",
+            "checks": checks,
+            "note": "Deterministic smoke tests of classical quantum-state emulation; not a QPU test.",
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Quantum self-test failed: {exc}") from exc
+
+
 @app.post("/api/quantum/qaoa")
 def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
     """Compare local state-vector QAOA against classical baselines."""
