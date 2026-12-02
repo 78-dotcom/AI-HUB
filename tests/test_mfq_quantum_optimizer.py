@@ -29,6 +29,18 @@ class QuantumOptimizerTests(unittest.TestCase):
                 spin=ising["constant"]+ising["linear"]["a"]*z_a+ising["linear"]["b"]*z_b+ising["quadratic"][("a","b")]*z_a*z_b
                 self.assertAlmostEqual(binary,spin)
 
+    def test_cardinality_penalty_scales_to_large_objective_coefficients(self):
+        candidates=[
+            {"id":"a","ev":8.0,"variance":0.0},
+            {"id":"b","ev":7.0,"variance":0.0},
+            {"id":"c","ev":6.0,"variance":0.0},
+        ]
+        penalty=qm.effective_cardinality_penalty(candidates,0.0,2.0)
+        self.assertGreater(penalty,21.0)
+        q,offset=qm.build_qubo(candidates,1,risk_aversion=0.0)
+        self.assertAlmostEqual(offset,penalty)
+        self.assertEqual(qm.exact_solve(q,offset,["a","b","c"],1)["selected"],["a"])
+
     def test_qubo_builds_symmetric_pair_term(self):
         q,offset=qm.build_qubo(CANDIDATES,2)
         self.assertIn(("hockey_a","basketball_b"),q)
