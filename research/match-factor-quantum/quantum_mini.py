@@ -4,7 +4,6 @@ Qubit 0 is the least-significant bit. This is classical simulation, not quantum 
 from __future__ import annotations
 import cmath, math, random
 from collections import Counter
-from dataclasses import dataclass
 from typing import Sequence
 
 MAX_QUBITS_DEFAULT = 12
@@ -13,13 +12,20 @@ def _check_qubit(q: int, n: int) -> None:
     if not isinstance(q, int) or q < 0 or q >= n:
         raise ValueError(f"qubit index must be in [0, {n - 1}]")
 
-@dataclass(frozen=True)
 class Measurement:
-    counts: dict[str, int]
-    shots: int
+    def __init__(self, counts: dict[str, int], shots: int):
+        self.counts = counts
+        self.shots = shots
+
     @property
     def probabilities(self) -> dict[str, float]:
         return {k: v / self.shots for k, v in self.counts.items()}
+
+    def __eq__(self, other):
+        return isinstance(other, Measurement) and self.counts == other.counts and self.shots == other.shots
+
+    def __repr__(self):
+        return f"Measurement(counts={self.counts!r}, shots={self.shots!r})"
 
 class QuantumCircuit:
     """Small exact statevector circuit builder."""
