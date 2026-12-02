@@ -30,7 +30,7 @@ import sys
 sys.path.insert(0, "research/match-factor-quantum")
 from quantum_mini_numpy import NumpyQuantumCircuit
 
-# Default profile: up to 20 qubits, with a 512 MiB estimated peak-memory budget.
+# Default profile: up to 20 qubits, with a 256 MiB estimated peak-memory budget.
 qc = NumpyQuantumCircuit(20)
 print(qc.estimated_peak_memory_mb)
 print(qc.probabilities())
@@ -56,15 +56,17 @@ of available system RAM; other processes and the Python runtime also need memory
 | 28 | 4 GiB | 24 GiB |
 | 30 | 16 GiB | 96 GiB |
 
-Recommended starting point is 20 qubits. The default 512 MiB guard allows 22 qubits
-if requested with max_qubits=24. For example, NumpyQuantumCircuit(22, max_qubits=24). A 24-qubit circuit requires an explicitly larger memory
-budget (at least 1.5 GiB by this estimate); do not use that setting on a server
-unless its RAM and other workloads have been checked. 26+ qubits are not a
-sensible full-statevector target for a small web service.
+Recommended starting point is 20 qubits. The default 256 MiB guard allows 21 qubits if requested with max_qubits=22.
+A 22-qubit circuit has an estimated peak of 384 MiB and exceeds the default
+budget. The current AI-HUB Render web service has a 512 MiB memory limit and
+already uses some of that for the app/runtime, so do not raise its simulator
+budget to 512 MiB: that would leave too little headroom. A 24-qubit circuit
+requires an estimated 1.5 GiB and is not suitable for this service. 26+ qubits
+are not a sensible full-statevector target for a small web service.
 
 Example of an explicit larger profile:
 ~~~python
-qc = NumpyQuantumCircuit(24, max_qubits=24, memory_budget_mb=2048)
+qc = NumpyQuantumCircuit(24, max_qubits=24, memory_budget_mb=2048)  # only on a host with verified spare RAM
 ~~~
 
 The memory budget is a user-configured ceiling for the simulator's estimate, not
