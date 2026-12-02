@@ -138,3 +138,30 @@ The endpoint compares ideal p=1 state-vector QAOA with exact classical enumerati
 - Noisy channels, mid-circuit measurement/reset, and higher QAOA depth are not implemented yet.
 - This is classical simulation of quantum amplitudes, not a physical QPU. Dense state-vector memory grows exponentially; limits are deliberately conservative for the current 512 MB / 0.1 CPU Render Free instance.
 - No QPU, paid compute, or live betting is triggered automatically.
+
+
+## MFQ Quantum Lab 0.2 — noisy circuit experiment
+
+A bounded Monte-Carlo quantum-trajectory simulator is available at
+`POST /api/quantum/noisy-simulate`. It applies independent local depolarizing
+and amplitude-damping channels to every qubit after each ideal gate, then
+samples the final measurement. This is a trajectory approximation to a noisy
+circuit, not a density-matrix simulator and not quantum hardware.
+
+Example:
+```json
+{
+  "qubits": 1,
+  "gates": [{"gate": "X", "target": 0}],
+  "shots": 256,
+  "seed": 7802,
+  "depolarizing": 0.01,
+  "amplitude_damping": 0.02
+}
+```
+
+Limits: 1–8 qubits, 100 gates, 512 shots. The API shares a single concurrency
+slot with the ideal simulator and QAOA endpoint. The two noise parameters are
+per-qubit channel probabilities applied after each gate, not hardware-calibrated
+device parameters. Finite-shot error is reported by the method description;
+results are research experiments only.
