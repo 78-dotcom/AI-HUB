@@ -7,6 +7,7 @@ No quantum hardware calls are exposed by this service.
 from __future__ import annotations
 
 import sys
+from threading import BoundedSemaphore
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,8 @@ from quantum_optimizer import (  # noqa: E402
 from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
 from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
+
+QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -158,6 +161,8 @@ def status() -> dict[str, Any]:
 def quantum_self_test() -> dict[str, Any]:
     """Small deterministic smoke test for the live circuit and QAOA engines."""
     checks = []
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
     try:
         hadamard = simulate_circuit(
             1, [{"gate": "H", "target": 0}], shots=512, seed=7
@@ -206,6 +211,8 @@ def quantum_self_test() -> dict[str, Any]:
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Quantum self-test failed: {exc}") from exc
+    finally:
+        QUANTUM_SLOT.release()
 
 
 @app.post("/api/quantum/qaoa")
@@ -217,6 +224,8 @@ def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
     ids = [str(item["id"]) for item in candidates]
     if len(set(ids)) != len(ids):
         raise HTTPException(status_code=422, detail="candidate IDs must be unique")
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
     try:
         qubo, offset = build_qubo(
             candidates, request.max_picks, request.risk_aversion
@@ -248,11 +257,15 @@ def quantum_qaoa(request: LocalQAOARequest) -> dict[str, Any]:
         }
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
 
 
 @app.post("/api/quantum/simulate")
 def quantum_simulate(request: QuantumSimulateRequest) -> dict[str, Any]:
     """Run a bounded ideal state-vector circuit in classical memory."""
+    if not QUANTUM_SLOT.acquire(blocking=False):
+        raise HTTPException(status_code=429, detail="Quantum simulator is busy; retry shortly")
     try:
         return simulate_circuit(
             qubits=request.qubits,
@@ -262,6 +275,8 @@ def quantum_simulate(request: QuantumSimulateRequest) -> dict[str, Any]:
         )
     except (ValueError, ArithmeticError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        QUANTUM_SLOT.release()
 
 
 @app.post("/api/optimize")
