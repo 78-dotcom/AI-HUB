@@ -403,7 +403,8 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
             for algorithm in ("ghz", "qft", "grover"):
                 circuit = build_benchmark(algorithm, qubits, 0)
                 numpy_times, python_times, deltas = [], [], []
-                valid = True
+                cross_valid = True
+                algorithm_valid = True
                 for repeat in range(repeats):
                     result = simulate_dual_backend(
                         qubits=qubits, gates=circuit["gates"], shots=32,
@@ -412,12 +413,44 @@ def quantum_benchmark_suite(repeats: int = 3) -> dict[str, Any]:
                     numpy_times.append(result["backends"]["numpy"]["seconds"])
                     python_times.append(result["backends"]["python"]["seconds"])
                     deltas.append(result["comparison"]["max_amplitude_absolute_delta"])
-                    valid = valid and result["status"] == "MATCH"
+                    cross_valid = cross_valid and result["status"] == "MATCH"
+
+                    # Agreement between backends is necessary but not sufficient:
+                    # validate each output against the algorithm's expected state.
+                    amplitudes = [complex(*pair) for pair in result["amplitudes"]]
+                    expected = circuit["expected"]
+                    if expected["type"] == "ghz":
+                        case_valid = (
+                            result["distribution_summary"]["nonzero_states"] == 2
+                            and abs(amplitudes[0] - 2 ** -0.5) <= 1e-9
+                            and abs(amplitudes[-1] - 2 ** -0.5) <= 1e-9
+                        )
+                    elif expected["type"] == "uniform":
+                        size = 1 << qubits
+                        expected_amplitudes = [
+                            complex(math.cos(2 * math.pi * index / size),
+                                    math.sin(2 * math.pi * index / size))
+                            / math.sqrt(size)
+                            for index in range(size)
+                        ]
+                        phase = amplitudes[0] / expected_amplitudes[0]
+                        max_expected_delta = max(
+                            abs(actual - phase * wanted)
+                            for actual, wanted in zip(amplitudes, expected_amplitudes)
+                        )
+                        case_valid = max_expected_delta <= 1e-8
+                    else:
+                        case_valid = abs(amplitudes[0]) ** 2 > 0.90
+                    algorithm_valid = algorithm_valid and case_valid
+
                 rows.append({
                     "algorithm": algorithm, "qubits": qubits,
                     "gate_count": len(circuit["gates"]),
                     "states_compared": 1 << qubits,
-                    "repeats": repeats, "passed": valid,
+                    "repeats": repeats,
+                    "cross_validation_passed": cross_valid,
+                    "algorithm_validation_passed": algorithm_valid,
+                    "passed": cross_valid and algorithm_valid,
                     "numpy_median_seconds": sorted(numpy_times)[len(numpy_times) // 2],
                     "python_median_seconds": sorted(python_times)[len(python_times) // 2],
                     "max_amplitude_delta": max(deltas),
