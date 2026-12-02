@@ -4,7 +4,7 @@
 
 | Sport | Connector | Status | Notes |
 |---|---|---|---|
-| NHL | NHL Web API schedule | Implemented | Public schedule endpoint; not yet player/goalie history |
+| NHL | Normalized CSV import | Permission-gated | Automated NHL API harvesting/persistence is disabled pending written permission for the exact feed and intended use |
 | Football | football-data.org v4 | Implemented | Requires token; free-plan coverage and quotas apply |
 | NBA | Normalized CSV import | Available | Live provider not enabled until terms, fields and quota are verified |
 | KHL | Normalized CSV import | Available | No undocumented/private endpoint is called |
@@ -12,7 +12,7 @@
 
 ## Verified references
 
-- NHL schedule endpoint: https://api-web.nhle.com/v1/schedule/YYYY-MM-DD. Schema is community-documented; validate fields against live responses.
+- NHL Terms of Service: https://www.nhl.com/info/terms-of-service. Section 2 prohibits unauthorized automated spidering, scraping or harvesting. The live NHL adapter is deliberately disabled until written permission covers the exact feed, automated collection, storage and intended use. The normalizer remains for records supplied under an independently verified license.
 - football-data.org v4: https://api.football-data.org/v4/matches?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD. Send X-Auth-Token. Docs: https://www.football-data.org/documentation/api and https://www.football-data.org/documentation/quickstart.
 - Tennis historical data is not automatically commercially reusable. A Jeff Sackmann-derived dataset is documented as CC BY-NC-SA 4.0: https://github.com/tortuga-re/tennis/blob/main/DATA_LICENSE.md.
 
@@ -28,7 +28,7 @@
 
 ## Run locally
 
-NHL: python research/match-factor-quantum/data_ingest.py nhl --date 2026-12-03
+NHL: automated ingestion is disabled. Import only a normalized dataset whose license explicitly permits the intended collection, storage and analysis.
 
 Football: set FOOTBALL_DATA_TOKEN in the environment, then run:
 python research/match-factor-quantum/data_ingest.py football --date 2026-12-03
@@ -187,3 +187,16 @@ identical QUBO instances, feasible-solution rate, objective energy, wall-clock
 time, hardware execution time, shots/reads, repeatability and total cost.
 A provider is useful only if it adds measurable value over the classical
 baselines for the actual portfolio sizes encountered.
+
+
+## Sport-specific data-rights gates
+
+- **NBA:** NBA.com Terms of Use, Section 9, expressly prohibit using NBA Statistics in connection with gambling activity, including legal gambling. Therefore NBA.com is not an allowed source for Match-Factor betting analysis. Official terms: https://www.nba.com/termsofuse. Use a separate provider only after verifying that its contract/license expressly permits betting-related analysis, storage, and the project's commercial/public use.
+- **NHL:** NHL Terms of Service, Section 2, prohibit unauthorized automated scraping/harvesting. The NHL Web API ingestion path is disabled pending written permission. A normalized CSV import is not automatically rights-cleared; source and license must be recorded before import.
+- **Tennis:** Jeff Sackmann-derived data identified above is CC BY-NC-SA 4.0; non-commercial terms may not cover a revenue-generating/public betting product. Do not ingest for such use without a compatible license or permission.
+- **Football:** football-data.org API quotas and resource entitlements vary by plan. Confirm the provider's current terms and the intended public/commercial betting use before persistent storage or redistribution. Football-data.co.uk is a separate source and is not interchangeable with football-data.org.
+- **KHL:** no live connector is enabled. Use only a documented provider with explicit rights for the intended use.
+
+The system must fail closed on missing source permission. Free access to an endpoint
+is not the same as a license to automate collection, store, train on, or use the
+data in a public or commercial betting product.
