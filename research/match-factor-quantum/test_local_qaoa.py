@@ -20,6 +20,9 @@ class LocalQAOATests(unittest.TestCase):
         self.assertFalse(result["hardware_qpu"])
         self.assertEqual(result["backend"], "local_qaoa_statevector")
 
+        self.assertEqual(result["selected"], ["A"])
+        self.assertAlmostEqual(result["energy"], -0.20, places=8)
+
     def test_qaoa_rejects_oversized_problem(self):
         with self.assertRaises(ValueError):
             local_qaoa_solve({}, 0.0, [str(i) for i in range(13)], 1)
