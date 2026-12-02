@@ -24,11 +24,15 @@ def simulate_dual_backend(
         raise ValueError("dual-backend validation supports 1 to 8 qubits")
 
     started = perf_counter()
-    numpy_result = simulate_circuit(\n        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=True\n    )
+    numpy_result = simulate_circuit(
+        qubits, gates, shots, seed, backend="numpy", include_full_probabilities=True
+    )
     numpy_seconds = perf_counter() - started
 
     started = perf_counter()
-    python_result = simulate_circuit(\n        qubits, gates, shots, seed, backend="python", include_full_probabilities=True\n    )
+    python_result = simulate_circuit(
+        qubits, gates, shots, seed, backend="python", include_full_probabilities=True
+    )
     python_seconds = perf_counter() - started
 
     numpy_probs = numpy_result["full_probabilities"]
