@@ -222,6 +222,13 @@ async def match_factor_page(request: Request) -> FileResponse:
     return FileResponse(os.path.join(WEB_DIR, "match-factor.html"))
 
 
+@app.get("/quantum-lab")
+async def quantum_lab_page(request: Request) -> FileResponse:
+    if not account_user(request):
+        raise HTTPException(status_code=401, detail="Sign in with an individual AI HUB account to use Quantum Lab.")
+    return FileResponse(os.path.join(WEB_DIR, "quantum-lab.html"))
+
+
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "app": "AI HUB"}
