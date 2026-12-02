@@ -166,7 +166,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "classical_ev": row["classical_ev"],
                 "conservative_ev": row["conservative_ev"],
                 "solver_votes": vote_counts[row["id"]],
-                "qaoa_agrees_with_exact": row["id"] in set(qaoa["selected"]) == (row["id"] in set(exact["selected"])) if qaoa["feasible"] else None,
+                "qaoa_agrees_with_exact": (row["id"] in set(qaoa["selected"])) == (row["id"] in set(exact["selected"])) if qaoa["feasible"] else None,
             })
 
     disagreement = (
