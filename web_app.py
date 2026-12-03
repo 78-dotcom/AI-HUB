@@ -369,6 +369,7 @@ async def migration_export(request: Request) -> dict[str, Any]:
                 for table in _MIGRATION_TABLES
             }
 
+        print("[migration] source inventory loaded:", json.dumps(expected_counts, sort_keys=True))
         headers = {
             "Authorization": f"Bearer {bridge_key}",
             "apikey": bridge_key,
@@ -382,6 +383,7 @@ async def migration_export(request: Request) -> dict[str, Any]:
                     bridge_url, headers=headers,
                     json={"action": action, "migration_id": migration_id, **payload},
                 )
+                print("[migration] bridge action:", action, "status:", response.status_code)
                 if response.status_code != 200:
                     raise RuntimeError(f"Migration bridge {action} failed with HTTP {response.status_code}")
                 data = response.json()
@@ -424,6 +426,10 @@ async def migration_export(request: Request) -> dict[str, Any]:
     except HTTPException:
         raise
     except Exception as exc:
+        if isinstance(exc, RuntimeError) and str(exc).startswith("Migration bridge "):
+            print("[migration] bridge error:", str(exc))
+        else:
+            print("[migration] internal export error:", type(exc).__name__)
         # Do not expose source rows, credentials, or database details in the HTTP response.
         raise HTTPException(status_code=502, detail="Migration did not complete; source data was not confirmed as transferred.") from exc
 
