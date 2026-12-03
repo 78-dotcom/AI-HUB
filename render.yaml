@@ -14,5 +14,3 @@ services:
         fromDatabase:
           name: AI-HUB-DB
           property: connectionString
-      - key: AI_HUB_MIGRATION_AUTORUN
-        value: "1"
