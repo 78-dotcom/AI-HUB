@@ -455,6 +455,9 @@ async def _run_one_time_migration_on_startup() -> None:
     try:
         result = await migration_export(Request(scope))
         print("[migration] one-shot export completed:", json.dumps(result, sort_keys=True))
+    except HTTPException as exc:
+        # The response detail is deliberately sanitized by migration_export.
+        print("[migration] one-shot export failed:", exc.status_code, exc.detail)
     except Exception as exc:
         # Never log credentials, request headers, or source rows.
         print("[migration] one-shot export failed:", type(exc).__name__)
