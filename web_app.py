@@ -426,38 +426,3 @@ async def migration_export(request: Request) -> dict[str, Any]:
     except Exception as exc:
         # Do not expose source rows, credentials, or database details in the HTTP response.
         raise HTTPException(status_code=502, detail="Migration did not complete; source data was not confirmed as transferred.") from exc
-
-
-# Optional one-shot migration trigger. This is enabled only by an explicit
-# Render environment flag and uses the existing secret-protected export path.
-@app.on_event("startup")
-async def _run_one_time_migration_on_startup() -> None:
-    token = os.getenv("AI_HUB_MIGRATION_TOKEN", "").strip()
-    if not token:
-        return
-    print("[migration] one-shot export starting")
-    from starlette.requests import Request
-    scope = {
-        "type": "http",
-        "asgi": {"version": "3.0"},
-        "http_version": "1.1",
-        "method": "POST",
-        "scheme": "https",
-        "path": "/api/internal/migration-export",
-        "raw_path": b"/api/internal/migration-export",
-        "query_string": b"",
-        "headers": [(b"x-ai-hub-migration-token", token.encode("ascii"))],
-        "client": ("127.0.0.1", 0),
-        "server": ("localhost", 443),
-        "root_path": "",
-        "app": app,
-    }
-    try:
-        result = await migration_export(Request(scope))
-        print("[migration] one-shot export completed:", json.dumps(result, sort_keys=True))
-    except HTTPException as exc:
-        # The response detail is deliberately sanitized by migration_export.
-        print("[migration] one-shot export failed:", exc.status_code, exc.detail)
-    except Exception as exc:
-        # Never log credentials, request headers, or source rows.
-        print("[migration] one-shot export failed:", type(exc).__name__)
