@@ -38,6 +38,7 @@ from classical_engine import create_classical_router  # noqa: E402
 from probability_engine import create_probability_router  # noqa: E402
 from sports_intelligence import create_sports_intelligence_router  # noqa: E402
 from supabase_archive_api import create_archive_router  # noqa: E402
+from supabase_archive_client import ArchiveClientError, archive_call, archive_configured  # noqa: E402
 from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
 
@@ -57,6 +58,19 @@ app.include_router(create_probability_router(QUANTUM_SLOT))
 app.include_router(create_sports_intelligence_router(QUANTUM_SLOT))
 app.include_router(create_archive_router())
 app.include_router(create_sportapi_router())
+
+
+@app.on_event("startup")
+def _archive_connection_smoke_check() -> None:
+    if not archive_configured():
+        print("[archive] Supabase archive is not configured")
+        return
+    try:
+        result = archive_call("health")
+        print("[archive] Supabase connection:", bool(result.get("ok")),
+              "counts:", {key: result.get(key) for key in ("predictions", "odds_snapshots", "settlements")})
+    except ArchiveClientError as exc:
+        print("[archive] Supabase connection failed:", exc.status_code)
 
 
 class CandidateInput(BaseModel):
