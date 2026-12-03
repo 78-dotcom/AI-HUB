@@ -484,7 +484,20 @@ async def _log_source_database_inventory() -> None:
                 "AND table_schema NOT IN ('pg_catalog', 'information_schema') "
                 "ORDER BY table_schema, table_name"
             )).all()
+            counts = {
+                table: int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
+                for table in _MIGRATION_TABLES
+            }
         inventory = [{"schema": row[0], "table": row[1]} for row in rows]
         print("[diagnostics] source database tables:", json.dumps(inventory, sort_keys=True))
+        print("[diagnostics] source application row counts:", json.dumps(counts, sort_keys=True))
     except Exception as exc:
         print("[diagnostics] source inventory failed:", type(exc).__name__)
+
+    # Check the live application through its public, non-secret status endpoint.
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(12.0, connect=5.0)) as client:
+            response = await client.get("https://ai-hub-w6h6.onrender.com/api/auth/status")
+            print("[diagnostics] live AI HUB auth status:", response.status_code, response.text[:300])
+    except Exception as exc:
+        print("[diagnostics] live AI HUB status check failed:", type(exc).__name__)
