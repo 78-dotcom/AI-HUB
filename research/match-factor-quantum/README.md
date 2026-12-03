@@ -49,6 +49,7 @@ This is classical simulation of quantum amplitudes, not a physical QPU. No hardw
 
 - GitHub Actions currently runs the full repository suite and the dedicated quantum simulator suite on every branch update; the live Render smoke workflow separately checks the deployed API. The bounded live benchmark now covers 22 cases: GHZ/QFT/Grover at 4–14, GHZ/QFT at 16, and GHZ at 18 and 20. The 20-qubit GHZ case uses sparse-output validation and one repeat; full-distribution cross-validation remains capped at 18. Higher-work 16-qubit Grover and 18/20-qubit QFT/Grover are deferred.
 - The latest Render deployment is live and application startup completed successfully.
+- Application startup now performs a read-only authenticated Supabase archive health check; the current live connection is confirmed.
 - API behavior is covered by automated in-process tests, including all five sports in one hybrid portfolio, five-sport probability endpoint coverage, duplicate IDs, pre-match timestamp rejection, incomplete evidence and no-bet conditions.
 - Latest GitHub Actions validation: 93 repository tests and 64 quantum-simulator tests passed (157 total), plus compile checks.
 - The live Render smoke test passed `/health`, `/api/status`, `/api/quantum/self-test`, `/api/quantum/dual-backend` and `/api/quantum/simulate`; its report is retained as an artifact.
