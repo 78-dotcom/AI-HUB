@@ -426,3 +426,23 @@ async def migration_export(request: Request) -> dict[str, Any]:
     except Exception as exc:
         # Do not expose source rows, credentials, or database details in the HTTP response.
         raise HTTPException(status_code=502, detail="Migration did not complete; source data was not confirmed as transferred.") from exc
+
+@app.on_event("startup")
+async def _run_one_shot_migration_export() -> None:
+    if os.getenv("AI_HUB_MIGRATION_AUTORUN", "").strip() != "1":
+        return
+    token = os.getenv("AI_HUB_MIGRATION_TOKEN", "").strip()
+    if len(token) != 64:
+        return
+
+    class _StartupRequest:
+        headers = {"x-ai-hub-migration-token": token}
+
+    try:
+        result = await migration_export(_StartupRequest())  # type: ignore[arg-type]
+        print("[migration] startup export completed:", result.get("counts", {}))
+    except HTTPException as exc:
+        print("[migration] startup export failed:", exc.status_code, exc.detail)
+    except Exception as exc:
+        print("[migration] startup export failed:", type(exc).__name__)
+
