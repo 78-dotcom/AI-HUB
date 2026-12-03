@@ -1,5 +1,5 @@
 services:
-  - type: web
+  - type: worker
     name: ai-hub-db-migration
     runtime: python
     plan: free
@@ -7,7 +7,6 @@ services:
     branch: migration/ai-hub-render-to-supabase
     buildCommand: pip install "psycopg[binary]>=3.2,<4.0"
     startCommand: python scripts/migration_runner.py
-    healthCheckPath: /health
     autoDeployTrigger: off
     envVars:
       - key: DATABASE_URL
