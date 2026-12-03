@@ -1,28 +1,18 @@
 services:
   - type: web
+    name: AI-HUB-Migration-Bridge-a8p7
     runtime: docker
-    name: AI-HUB
     plan: free
     region: oregon
-    branch: main
-    autoDeploy: true
+    branch: ai-hub-migration-bridge
+    autoDeployTrigger: off
     healthCheckPath: /api/health
     dockerfilePath: ./Dockerfile
     dockerContext: .
     envVars:
-      - key: OPENROUTER_API_KEY
-        sync: false
-      - key: ODDS_API_KEY
-        sync: false
-      - key: AI_PROVIDERS_JSON
-        value: "[]"
-      - key: HUB_ACCESS_PASSWORD
-        sync: false
       - key: DATABASE_URL
-        sync: false
-      - key: HUB_SIGNUP_CODE
-        sync: false
-      - key: HUB_SESSION_SECRET
-        generateValue: true
-      - key: LOG_LEVEL
-        value: INFO
+        fromDatabase:
+          name: AI-HUB-DB
+          property: connectionString
+      - key: AI_HUB_MIGRATION_AUTORUN
+        value: "1"
