@@ -15,7 +15,7 @@ services:
           name: AI-HUB
           type: web
           envVarKey: DATABASE_URL
-      - key: SUPABASE_URL
+      - key: SUPABASE_FUNCTION_URL
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
