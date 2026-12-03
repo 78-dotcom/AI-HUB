@@ -104,7 +104,8 @@ def copy_table(source, target, table: str) -> tuple[int, int]:
             if not batch:
                 break
             values = [tuple(row[column] for column in source_columns) for row in batch]
-            target.cursor().executemany(insert_query, values)
+            with target.cursor() as write_cursor:
+                write_cursor.executemany(insert_query, values)
             copied += len(values)
 
     after = row_count(target, table)
@@ -132,34 +133,29 @@ def main() -> int:
             )
             print("Source inventory:", dict(source_counts))
 
-        with target.transaction():
-            target_counts = {
-                table: row_count(target, table) for table in TABLES
-            }
-            if any(target_counts.values()):
-                raise RuntimeError(
-                    "Destination is not empty; refusing to overwrite or merge. "
-                    f"Existing destination counts: {target_counts}"
-                )
-
-            verified = {}
-            for table in TABLES:
-                copied, destination_count = copy_table(source, target, table)
-                verified[table] = {
-                    "source": copied,
-                    "destination": destination_count,
+            with target.transaction():
+                target_counts = {
+                    table: row_count(target, table) for table in TABLES
                 }
-
-            final_counts = {
-                table: row_count(target, table) for table in TABLES
-            }
-            for table in TABLES:
-                if final_counts[table] != source_counts[table]:
+                if any(target_counts.values()):
                     raise RuntimeError(
-                        f"Final verification failed for {table}: "
-                        f"source={source_counts[table]}, "
-                        f"destination={final_counts[table]}"
+                        "Destination is not empty; refusing to overwrite or merge. "
+                        f"Existing destination counts: {target_counts}"
                     )
+
+                for table in TABLES:
+                    copy_table(source, target, table)
+
+                final_counts = {
+                    table: row_count(target, table) for table in TABLES
+                }
+                for table in TABLES:
+                    if final_counts[table] != source_counts[table]:
+                        raise RuntimeError(
+                            f"Final verification failed for {table}: "
+                            f"source={source_counts[table]}, "
+                            f"destination={final_counts[table]}"
+                        )
 
         print("MIGRATION_SUCCESS")
         print("Final verified counts:", final_counts)
