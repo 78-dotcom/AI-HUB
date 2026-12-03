@@ -40,7 +40,8 @@ def connect(url: str, *, readonly: bool = False):
     # Never log connection strings or credentials.
     conn = psycopg.connect(url, sslmode="require", row_factory=dict_row)
     if readonly:
-        conn.execute("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY")
+        conn.read_only = True
+        conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
     return conn
 
 
@@ -124,9 +125,6 @@ def main() -> int:
 
     with connect(source_url, readonly=True) as source, connect(target_url) as target:
         with source.transaction():
-            source.execute(
-                "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-            )
             source_counts = OrderedDict(
                 (table, row_count(source, table) if table_columns(source, table) else 0)
                 for table in TABLES
