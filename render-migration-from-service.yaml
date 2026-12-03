@@ -7,9 +7,6 @@ services:
     branch: ai-hub-migration-bridge
     autoDeployTrigger: off
     healthCheckPath: /api/health
-    ipAllowList:
-      - cidrBlock: 10.0.0.0/8
-        description: Render private network only
     dockerfilePath: ./Dockerfile
     dockerContext: .
     envVars:
