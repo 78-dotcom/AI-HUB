@@ -26,9 +26,9 @@ def json_default(v):
  if isinstance(v,Decimal): return str(v)
  raise TypeError(f"Unsupported value type: {type(v).__name__}")
 def rpc(base,key,name,payload):
- req=urllib.request.Request(base.rstrip("/")+"/rest/v1/rpc/"+name,
+ req=urllib.request.Request(base.rstrip("/"),
   data=json.dumps(payload,default=json_default,separators=(",",":")).encode(),method="POST",
-  headers={"apikey":key,"Authorization":"Bearer "+key,"Content-Type":"application/json","Accept":"application/json"})
+  headers={"apikey":key,"Authorization":"Bearer "+key,"x-migration-token":os.environ["MIGRATION_TOKEN"],"Content-Type":"application/json","Accept":"application/json"})
  try:
   with urllib.request.urlopen(req,timeout=60) as r:
    raw=r.read(); return json.loads(raw.decode()) if raw else None
@@ -37,7 +37,7 @@ def rpc(base,key,name,payload):
  except urllib.error.URLError as e:
   raise RuntimeError(f"Supabase RPC {name} connection failed: {e.reason}") from None
 def main():
- source_url=required("DATABASE_URL"); base=required("SUPABASE_URL")
+ source_url=required("DATABASE_URL"); base=required("SUPABASE_FUNCTION_URL")
  key=required("SUPABASE_ANON_KEY"); token=required("MIGRATION_TOKEN")
  mid=str(uuid.uuid4())
  with psycopg.connect(source_url,sslmode="require",row_factory=dict_row,read_only=True,
@@ -49,7 +49,7 @@ def main():
     actual=[r["column_name"] for r in rows]
     if actual!=expected: raise RuntimeError(f"Schema mismatch in public.{table}: {actual}")
     counts[table]=source.execute(f'SELECT count(*) AS n FROM public."{table}"').fetchone()["n"]
-   if rpc(base,key,"ai_hub_migration_begin",{"p_token":token,"p_migration_id":mid,"p_expected_counts":counts}) is not True:
+   if rpc(base,key,"begin",{"action":"begin","migration_id":mid,"expected_counts":counts}) is not True:
     raise RuntimeError("Supabase did not confirm migration initialization")
    for table,(pk,cols) in TABLES.items():
     q='SELECT '+", ".join('"'+c+'"' for c in cols)+f' FROM public."{table}" ORDER BY "'+pk+'"'
@@ -58,17 +58,17 @@ def main():
      batch=cur.fetchmany(BATCH_SIZE)
      if not batch: break
      rows=[dict(r) for r in batch]
-     accepted=rpc(base,key,"ai_hub_migration_stage",{"p_token":token,"p_migration_id":mid,"p_table":table,"p_start_index":offset,"p_rows":rows})
+     accepted=rpc(base,key,"stage",{"action":"stage","migration_id":mid,"table":table,"start_index":offset,"rows":rows})
      if accepted!=len(rows): raise RuntimeError(f"Unexpected staged batch size for {table}")
      offset+=len(rows)
     cur.close()
     if offset!=counts[table]: raise RuntimeError(f"Source count mismatch for {table}")
     print(f"{table}: staged {offset} rows")
- committed=rpc(base,key,"ai_hub_migration_commit",{"p_token":token,"p_migration_id":mid})
- if committed!=counts: raise RuntimeError(f"Commit counts differ: {committed}")
- verified=rpc(base,key,"ai_hub_migration_counts",{"p_token":token})
- if verified!=counts: raise RuntimeError(f"Destination verification failed: {verified}")
- if rpc(base,key,"ai_hub_migration_finish",{"p_token":token}) is not True:
+ committed=rpc(base,key,"commit",{"action":"commit","migration_id":mid})
+ if committed.get("counts")!=counts: raise RuntimeError(f"Commit counts differ: {committed}")
+ verified=rpc(base,key,"counts",{"action":"counts"})
+ if verified.get("counts")!=counts: raise RuntimeError(f"Destination verification failed: {verified}")
+ if rpc(base,key,"finish",{"action":"finish"}) is not True:
   raise RuntimeError("Temporary authorization cleanup not confirmed")
  print("MIGRATION_SUCCESS"); print("Verified counts:",json.dumps(verified,sort_keys=True))
 if __name__=="__main__":
