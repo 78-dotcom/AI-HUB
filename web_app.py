@@ -438,29 +438,6 @@ async def migration_export(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail="Migration did not complete; source data was not confirmed as transferred.") from exc
 
 @app.on_event("startup")
-async def _run_one_shot_migration_export() -> None:
-    if os.getenv("AI_HUB_MIGRATION_AUTORUN", "").strip() != "1":
-        return
-    token = os.getenv("AI_HUB_MIGRATION_TOKEN", "").strip()
-    if len(token) != 64:
-        return
-
-    class _StartupRequest:
-        headers = {"x-ai-hub-migration-token": token}
-
-    try:
-        result = await migration_export(_StartupRequest())  # type: ignore[arg-type]
-        print("[migration] startup export completed:", result.get("counts", {}))
-    except HTTPException as exc:
-        print("[migration] startup export failed:", exc.status_code, exc.detail)
-    except Exception as exc:
-        print("[migration] startup export failed:", type(exc).__name__)
-
-
-
-# Optional one-shot migration trigger. This is enabled only by an explicit
-# Render environment flag and uses the existing secret-protected export path.
-@app.on_event("startup")
 async def _run_one_time_migration_on_startup() -> None:
     if os.getenv("AI_HUB_MIGRATION_AUTORUN", "").strip() != "1":
         return
