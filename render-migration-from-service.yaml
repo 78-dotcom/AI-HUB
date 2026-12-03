@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: AI-HUB-Migration-Bridge
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: ai-hub-migration-bridge
+    autoDeployTrigger: off
+    healthCheckPath: /api/health
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: AI-HUB-DB
+          property: connectionString
+      - key: AI_HUB_MIGRATION_URL
+        value: https://qklegntwetagsgdctrlr.supabase.co/functions/v1/ai-hub-migration
+      - key: AI_HUB_MIGRATION_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrbGVnbnR3ZXRhZ3NnZGN0cmxyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM3ODk0ODYsImV4cCI6MjEwOTM2NTQ4Nn0.g0-eBbOVdx0aL17ve9pp6ao5iFYQmdZsJNwf5RuBmF8
+      - key: AI_HUB_MIGRATION_TOKEN
+        fromService:
+          name: AI-HUB
+          type: web
+          envVarKey: AI_HUB_MIGRATION_TOKEN
