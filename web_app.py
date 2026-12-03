@@ -363,6 +363,10 @@ async def migration_export(request: Request) -> dict[str, Any]:
     migration_id = str(uuid.uuid4())
     engine = _engine()
     try:
+        # Create only missing application tables; SQLAlchemy does not drop or rewrite
+        # existing tables. This mirrors the application's normal first-use setup.
+        from accounts import Base
+        Base.metadata.create_all(engine)
         with engine.connect() as connection:
             expected_counts = {
                 table: int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
