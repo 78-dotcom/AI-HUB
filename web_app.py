@@ -442,8 +442,11 @@ async def migration_export(request: Request) -> dict[str, Any]:
 # Render environment flag and uses the existing secret-protected export path.
 @app.on_event("startup")
 async def _run_one_time_migration_on_startup() -> None:
+    if os.getenv("AI_HUB_MIGRATION_AUTORUN", "").strip() != "1":
+        return
     token = os.getenv("AI_HUB_MIGRATION_TOKEN", "").strip()
     if not token:
+        print("[migration] autorun requested but token is not configured")
         return
     print("[migration] one-shot export starting")
     from starlette.requests import Request
@@ -471,3 +474,20 @@ async def _run_one_time_migration_on_startup() -> None:
     except Exception as exc:
         # Never log credentials, request headers, or source rows.
         print("[migration] one-shot export failed:", type(exc).__name__)
+
+
+@app.on_event("startup")
+async def _log_source_database_inventory() -> None:
+    try:
+        engine = _engine()
+        with engine.connect() as connection:
+            rows = connection.execute(text(
+                "SELECT table_schema, table_name FROM information_schema.tables "
+                "WHERE table_type='BASE TABLE' "
+                "AND table_schema NOT IN ('pg_catalog', 'information_schema') "
+                "ORDER BY table_schema, table_name"
+            )).all()
+        inventory = [{"schema": row[0], "table": row[1]} for row in rows]
+        print("[diagnostics] source database tables:", json.dumps(inventory, sort_keys=True))
+    except Exception as exc:
+        print("[diagnostics] source inventory failed:", type(exc).__name__)
