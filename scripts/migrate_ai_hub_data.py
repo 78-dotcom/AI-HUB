@@ -49,7 +49,7 @@ def main():
     actual=[r["column_name"] for r in rows]
     if actual!=expected: raise RuntimeError(f"Schema mismatch in public.{table}: {actual}")
     counts[table]=source.execute(f'SELECT count(*) AS n FROM public."{table}"').fetchone()["n"]
-   if rpc(base,key,"begin",{"action":"begin","migration_id":mid,"expected_counts":counts}) is not True:
+   if rpc(base,key,"begin",{"action":"begin","migration_id":mid,"expected_counts":counts}).get("ok") is not True:
     raise RuntimeError("Supabase did not confirm migration initialization")
    for table,(pk,cols) in TABLES.items():
     q='SELECT '+", ".join('"'+c+'"' for c in cols)+f' FROM public."{table}" ORDER BY "'+pk+'"'
@@ -59,7 +59,7 @@ def main():
      if not batch: break
      rows=[dict(r) for r in batch]
      accepted=rpc(base,key,"stage",{"action":"stage","migration_id":mid,"table":table,"start_index":offset,"rows":rows})
-     if accepted!=len(rows): raise RuntimeError(f"Unexpected staged batch size for {table}")
+     if accepted.get("accepted")!=len(rows): raise RuntimeError(f"Unexpected staged batch size for {table}")
      offset+=len(rows)
     cur.close()
     if offset!=counts[table]: raise RuntimeError(f"Source count mismatch for {table}")
@@ -68,7 +68,7 @@ def main():
  if committed.get("counts")!=counts: raise RuntimeError(f"Commit counts differ: {committed}")
  verified=rpc(base,key,"counts",{"action":"counts"})
  if verified.get("counts")!=counts: raise RuntimeError(f"Destination verification failed: {verified}")
- if rpc(base,key,"finish",{"action":"finish"}) is not True:
+ if rpc(base,key,"finish",{"action":"finish"}).get("ok") is not True:
   raise RuntimeError("Temporary authorization cleanup not confirmed")
  print("MIGRATION_SUCCESS"); print("Verified counts:",json.dumps(verified,sort_keys=True))
 if __name__=="__main__":
