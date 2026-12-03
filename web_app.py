@@ -15,8 +15,9 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy import text
 
-from accounts import account_user, revoke_account_session, router as accounts_router
+from accounts import _database_url, _engine, account_user, revoke_account_session, router as accounts_router
 from conversations import persist_chat, router as conversations_router
 from web.match_factor_api import router as match_factor_router
 
@@ -315,3 +316,113 @@ async def chat(body: ChatBody, request: Request) -> dict[str, str]:
         raise HTTPException(status_code=502, detail=f"AI provider returned HTTP {status}. Check the API key, model access and provider balance.") from exc
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Could not get a response from the AI provider. Please try again.") from exc
+
+
+# One-time, server-side migration bridge. Disabled unless the dedicated secret is set.
+_MIGRATION_TABLES = {
+    "users": "id",
+    "account_sessions": "token_hash",
+    "conversations": "id",
+    "messages": "id",
+    "user_preferences": "user_id",
+    "usage_events": "id",
+}
+_MIGRATION_BATCH_SIZE = 250
+
+
+def _migration_value(value: Any) -> Any:
+    from datetime import date, datetime
+    from decimal import Decimal
+
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, dict):
+        return {str(k): _migration_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_migration_value(v) for v in value]
+    return value
+
+
+@app.post("/api/internal/migration-export")
+async def migration_export(request: Request) -> dict[str, Any]:
+    expected = os.getenv("AI_HUB_MIGRATION_TOKEN", "").strip()
+    supplied = request.headers.get("x-ai-hub-migration-token", "")
+    if not expected or len(expected) != 64 or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not _database_url():
+        raise HTTPException(status_code=503, detail="Source database is not configured.")
+    bridge_url = os.getenv("AI_HUB_MIGRATION_URL", "").strip()
+    bridge_key = os.getenv("AI_HUB_MIGRATION_ANON_KEY", "").strip()
+    if not bridge_url.startswith("https://") or not bridge_key:
+        raise HTTPException(status_code=503, detail="Migration bridge is not configured.")
+
+    import uuid
+
+    migration_id = str(uuid.uuid4())
+    engine = _engine()
+    try:
+        with engine.connect() as connection:
+            expected_counts = {
+                table: int(connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one())
+                for table in _MIGRATION_TABLES
+            }
+
+        headers = {
+            "Authorization": f"Bearer {bridge_key}",
+            "apikey": bridge_key,
+            "x-migration-token": expected,
+            "Content-Type": "application/json",
+        }
+        timeout = httpx.Timeout(600.0, connect=15.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            async def bridge(action: str, payload: dict[str, Any]) -> dict[str, Any]:
+                response = await client.post(
+                    bridge_url, headers=headers,
+                    json={"action": action, "migration_id": migration_id, **payload},
+                )
+                if response.status_code != 200:
+                    raise RuntimeError(f"Migration bridge {action} failed with HTTP {response.status_code}")
+                data = response.json()
+                if not isinstance(data, dict):
+                    raise RuntimeError("Migration bridge returned an invalid response")
+                return data
+
+            await bridge("begin", {"expected_counts": expected_counts})
+            staged: dict[str, int] = {}
+            for table, primary_key in _MIGRATION_TABLES.items():
+                offset = 0
+                while True:
+                    with engine.connect() as connection:
+                        result = connection.execute(
+                            text(f"SELECT * FROM {table} ORDER BY {primary_key} LIMIT :batch_size OFFSET :offset"),
+                            {"batch_size": _MIGRATION_BATCH_SIZE, "offset": offset},
+                        )
+                        rows = [
+                            {key: _migration_value(value) for key, value in row._mapping.items()}
+                            for row in result
+                        ]
+                    if not rows:
+                        break
+                    accepted = await bridge("stage", {
+                        "table": table, "start_index": offset, "rows": rows,
+                    })
+                    if accepted.get("accepted") != len(rows):
+                        raise RuntimeError(f"Staging count mismatch for {table}")
+                    offset += len(rows)
+                staged[table] = offset
+                if offset != expected_counts[table]:
+                    raise RuntimeError(f"Source count changed while exporting {table}")
+
+            committed = await bridge("commit", {})
+            verified = committed.get("counts")
+            if verified != expected_counts:
+                raise RuntimeError("Destination verification did not match the source inventory")
+            await bridge("finish", {})
+            return {"ok": True, "migration_id": migration_id, "counts": verified}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # Do not expose source rows, credentials, or database details in the HTTP response.
+        raise HTTPException(status_code=502, detail="Migration did not complete; source data was not confirmed as transferred.") from exc
