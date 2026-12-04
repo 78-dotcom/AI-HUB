@@ -54,7 +54,7 @@ This is classical simulation of quantum amplitudes, not a physical QPU. No hardw
 - PR #46's GitHub Actions tests, quantum simulator/API tests and compile checks passed before merge.
 - Render deployed commit `37f593a5c583e7cb73bbf01795423773495a10eb`; build and deploy both succeeded, application startup completed, and the root route returned HTTP 200.
 - Application startup confirmed a Supabase archive connection. The prediction, odds-snapshot and settlement archive counts were all zero at the last startup check.
-- The latest live Render smoke and benchmark workflows were skipped, not passed. Endpoint-level live checks for `/health`, `/api/status` and `/api/quantum/self-test` remain outstanding for the current deployment.
+- The latest deployment's live smoke workflow is opt-in (workflow dispatch or a `[live-smoke]` commit tag); earlier smoke and benchmark jobs were skipped, not passed. The tagged smoke run is being triggered separately to verify `/health`, `/api/status`, `/api/quantum/self-test`, `/api/quantum/dual-backend` and `/api/quantum/simulate` against the live service.
 - No D-Wave or IBM hardware job has been submitted. Local QAOA is an ideal classical state-vector emulation.
 
 Probability provenance is an auditable operator-supplied declaration, not independent proof that a model is genuinely calibrated. The service must still verify calibration artifacts and run chronological out-of-sample backtests before promotion. Paper mode remains mandatory.
