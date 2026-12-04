@@ -22,7 +22,7 @@ The API currently supports NHL, NBA, KHL, major football and tennis. NFL, volley
 
 `max_picks` is a ceiling, not a required number of bets. The hybrid layer evaluates every feasible portfolio size from zero through the requested cap, including the empty portfolio. If every non-empty portfolio has worse risk-adjusted objective than passing, it returns `NO_BET`.
 
-For the bounded hybrid request (maximum 12 candidates), exact classical enumeration chooses the final portfolio. Classical simulated annealing and local state-vector QAOA then cross-check the same QUBO at the chosen cardinality. Approximate solver votes cannot overrule the exact optimum. Candidate variance must be supplied explicitly and must be positive; missing risk data is not silently treated as zero.
+For the bounded hybrid request (maximum 12 candidates), exact classical enumeration chooses the final portfolio. Classical simulated annealing and local state-vector QAOA then cross-check the same QUBO at the chosen cardinality. Approximate solver outputs cannot overrule the exact optimum. Candidate variance must be supplied explicitly and must be positive; missing risk data is not silently treated as zero.
 
 **Important:** the 0–100 diagnostic score is not a win probability. Probability inputs are not invented or altered by QAOA. The current service does not automatically collect last-10-game features, lineups, injuries, confirmed NHL goalies or bookmaker prices. Inputs must be supplied from verified, permitted sources and probability models must be calibrated out of sample.
 
