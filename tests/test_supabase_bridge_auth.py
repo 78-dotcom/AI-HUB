@@ -55,7 +55,7 @@ class SupabaseBridgeAuthTests(unittest.TestCase):
         self.database_disabled.start()
         self.bridge = patch.object(accounts, "_bridge_call", side_effect=bridge)
         self.bridge.start()
-        self.client = TestClient(web_app.app)
+        self.client = TestClient(web_app.app, base_url="https://testserver")
 
     def tearDown(self):
         self.client.close()
