@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import DateTime, ForeignKey, JSON, Numeric, String, Text, select, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from accounts import Base, _db, account_user
+from accounts import Base, _bridge_call, _bridge_configured, _db, account_user
 
 router = APIRouter(prefix="/api", tags=["account data"])
 
@@ -78,6 +78,8 @@ def _require_account(request: Request) -> dict[str, str]:
 @router.get("/conversations")
 async def list_conversations(request: Request) -> dict[str, list[dict[str, Any]]]:
     user = _require_account(request)
+    if _bridge_configured():
+        return _bridge_call("list_conversations", user_id=user["id"])
     with _db() as db:
         rows = db.execute(
             select(Conversation).where(
@@ -109,6 +111,8 @@ async def list_conversations(request: Request) -> dict[str, list[dict[str, Any]]
 @router.get("/conversations/{conversation_id}")
 async def get_conversation(conversation_id: str, request: Request) -> dict[str, Any]:
     user = _require_account(request)
+    if _bridge_configured():
+        return _bridge_call("get_conversation", user_id=user["id"], conversation_id=conversation_id)
     with _db() as db:
         row = db.execute(select(Conversation).where(
             Conversation.id == conversation_id, Conversation.user_id == user["id"],
@@ -127,6 +131,8 @@ async def get_conversation(conversation_id: str, request: Request) -> dict[str, 
 @router.get("/preferences")
 async def get_preferences(request: Request) -> dict[str, Any]:
     user = _require_account(request)
+    if _bridge_configured():
+        return _bridge_call("get_preferences", user_id=user["id"])
     with _db() as db:
         row = db.get(UserPreference, user["id"])
         if not row:
@@ -138,6 +144,14 @@ async def get_preferences(request: Request) -> dict[str, Any]:
 @router.put("/preferences")
 async def update_preferences(body: PreferencesUpdate, request: Request) -> dict[str, Any]:
     user = _require_account(request)
+    if _bridge_configured():
+        return _bridge_call(
+            "upsert_preferences",
+            user_id=user["id"],
+            language=body.language,
+            preferred_model=body.preferred_model,
+            preferences=body.preferences,
+        )
     with _db() as db:
         row = db.get(UserPreference, user["id"])
         if row is None:
@@ -154,6 +168,8 @@ async def update_preferences(body: PreferencesUpdate, request: Request) -> dict[
 @router.get("/usage")
 async def get_usage(request: Request) -> dict[str, Any]:
     user = _require_account(request)
+    if _bridge_configured():
+        return _bridge_call("get_usage", user_id=user["id"])
     with _db() as db:
         rows = db.execute(
             select(
@@ -192,6 +208,24 @@ def persist_chat(request: Request, conversation_id: str | None, model_key: str,
     usage = usage or {}
     input_tokens = max(0, int(usage.get("prompt_tokens") or 0))
     output_tokens = max(0, int(usage.get("completion_tokens") or 0))
+    if _bridge_configured():
+        result = _bridge_call(
+            "persist_chat",
+            user_id=user["id"],
+            conversation_id=conversation_id,
+            new_conversation_id=secrets.token_hex(16),
+            model_key=model_key,
+            provider_id=provider_id,
+            model_id=model_id,
+            last_user=last_user,
+            answer=answer,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            user_message_id=secrets.token_hex(16),
+            assistant_message_id=secrets.token_hex(16),
+            usage_id=secrets.token_hex(16),
+        )
+        return result["conversation_id"]
     with _db() as db:
         row = None
         if conversation_id:
