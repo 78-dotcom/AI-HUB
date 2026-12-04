@@ -46,6 +46,23 @@ def _nine_inning_runs(starter_mean: float, bullpen_mean: float,
     )
 
 
+def _play_extra_inning(
+    home: int, away: int, home_rate: float, away_rate: float,
+    rng: random.Random,
+) -> tuple[int, int, str | None]:
+    """Play the top and bottom halves, including a walk-off cap."""
+    away += _poisson(away_rate, rng)
+    home_runs = _poisson(home_rate, rng)
+    if home + home_runs > away:
+        # The home team stops batting as soon as it takes the lead.
+        home = away + 1
+        return home, away, "home"
+    home += home_runs
+    if away > home:
+        return home, away, "away"
+    return home, away, None
+
+
 def simulate_mlb(
     home_runs_vs_opponent_starter: float,
     home_runs_vs_opponent_bullpen: float,
@@ -86,8 +103,9 @@ def simulate_mlb(
         innings = 0
         while home == away:
             innings += 1
-            home += _poisson(he, rng)
-            away += _poisson(ae, rng)
+            home, away, winner = _play_extra_inning(home, away, he, ae, rng)
+            if winner is not None:
+                break
             # Guard only against pathological RNG/input combinations.
             if innings >= 1000 and home == away:
                 if rng.random() < 0.5:
