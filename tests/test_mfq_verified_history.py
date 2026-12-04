@@ -83,9 +83,13 @@ class VerifiedHistoryTests(unittest.TestCase):
 
     def test_accepts_nfl_and_ncaa_sport_labels(self):
         for sport in ("NFL", "NCAA_FOOTBALL"):
-            sample = row("2026-11-01", sport=sport)
+            key = f"{sport}:TEAM:ALPHA"
+            sample = row(
+                "2026-11-01", key=key, sport=sport,
+                canonical_event_key=f"{sport}:2026-11-01:A:B",
+            )
             result = history.build_verified_participant_histories(
-                [sample], sport, "2026-12-01", ["NBA:TEAM:ALPHA"]
+                [sample], sport, "2026-12-01", [key]
             )
             self.assertEqual(result["sport"], sport)
 
