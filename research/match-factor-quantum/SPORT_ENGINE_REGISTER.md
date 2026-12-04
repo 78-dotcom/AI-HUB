@@ -12,7 +12,7 @@ walk-forward calibration against genuinely archived pre-match predictions.
 | KHL | Low-score history and Poisson score Monte Carlo prototype | Rights-cleared KHL feed, confirmed goalies, special teams, roster availability, schedule/travel and league-specific calibration |
 | NBA | Separate score Monte Carlo prototype (sport_models.py) | Licensed stats, pace/possessions, opponent-adjusted offense/defense, player minutes/availability, rest/travel, lineup effects and calibration |
 | Tennis | Serve-point Monte Carlo prototype (sport_models.py) | Rights-cleared point/match data, surface-specific serve/return, opponent quality, fatigue, injury and format-specific calibration |
-| American football (NFL/NCAA) | Shared last-20 participant history only | Separate NFL/NCAA-aware scoring model, play efficiency, quarterback/player availability, down/red-zone/special-teams features, league/competition calibration |
+| American football (NFL/NCAA) | Event-based scoring Monte Carlo prototype (`american_football.py`): safeties, field goals, touchdowns and PAT success are modeled as separate inputs; league label is explicit | Independently calibrated NFL/NCAA event rates, opponent-adjusted drive/play efficiency, quarterback/player availability, down/red-zone/special-teams features, league-specific overtime and chronological calibration |
 | Volleyball | Shared last-20 participant history only | Set/point-level licensed data, rotation/lineup availability, side-out and break-point strength, competition format and calibration |
 | MLB | Shared last-20 participant history only | Licensed pitch/batter data, starting pitchers, bullpen availability, batting order, park/weather context and run-distribution calibration |
 
