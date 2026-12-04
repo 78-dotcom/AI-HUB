@@ -20,7 +20,7 @@ jobs:
         run: python -m unittest discover -s tests -p "test_mfq_features.py" -v
       - name: Test eight-sport ingestion registry and permissions
         run: python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
-      - name: Test three-independent-source verification
+      - name: Test two-independent-source verification
         run: python -m unittest discover -s tests -p "test_mfq_source_audit.py" -v
       - name: Test NBA and tennis models
         run: python -m unittest discover -s tests -p "test_mfq_sport_models.py" -v
