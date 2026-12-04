@@ -42,7 +42,7 @@ class VerifiedDataTests(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
 
-    def test_reads_only_verified_view_and_sets_schema_profile(self):
+    def test_reads_verified_history_through_server_only_rpc(self):
         seen = {}
         def fake_open(request, timeout):
             seen["url"] = request.full_url
