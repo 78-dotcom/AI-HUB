@@ -131,7 +131,7 @@ def main() -> None:
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
-    if report["score_conflicts"] or report["ambiguous_identities"]:
+    if report["score_conflicts"] or report["ambiguous_identities"] or report["unmatched_openligadb_rows"]:
         raise SystemExit(2)
 
 
