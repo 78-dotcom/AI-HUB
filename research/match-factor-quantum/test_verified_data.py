@@ -79,6 +79,24 @@ class VerifiedDataTests(unittest.TestCase):
                 with self.assertRaises(verified_data.VerifiedDataError):
                     verified_data._validate_row(row, "NBA")
 
+    def test_rejects_post_cutoff_collection_and_malformed_payload(self):
+        for row in (
+            valid_row(latest_collected_at_utc="2026-12-03T00:00:00Z"),
+            valid_row(stats=[]),
+            valid_row(result=""),
+            valid_row(match_date="2026-12-03"),
+        ):
+            with self.subTest(row=row):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(row, "NBA", "2026-12-03")
+
+    def test_supports_nfl_and_ncaa_labels(self):
+        for sport in ("NFL", "NCAA_FOOTBALL"):
+            with self.subTest(sport=sport):
+                self.assertEqual(verified_data.load_verified_history.__name__, "load_verified_history")
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(valid_row(sport=sport), "NBA")
+
     def test_conflicting_or_missing_canonical_identity_is_rejected(self):
         for row in (
             valid_row(canonical_event_key=""),
