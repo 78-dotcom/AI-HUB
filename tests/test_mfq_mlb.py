@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 MODULE = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum" / "mlb.py"
 spec = importlib.util.spec_from_file_location("mfq_mlb", MODULE)
@@ -41,6 +42,21 @@ class MLBModelTests(unittest.TestCase):
             result["probabilities"]["home_win"] + result["probabilities"]["away_win"],
             1.0, places=5,
         )
+
+    def test_extra_inning_away_lead_is_preserved_after_bottom_half(self):
+        with patch.object(mlb, "_poisson", side_effect=[2, 1]):
+            home, away, winner = mlb._play_extra_inning(3, 3, 0.5, 0.5, None)
+        self.assertEqual((home, away, winner), (4, 5, "away"))
+
+    def test_extra_inning_walkoff_stops_at_one_run_lead(self):
+        with patch.object(mlb, "_poisson", side_effect=[0, 5]):
+            home, away, winner = mlb._play_extra_inning(3, 3, 0.5, 0.5, None)
+        self.assertEqual((home, away, winner), (4, 3, "home"))
+
+    def test_extra_inning_tie_continues_to_next_inning(self):
+        with patch.object(mlb, "_poisson", side_effect=[1, 1]):
+            home, away, winner = mlb._play_extra_inning(3, 3, 0.5, 0.5, None)
+        self.assertEqual((home, away, winner), (4, 4, None))
 
     def test_rejects_negative_run_mean(self):
         with self.assertRaises(ValueError):
