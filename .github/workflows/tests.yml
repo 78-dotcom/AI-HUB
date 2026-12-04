@@ -25,5 +25,9 @@ jobs:
           python -m unittest discover -s tests -p "test_mfq_team_history.py" -v
           python -m unittest discover -s tests -p "test_mfq_features.py" -v
           python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
+          python -m unittest discover -s tests -p "test_mfq_sport_models.py" -v
+          python -m unittest discover -s tests -p "test_mfq_american_football.py" -v
+          python -m unittest discover -s tests -p "test_mfq_mlb.py" -v
+          python -m unittest discover -s tests -p "test_mfq_volleyball.py" -v
       - name: Run test suite
         run: python -m unittest discover -s tests -v
