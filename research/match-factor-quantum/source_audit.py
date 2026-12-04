@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-MIN_INDEPENDENT_SOURCES = 2
+MIN_INDEPENDENT_SOURCES = 3
 REQUIRED_COLUMNS = {
     "event_key", "fact_key", "fact_value", "source_name",
     "source_url", "retrieved_at_utc",
