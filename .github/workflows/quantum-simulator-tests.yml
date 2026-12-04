@@ -154,10 +154,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Fetch current Bundesliga season from OpenLigaDB (single API request)
-        run: |
-          python research/match-factor-quantum/openligadb_ingest.py \
-            --league bl1 --season 2026 --db /tmp/openligadb_bl1_2026.sqlite
+      - name: Reuse the existing one-request OpenLigaDB staging snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: openligadb-bl1-2026-27-pilot
+          path: /tmp/openligadb-pilot
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 47447979117
       - name: Fetch current-season OpenFootball dataset
         run: |
           curl --fail --silent --show-error --location --retry 3 \
@@ -166,7 +170,7 @@ jobs:
       - name: Reconcile completed scores and scheduled fixtures
         run: |
           python research/match-factor-quantum/reconcile_openligadb_openfootball.py \
-            --sqlite /tmp/openligadb_bl1_2026.sqlite \
+            --sqlite /tmp/openligadb-pilot/openligadb_bl1_2026.sqlite \
             --openfootball-json /tmp/openfootball_de1_2026_27.json \
             --output /tmp/openligadb_openfootball_2026_27_report.json
       - name: Upload current-season pilot evidence
