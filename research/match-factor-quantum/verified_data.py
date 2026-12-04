@@ -1,4 +1,4 @@
-"""Fail-closed reader for three-owner verified Match-Factor score history.
+"""Fail-closed reader for two-owner verified Match-Factor score history.
 
 The server-only RPC reads mfq.verified_score_history, backed by final-score
 facts corroborated by independent owner groups. Single-source stats, xG,
@@ -62,15 +62,15 @@ def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
         owner_count = int(row["independent_owner_count"])
     except (TypeError, ValueError) as exc:
         raise VerifiedDataError("Invalid independent_owner_count.") from exc
-    if owner_count < 3:
-        raise VerifiedDataError("Row does not have three independent owners.")
+    if owner_count < 2:
+        raise VerifiedDataError("Row does not have two independent owners.")
     sources = row["corroborating_sources"]
     if (
         not isinstance(sources, list)
         or any(not isinstance(source, str) or not source.strip() for source in sources)
-        or len({source.strip().casefold() for source in sources}) < 3
+        or len({source.strip().casefold() for source in sources}) < 2
     ):
-        raise VerifiedDataError("Row lacks three distinct corroborating source names.")
+        raise VerifiedDataError("Row lacks two distinct corroborating source names.")
     if not str(row["canonical_event_key"] or "").strip():
         raise VerifiedDataError("Missing canonical_event_key.")
     if not str(row["canonical_entity_key"] or "").strip():
