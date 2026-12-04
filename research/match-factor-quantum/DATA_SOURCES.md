@@ -22,7 +22,7 @@
 
 ## Mandatory fact verification
 
-Every fact used by a feature, model, backtest or published pick must be corroborated by at least two independent upstream owner groups. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement or fewer than two independent confirmations blocks the fact from model use. See [TWO_SOURCE_VERIFICATION.md](TWO_SOURCE_VERIFICATION.md). Existing one-source and two-source history rows are not grandfathered into the verified set.
+Every fact used by a feature, model, backtest or published pick must be corroborated by at least **three independent upstream owner groups**. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement or fewer than three independent confirmations blocks the fact from model use. See [THREE_SOURCE_VERIFICATION.md](THREE_SOURCE_VERIFICATION.md). Existing one-source and two-source records are not grandfathered into the verified set.
 
 ## Verified references
 
@@ -278,7 +278,7 @@ train on, or use data in a public or commercial betting product.
 - **LiveScores Football Results Archive** is disabled. Its published terms restrict use to domestic/private purposes, require a licence for commercial/business reuse, and prohibit data mining, robots or similar extraction methods. Terms: https://www.livescores.com/terms/.
 - **PlayerWON NHL Game Log** is disabled pending row-level provenance. PlayerWON permits commercial analysis of PlayerWON-created datasets, but its terms explicitly do not grant rights to underlying third-party materials; see https://www.playerwon.ca/data-use/. The current stored rows do not preserve enough provenance to distinguish those categories.
 - **Silasporta KHL Schedule Archive**, **TennisExplorer Results Archive**, and **Volleyball.it Results Archive** are disabled pending source-specific rights and provenance review.
-- Current registry snapshot: 19 of 89 source records mapped to 13 owner groups; 16 mapped source records remain enabled. These are source-owner mappings, not proof that any event has two-source corroboration.
+- Current registry snapshot: 19 of 89 source records mapped to 13 owner groups; 16 mapped source records remain enabled. These are source-owner mappings, not proof that any event has three-source corroboration.
 
 
 
@@ -307,11 +307,11 @@ train on, or use data in a public or commercial betting product.
 - A one-request OpenLigaDB pull returned **306 finished Bundesliga fixtures** for season 2025/26. The source payload was preserved in the private GitHub Actions staging artifact (run `47446218488`, artifact `15900745218`, 7-day retention at the time of creation); SHA-256: `abc7e9ca7be460232aa9a83905e6fd6d23b8151f778671a610523316e9e54876`.
 - The same-season OpenFootball `2025-26/de.1.json` dataset contains 306 fixture identities, but only 294 fixtures have a full-time score. Reconciliation matched **306/306 fixture identities**, **294/294 available full-time scores**, with **zero score conflicts**, zero ambiguous identities and zero unmatched OpenLigaDB fixtures. Twelve OpenLigaDB results remain uncorroborated because OpenFootball has no score for those fixtures.
 - OpenLigaDB and OpenFootball are mapped to separate upstream owner groups (`openligadb_project` and `openfootball_project`). OpenFootball documents a volunteer-maintained Football.TXT source process and points to official Bundesliga references; OpenLigaDB documents user-entered records and no editorial review. No shared upstream feed was identified in the reviewed project documentation. Keep this provenance rationale under review; if evidence of a shared upstream provider appears, collapse the owner groups and revoke affected verification.
-- The 294 exact-overlap final scores were inserted into `mfq.research_observations` under `fact_type=final_score_after_90`, with two source observations per event. `mfq.verified_research_facts` now exposes **294 verified score facts** with exactly two independent owner groups. These are verified score facts, not verified xG, shots, lineups, player statistics or odds.
-- `mfq.verified_score_history` exposes **588 team-event rows across 18 teams** by joining those verified score facts to OpenFootball's team identity rows. It explicitly emits score-only metadata and marks lineups unverified; it does not carry forward single-source stats as verified.
+- The 294 exact-overlap final scores were inserted into `mfq.research_observations` under `fact_type=final_score_after_90`, with two source observations per event. They were briefly exposed by the former two-owner view, but the three-owner migration now excludes all 294: two owners are insufficient. They remain candidate corroborations only, not verified facts. They do not verify xG, shots, lineups, player statistics or odds.
+- `mfq.verified_score_history` previously exposed 588 two-owner team-event rows across 18 teams. The three-owner migration now excludes them all; no such row is verified. It explicitly emits score-only metadata and marks lineups unverified; it does not carry forward single-source stats as verified.
 - Point-in-time guard remains strict: both source observations were collected on 2026-12-04, so they are usable only for target dates after that collection cutoff. They must not be used to backtest predictions dated before collection.
 - **Freshness warning:** the 2025/26 season data ends on 2026-05-16. As of 2026-12-05, that is stale for current form. The participant-history builder now reports `history_stale` and `ready_for_prediction`; a sample can have 20 matches and still be blocked from prediction when the latest verified match is too old. The current 2026/27 season must be reconciled before using this pilot for live predictions.
-- The API reader now uses the score-only verified view. A Bundesliga participant query for FC Bayern returns 34 verified matches through 2026-05-16; it is correctly marked stale for a 2026-12-05 target date. No live prediction is authorized from this stale sample.
+- The API reader now uses the three-owner score-only verified view. After the threshold was restored, the 294 two-owner facts and 588 derived team-event rows no longer qualify; the verified view returns zero rows. No live prediction is authorized from this pilot.
 
 
 ## Current-season freshness follow-up
