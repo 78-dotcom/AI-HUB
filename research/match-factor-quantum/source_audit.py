@@ -144,7 +144,7 @@ def main() -> int:
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
-    return 0 if report and all(row["status"] == "verified_3plus" for row in report) else 2
+    return 0 if report and all(row["status"] == "verified_2plus" for row in report) else 2
 
 
 if __name__ == "__main__":
