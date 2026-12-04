@@ -118,8 +118,8 @@ def reconcile(sqlite_path: str | Path, openfootball_path: str | Path) -> dict[st
         "matched_without_score": missing,
         "ambiguous_identities": ambiguous,
         "unmatched_openligadb_rows": len(unmatched),
-        "unmatched_examples": unmatched[:20],
-        "conflict_examples": conflict_rows[:20],
+        "unmatched_examples": unmatched[:100],
+        "conflict_examples": conflict_rows[:100],
         "verified_rows_promoted": 0,
         "status": "candidate_only_manual_owner_provenance_review_required",
     }
