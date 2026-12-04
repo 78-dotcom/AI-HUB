@@ -108,8 +108,7 @@ def build_team_history(events: list[dict], target_event_id: str, n: int = 20) ->
     for participant in (home, away):
         all_games = appearances[participant]
         selected = all_games[-n:]
-        selected_ids = {game["event_id"] for game in selected}
-        for index, game in enumerate(selected):
+        for game in selected:
             position = all_games.index(game)
             previous = all_games[position - 1] if position > 0 else None
             previous_dt = parse_dt(previous["date_utc"]) if previous else None
