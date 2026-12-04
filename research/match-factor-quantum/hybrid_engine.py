@@ -33,6 +33,10 @@ class ProbabilityProvenance(BaseModel):
     model_version: str = Field(min_length=1, max_length=80)
     calibration_method: str = Field(min_length=1, max_length=80)
     calibration_sample_size: int = Field(ge=100)
+    validation_market: str = Field(min_length=1, max_length=80)
+    calibration_artifact_sha256: str = Field(pattern=r"^[a-fA-F0-9]{64}$")
+    validation_brier_score: float = Field(ge=0, le=1)
+    validation_log_loss: float = Field(gt=0, le=10)
     validation_window_start_utc: datetime
     validation_window_end_utc: datetime
     calibrated_at_utc: datetime
@@ -126,8 +130,8 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
             "probability_gate": "READY" if probability_ready else "INCOMPLETE",
             "probability_gate_reason": (
-                "Calibration provenance supplied" if probability_ready
-                else "Missing source, model version, method, 100+ validation samples or validation window"
+                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
+                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
             ),
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
@@ -259,9 +263,9 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         "eligible_count": len(eligible),
         "requested_max_picks": request.max_picks,
         "effective_max_picks": effective_picks,
-        "classical_probability_source": "caller-supplied calibrated sport/market probability; unchanged by QAOA",
+        "classical_probability_source": "operator-supplied probability with declared calibration artifact metadata; independent artifact verification is not performed by this service; unchanged by QAOA",
         "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
-        "classical_value_gate": "complete six-factor evidence AND calibrated-probability provenance AND positive conservative EV required",
+        "classical_value_gate": "complete six-factor evidence AND declared calibration artifact metadata/metrics AND positive conservative EV required; independent artifact audit remains a release gate",
         "portfolio": selected_rows,
         "solver_comparison": {
             "exact_classical": exact,
