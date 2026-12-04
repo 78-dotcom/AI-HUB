@@ -163,6 +163,9 @@ def load_verified_participant_histories(
     n: int = 20,
 ) -> dict[str, Any]:
     """Load verified Supabase rows and build independent participant samples."""
+    selected_keys = list(dict.fromkeys(str(key).strip() for key in entity_keys))
+    if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
+        raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
     adapter = _load_verified_data_adapter()
-    rows = adapter.load_verified_history(sport, before_date)
-    return build_verified_participant_histories(rows, sport, before_date, entity_keys, n=n)
+    rows = adapter.load_verified_history(sport, before_date, entity_keys=selected_keys)
+    return build_verified_participant_histories(rows, sport, before_date, selected_keys, n=n)
