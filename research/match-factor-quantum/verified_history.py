@@ -42,6 +42,16 @@ def build_verified_participant_histories(
     for row in rows:
         if not isinstance(row, dict):
             raise VerifiedHistoryError("Verified history contains a non-object row.")
+        required_fields = {
+            "sport", "match_date", "match_id", "entity_type", "entity_name",
+            "opponent_name", "result", "score", "stats", "lineup_context",
+            "latest_collected_at_utc", "canonical_event_key",
+            "canonical_entity_key", "independent_owner_count",
+            "corroborating_sources",
+        }
+        missing = required_fields - set(row)
+        if missing:
+            raise VerifiedHistoryError(f"Verified history row is missing fields: {sorted(missing)}")
         if str(row.get("sport", "")).upper() != sport:
             raise VerifiedHistoryError("Verified history contains a row for another sport.")
         try:
@@ -59,8 +69,21 @@ def build_verified_participant_histories(
         except (TypeError, ValueError) as exc:
             raise VerifiedHistoryError("Invalid independent_owner_count.") from exc
         sources = row.get("corroborating_sources")
-        if owner_count < 2 or not isinstance(sources, list) or len(set(sources)) < 2:
+        if (
+            owner_count < 2
+            or not isinstance(sources, list)
+            or any(not isinstance(source, str) or not source.strip() for source in sources)
+            or len({source.strip().casefold() for source in sources}) < 2
+        ):
             raise VerifiedHistoryError("History row lacks two independent corroborating sources.")
+        if row.get("entity_type") not in {"team", "player"}:
+            raise VerifiedHistoryError("Verified history has an unsupported entity_type.")
+        if any(not str(row.get(field) or "").strip() for field in ("entity_name", "opponent_name", "result", "score")):
+            raise VerifiedHistoryError("Verified history is missing participant or completed-result data.")
+        if not isinstance(row.get("stats"), dict) or not isinstance(row.get("lineup_context"), dict):
+            raise VerifiedHistoryError("Verified history stats and lineup_context must be JSON objects.")
+        if not str(row.get("latest_collected_at_utc") or "").strip():
+            raise VerifiedHistoryError("Verified history is missing its collection timestamp.")
         if entity_key not in grouped:
             continue
 
