@@ -42,6 +42,7 @@ begin
   from mfq.verified_entity_match_history v
   where v.sport = upper(btrim(p_sport))
     and v.match_date < p_before_date
+    and v.latest_collected_at_utc < (p_before_date::timestamp at time zone 'UTC')
   order by v.match_date asc, v.canonical_event_key asc, v.canonical_entity_key asc;
 end;
 $function$;
