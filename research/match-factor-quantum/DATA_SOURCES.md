@@ -270,3 +270,13 @@ recorded in each raw row. The importer cannot independently validate a legal
 license, so a human must verify the underlying terms before marking any right
 as yes. Free endpoint access is not a license to automate collection, store,
 train on, or use data in a public or commercial betting product.
+
+
+## Source-owner and rights review update (2026-12-05)
+
+- **OpenFootball football.json** is mapped to the separate `openfootball_project` owner group after review of its official CC0-1.0 repository license. The mapping applies only to the OpenFootball dataset; the dataset is results/fixtures-only, and CC0 does not clear unrelated third-party materials. It remains one independent owner group and cannot verify itself.
+- **LiveScores Football Results Archive** is disabled. Its published terms restrict use to domestic/private purposes, require a licence for commercial/business reuse, and prohibit data mining, robots or similar extraction methods.
+- **PlayerWON NHL Game Log** is disabled pending row-level provenance. PlayerWON permits commercial analysis of PlayerWON-created datasets, but its terms explicitly do not grant rights to underlying third-party materials; the current stored rows do not preserve enough provenance to distinguish those categories.
+- **Silasporta KHL Schedule Archive**, **TennisExplorer Results Archive**, and **Volleyball.it Results Archive** are disabled pending source-specific rights and provenance review.
+- Current registry snapshot: 19 of 89 source records mapped to 13 owner groups; 16 mapped source records remain enabled. These are source-owner mappings, not proof that any event has two-source corroboration.
+
