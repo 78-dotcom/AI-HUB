@@ -13,7 +13,7 @@ SPEC.loader.exec_module(history)
 
 def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
     value = {
-        "sport": "NBA", "match_date": day, "canonical_entity_key": key,
+        "sport": "NBA", "competition": "NBA", "match_date": day, "canonical_entity_key": key,
         "canonical_event_key": event or f"NBA:{day}:A:B",
         "match_id": event or day, "entity_type": "team",
         "entity_name": "Alpha", "opponent_name": "Beta",
