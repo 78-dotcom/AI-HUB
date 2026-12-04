@@ -91,9 +91,12 @@ def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
         cutoff = date.fromisoformat(before_date)
         if event_date >= cutoff:
             raise VerifiedDataError("Verified row is not strictly before the target date.")
-        collected = datetime.fromisoformat(
-            str(row["latest_collected_at_utc"]).replace("Z", "+00:00")
-        )
+        try:
+            collected = datetime.fromisoformat(
+                str(row["latest_collected_at_utc"]).replace("Z", "+00:00")
+            )
+        except (TypeError, ValueError) as exc:
+            raise VerifiedDataError("Verified row has an invalid collection timestamp.") from exc
         if collected.tzinfo is None:
             raise VerifiedDataError("Collection timestamps must include a timezone.")
         cutoff_utc = datetime.combine(cutoff, time.min, tzinfo=timezone.utc)
