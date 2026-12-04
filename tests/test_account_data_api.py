@@ -16,6 +16,8 @@ class AccountDataApiTests(unittest.TestCase):
             "RENDER": "",
         }, clear=False)
         self.env.start()
+        self.test_db_fallback = patch.object(accounts, "_database_url", return_value=os.environ["DATABASE_URL"])
+        self.test_db_fallback.start()
         accounts._engines.clear()
         self.client = TestClient(web_app.app)
         response = self.client.post("/api/auth/register", json={
@@ -30,6 +32,7 @@ class AccountDataApiTests(unittest.TestCase):
         for engine in accounts._engines.values():
             engine.dispose()
         accounts._engines.clear()
+        self.test_db_fallback.stop()
         self.env.stop()
 
     def test_preferences_are_saved_and_returned(self):
