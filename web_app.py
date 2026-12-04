@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import time
@@ -17,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from accounts import _database_url, _engine, account_user, revoke_account_session, router as accounts_router
+from accounts import _bridge_call, _bridge_configured, _database_url, _engine, account_user, revoke_account_session, router as accounts_router
 from conversations import persist_chat, router as conversations_router
 from web.match_factor_api import router as match_factor_router
 
@@ -34,10 +35,23 @@ LOGIN_MAX_FAILURES = 5
 _login_failures: dict[str, list[float]] = {}
 
 app = FastAPI(title="AI HUB", version="0.2.0")
+logger = logging.getLogger("aihub")
 app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(match_factor_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
+
+
+@app.on_event("startup")
+async def verify_supabase_bridge():
+    if not _bridge_configured():
+        logger.warning("Supabase account database bridge is not configured")
+        return
+    try:
+        result = _bridge_call("ping")
+        logger.info("Supabase account database bridge online; counts=%s", result.get("counts", {}))
+    except HTTPException as exc:
+        logger.error("Supabase account database bridge check failed; status=%s", exc.status_code)
 
 
 @app.middleware("http")
