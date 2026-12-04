@@ -33,7 +33,7 @@ This is the durable register for completed validation. Preserve a historical PAS
 | Portfolio solver comparison | PASSED (synthetic live smoke) | The same live smoke verified exact classical, classical simulated annealing and local QAOA statevector diagnostics on one candidate. Reported selected candidate: `live-smoke-nhl`. |
 | Probability model in smoke | INTEGRATION ONLY | `independent Poisson score Monte Carlo` was run on synthetic rates. This does not validate real-match probabilities. |
 | Real-match forecast quality / profitability | NOT VALIDATED | Synthetic smoke is integration coverage, not sports model accuracy or betting performance. |
-| Data rights / complete multi-sport feeds | NOT READY | Provider permissions and licensed coverage remain release blockers. |
+| Data rights / complete multi-sport feeds | NOT READY | Provider permissions and licensed coverage remain release blockers. Live API status currently advertises NHL, NBA, KHL, FOOTBALL and TENNIS only; NFL/NCAA, volleyball and MLB are not yet exposed by this service endpoint. |
 
 ## Live smoke report details
 
