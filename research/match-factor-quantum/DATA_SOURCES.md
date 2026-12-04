@@ -13,7 +13,7 @@
 | Volleyball | Normalized CSV import | Not source-cleared | Provider rights, competition coverage and match-stat fields must be verified |
 | MLB | Normalized CSV import | Not source-cleared | Provider rights and coverage must be verified |
 
-## Verified references
+## Mandatory fact verification\n\nEvery fact used by a feature, model, backtest or published pick must be corroborated by at least three independent upstream owner groups. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement or fewer than three independent confirmations blocks the fact from model use. See [THREE_SOURCE_VERIFICATION.md](THREE_SOURCE_VERIFICATION.md). Existing one-source and two-source history rows are not grandfathered into the verified set.\n\n## Verified references
 
 - NHL Terms of Service: https://www.nhl.com/info/terms-of-service. Section 2 prohibits unauthorized automated spidering, scraping or harvesting. The live NHL adapter is deliberately disabled until written permission covers the exact feed, automated collection, storage and intended use. The normalizer remains for records supplied under an independently verified license.
 - football-data.org v4: https://api.football-data.org/v4/matches?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD. Send X-Auth-Token. Docs: https://www.football-data.org/documentation/api and https://www.football-data.org/documentation/quickstart.
