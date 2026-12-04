@@ -1,0 +1,93 @@
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+import verified_data
+
+
+def valid_row(**changes):
+    row = {
+        "sport": "NBA", "competition": "NBA", "season": "2026",
+        "match_id": "provider-id", "match_date": "2026-12-01",
+        "entity_type": "team", "entity_name": "A", "opponent_name": "B",
+        "result": "W", "score": "110-100", "independent_owner_count": 3,
+        "corroborating_sources": ["src-a", "src-b", "src-c"],
+        "canonical_event_key": "NBA:2026-12-01:A:B",
+        "canonical_entity_key": "NBA:TEAM:A",
+    }
+    row.update(changes)
+    return row
+
+
+class Response:
+    def __init__(self, value):
+        self.value = value
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def read(self):
+        return json.dumps(self.value).encode()
+
+
+class VerifiedDataTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "SUPABASE_URL": "https://example.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "server-only-test-key",
+        })
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_reads_only_verified_view_and_sets_schema_profile(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["headers"] = {k.lower(): v for k, v in request.header_items()}
+            seen["timeout"] = timeout
+            return Response([valid_row()])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_history("NBA", "2026-12-03")
+        self.assertEqual(len(rows), 1)
+        self.assertIn("/rest/v1/verified_entity_match_history?", seen["url"])
+        self.assertEqual(seen["headers"]["accept-profile"], "mfq")
+        self.assertIn("match_date=lt.2026-12-03", seen["url"])
+        self.assertEqual(seen["timeout"], 25)
+
+    def test_missing_credentials_fails_closed(self):
+        with patch.dict(os.environ, {"SUPABASE_URL": "", "SUPABASE_SERVICE_ROLE_KEY": ""}):
+            with self.assertRaises(verified_data.VerifiedDataError):
+                verified_data.load_verified_history("NBA", "2026-12-03")
+
+    def test_one_or_two_sources_are_rejected(self):
+        for row in (
+            valid_row(independent_owner_count=1),
+            valid_row(independent_owner_count=2),
+            valid_row(corroborating_sources=["src-a", "src-a", "src-b"]),
+        ):
+            with self.subTest(row=row):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(row, "NBA")
+
+    def test_conflicting_or_missing_canonical_identity_is_rejected(self):
+        for row in (
+            valid_row(canonical_event_key=""),
+            valid_row(canonical_entity_key=None),
+            valid_row(sport="NHL"),
+        ):
+            with self.subTest(row=row):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(row, "NBA")
+
+    def test_no_silent_fallback_when_api_fails(self):
+        from urllib.error import HTTPError
+        def fail(*args, **kwargs):
+            raise HTTPError("https://example.supabase.co", 404, "schema not exposed", {}, None)
+        with patch.object(verified_data.urllib.request, "urlopen", fail):
+            with self.assertRaises(verified_data.VerifiedDataError):
+                verified_data.load_verified_history("NBA", "2026-12-03")
+
+
+if __name__ == "__main__":
+    unittest.main()
