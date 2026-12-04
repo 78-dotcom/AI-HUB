@@ -45,19 +45,21 @@ class VerifiedHistoryTests(unittest.TestCase):
         rows = [
             row(
                 f"2026-04-{day:02d}",
-                event=f"event-{day}",
+                key="FOOTBALL:TEAM:ALPHA",
+                event=f"FOOTBALL:event-{day}",
+                sport="FOOTBALL",
                 latest_collected_at_utc="2026-12-04T23:22:42Z",
             )
             for day in range(1, 21)
         ]
         result = history.build_verified_participant_histories(
-            rows, "FOOTBALL", "2026-12-05", ["NBA:TEAM:ALPHA"]
+            rows, "FOOTBALL", "2026-12-05", ["FOOTBALL:TEAM:ALPHA"]
         )
-        participant = result["participants"]["NBA:TEAM:ALPHA"]
+        participant = result["participants"]["FOOTBALL:TEAM:ALPHA"]
         self.assertTrue(participant["history_complete"])
         self.assertTrue(participant["history_stale"])
         self.assertFalse(participant["ready_for_prediction"])
-        self.assertEqual(participant["age_days"], 218)
+        self.assertEqual(participant["age_days"], 229)
         self.assertIn("freshness threshold", participant["data_warning"])
 
     def test_rejects_post_cutoff_or_unverified_rows(self):
