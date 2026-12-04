@@ -137,8 +137,17 @@ class SportsIntelligenceTests(unittest.TestCase):
                 "odds_movement": "https://one-source.example/odds",
             },
         }
-        with self.assertRaisesRegex(ValidationError, "two distinct source references"):
+        with self.assertRaisesRegex(ValidationError, "two distinct HTTPS source domains"):
             SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+
+        candidate["evidence_refs"]["statistics_form"] = "last-10 verified"
+        candidate["evidence_refs"]["odds_movement"] = "https://second-source.example/odds"
+        with self.assertRaisesRegex(ValidationError, "valid HTTPS URL"):
+            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+
+        candidate["evidence_refs"]["statistics_form"] = "https://second-source.example/stats"
+        validated = SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+        self.assertEqual(len(validated.candidates), 1)
 
 
 if __name__ == "__main__":

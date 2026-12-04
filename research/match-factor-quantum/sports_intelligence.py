@@ -33,22 +33,32 @@ class SportsIntelligenceCandidate(HybridCandidate):
                 "statistics_form", "lineups_injuries", "tactics_opponent",
                 "motivation_psychology", "fatigue_schedule", "odds_movement",
             )
-            refs = [
-                str(self.evidence_refs.get(name, "")).strip()
-                for name in required
-                if str(self.evidence_refs.get(name, "")).strip()
-            ]
-            if len(refs) == len(required):
-                hosts = {
-                    urlsplit(ref).netloc.lower()
-                    for ref in refs
-                    if urlsplit(ref).scheme in ("http", "https") and urlsplit(ref).netloc
-                }
-                distinct_refs = len(hosts) if hosts else len(set(refs))
-                if distinct_refs < 2:
-                    raise ValueError(
-                        "six-factor evidence must include at least two distinct source references"
-                    )
+            hosts = []
+            invalid_refs = []
+            for name in required:
+                reference = str(self.evidence_refs.get(name, "")).strip()
+                try:
+                    parsed = urlsplit(reference)
+                    scheme = parsed.scheme
+                    host = parsed.hostname
+                    has_credentials = parsed.username is not None or parsed.password is not None
+                except ValueError:
+                    scheme = ""
+                    host = None
+                    has_credentials = True
+                if scheme != "https" or not host or has_credentials:
+                    invalid_refs.append(name)
+                else:
+                    hosts.append(host.lower().removeprefix("www."))
+            if invalid_refs:
+                raise ValueError(
+                    "each six-factor evidence reference must be a valid HTTPS URL; "
+                    f"invalid factors: {', '.join(invalid_refs)}"
+                )
+            if len(set(hosts)) < 2:
+                raise ValueError(
+                    "six-factor evidence must include at least two distinct HTTPS source domains"
+                )
         if not self.market_odds:
             return self
         if not 2 <= len(self.market_odds) <= 10:
@@ -156,6 +166,8 @@ def create_sports_intelligence_router(slot: BoundedSemaphore) -> APIRouter:
                 "maximum_recommendations": 3,
                 "no_bet_is_valid": True,
                 "no_vig_method": "proportional_normalization",
+                "evidence_urls_require_https_and_two_distinct_domains": True,
+                "evidence_url_reachability_checked": False,
             }
             return result
         except (ValueError, KeyError, TypeError) as exc:
