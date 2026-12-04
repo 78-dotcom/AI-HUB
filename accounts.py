@@ -96,12 +96,8 @@ def _bridge_call(action: str, **payload):
 
 
 def _database_url() -> str:
-    url = os.getenv("DATABASE_URL", "").strip()
-    if url.startswith("postgres://"):
-        url = "postgresql+psycopg://" + url[len("postgres://"):]
-    elif url.startswith("postgresql://"):
-        url = "postgresql+psycopg://" + url[len("postgresql://"):]
-    return url
+    """Legacy SQLAlchemy fallback is intentionally disabled; Supabase Edge Function is the sole account store."""
+    return ""
 
 
 def _engine():
