@@ -1,0 +1,69 @@
+name: AI HUB production smoke
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-hub-production-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  production-smoke:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[live-smoke]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify public health and Supabase bridge
+        env:
+          BASE_URL: https://ai-hub-w6h6.onrender.com
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.request
+
+          base = os.environ["BASE_URL"].rstrip("/")
+
+          def get(path):
+              last_error = None
+              for attempt in range(8):
+                  try:
+                      request = urllib.request.Request(
+                          base + path,
+                          headers={"Accept": "application/json", "Cache-Control": "no-cache"},
+                      )
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          if response.status != 200:
+                              raise AssertionError(f"{path}: HTTP {response.status}")
+                          return json.loads(response.read())
+                  except Exception as exc:
+                      last_error = exc
+                      if attempt == 7:
+                          raise
+                      time.sleep(8)
+              raise last_error
+
+          health = get("/api/health")
+          assert health.get("status") == "ok", health
+
+          account = get("/api/auth/status")
+          assert account.get("database_configured") is True, account
+          assert isinstance(account.get("registration_enabled"), bool), account
+
+          print(json.dumps({
+              "all_passed": True,
+              "health": health,
+              "supabase_bridge": "reachable",
+              "registration_enabled": account["registration_enabled"],
+              "data_mutated": False,
+              "note": "Read-only production smoke test; no account or chat was created.",
+          }, indent=2))
+          PY
