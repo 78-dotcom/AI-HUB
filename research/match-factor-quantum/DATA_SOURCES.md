@@ -280,3 +280,11 @@ train on, or use data in a public or commercial betting product.
 - **Silasporta KHL Schedule Archive**, **TennisExplorer Results Archive**, and **Volleyball.it Results Archive** are disabled pending source-specific rights and provenance review.
 - Current registry snapshot: 19 of 89 source records mapped to 13 owner groups; 16 mapped source records remain enabled. These are source-owner mappings, not proof that any event has two-source corroboration.
 
+
+
+## OpenLigaDB football corroboration source (2026-12-05)
+
+- Registered **OpenLigaDB Community Match Results** under its own upstream owner group, separate from OpenFootball. The official data licence is ODbL 1.0 and permits commercial use subject to attribution and share-alike obligations for redistributed modified databases: https://openligadb.de/en/license.
+- Official API documentation: https://api.openligadb.de/index.html. The season endpoint returns match records including match IDs, dates, teams, finished status, results and goals. Use the low-cost last-change endpoint for polling, cache centrally, and respect the provider's fair-use limits: no more than one live request every 30–60 seconds per league, with backoff for 429/5xx: https://www.openligadb.de/en/terms-of-use.
+- OpenLigaDB says records are entered and maintained by registered users, without editorial review or an accuracy warranty. Therefore it is a **secondary community source**, not a primary truth source. A match fact may enter verified history only when its canonical event/team identity and result exactly agree with another independent owner; conflicts remain blocked.
+- The source has been registered in Supabase and the migration is checked into this branch. **No OpenLigaDB match rows have been ingested yet**, so this registration does not increase verified-history counts. Next step is a small, rate-limited pilot for overlapping football fixtures, followed by row-level provenance and independent score checks.
