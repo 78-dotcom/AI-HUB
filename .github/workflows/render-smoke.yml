@@ -127,6 +127,99 @@ jobs:
               "counts": ghz["counts"],
           })
 
+          # Exercise the actual classical-probability -> Sports Intelligence -> QAOA path.
+          from datetime import datetime, timedelta, timezone
+
+          now = datetime.now(timezone.utc)
+          event_start = now + timedelta(hours=2)
+          probability_payload = request("/api/classical/probability", {
+              "sport": "NHL",
+              "event_id": "live-smoke-nhl",
+              "event_start_utc": event_start.isoformat(),
+              "captured_at_utc": now.isoformat(),
+              "home_rate": 3.2,
+              "away_rate": 2.4,
+              "iterations": 1000,
+              "seed": 7802,
+          })
+          home_probability = probability_payload["probabilities"]["home_win"]
+          assert 0.0 < home_probability < 1.0, probability_payload
+
+          candidate = {
+              "id": "live-smoke-nhl",
+              "sport": "NHL",
+              "event_id": "live-smoke-nhl",
+              "event_start_utc": event_start.isoformat(),
+              "captured_at_utc": now.isoformat(),
+              "market": "moneyline",
+              "selection": "home",
+              "odds": round(2.5 / home_probability, 4),
+              "classical_probability": home_probability,
+              "probability_uncertainty": 0.01,
+              "probability_provenance": {
+                  "source": "synthetic-live-smoke-fixture",
+                  "model_version": "smoke-test-only",
+                  "calibration_method": "synthetic_smoke_fixture",
+                  "calibration_sample_size": 100,
+                  "validation_market": "moneyline",
+                  "calibration_artifact_sha256": "a" * 64,
+                  "validation_brier_score": 0.20,
+                  "validation_log_loss": 0.60,
+                  "validation_window_start_utc": (now - timedelta(days=120)).isoformat(),
+                  "validation_window_end_utc": (now - timedelta(days=3)).isoformat(),
+                  "calibrated_at_utc": (now - timedelta(days=2)).isoformat(),
+              },
+              "variance": 0.01,
+              "factors": {
+                  "statistics_form": 8,
+                  "lineups_injuries": 8,
+                  "tactics_opponent": 8,
+                  "motivation_psychology": 8,
+                  "fatigue_schedule": 8,
+                  "odds_movement": 8,
+              },
+              "upset_scenario": {
+                  "opponent_scoring_routes": 3,
+                  "favorite_reaction_after_conceding": 8,
+                  "counterattack_vulnerability": 3,
+                  "substitutions_depth": 8,
+                  "favorite_not_scoring_first_risk": 3,
+              },
+              "evidence_refs": {
+                  "statistics_form": "https://example.com/mfq-smoke/form",
+                  "lineups_injuries": "https://example.org/mfq-smoke/lineups",
+                  "tactics_opponent": "https://example.com/mfq-smoke/tactics",
+                  "motivation_psychology": "https://example.org/mfq-smoke/context",
+                  "fatigue_schedule": "https://example.com/mfq-smoke/schedule",
+                  "odds_movement": "https://example.org/mfq-smoke/odds",
+              },
+          }
+          hybrid = request("/api/sports-intelligence/analyze", {
+              "candidates": [candidate],
+              "max_picks": 1,
+              "reads": 4,
+              "sweeps": 20,
+              "qaoa_grid_size": 4,
+              "qaoa_shots": 128,
+              "seed": 7802,
+          })
+          assert hybrid.get("status") == "ANALYZED", hybrid
+          assert hybrid.get("recommendations", {}).get("primary", {}).get("id") == "live-smoke-nhl", hybrid
+          solvers = hybrid.get("solver_comparison", {})
+          assert "exact_classical" in solvers, hybrid
+          assert "classical_simulated_annealing" in solvers, hybrid
+          assert "local_qaoa_statevector" in solvers, hybrid
+          assert hybrid.get("hardware_qpu") is False, hybrid
+          report["checks"].append({
+              "name": "joint_classical_sports_and_local_qaoa_flow",
+              "passed": True,
+              "probability_model": probability_payload.get("model"),
+              "selected": hybrid["recommendations"]["primary"]["id"],
+              "solvers": sorted(solvers),
+              "hardware_qpu": hybrid["hardware_qpu"],
+              "note": "Synthetic smoke fixture only; not a real sports forecast or betting recommendation.",
+          })
+
           report["all_passed"] = all(item["passed"] for item in report["checks"])
           assert report["all_passed"], report
           with open("live-smoke.json", "w", encoding="utf-8") as file:

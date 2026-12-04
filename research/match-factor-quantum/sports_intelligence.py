@@ -166,7 +166,8 @@ def create_sports_intelligence_router(slot: BoundedSemaphore) -> APIRouter:
                 "maximum_recommendations": 3,
                 "no_bet_is_valid": True,
                 "no_vig_method": "proportional_normalization",
-                "six_factor_sources_require_https_and_two_domains": True,
+                "evidence_urls_require_https_and_two_distinct_domains": True,
+                "evidence_url_reachability_checked": False,
             }
             return result
         except (ValueError, KeyError, TypeError) as exc:
