@@ -24,6 +24,7 @@ PAGE_SIZE = 500
 REQUIRED_FIELDS = {
     "sport", "competition", "season", "match_id", "match_date",
     "entity_type", "entity_name", "opponent_name", "result", "score",
+    "stats", "lineup_context", "latest_collected_at_utc",
     "independent_owner_count", "corroborating_sources",
     "canonical_event_key", "canonical_entity_key",
 }
@@ -63,7 +64,11 @@ def _validate_row(row: Any, sport: str) -> dict:
     if owner_count < 2:
         raise VerifiedDataError("Row does not have two independent owners.")
     sources = row["corroborating_sources"]
-    if not isinstance(sources, list) or len(set(sources)) < 2:
+    if (
+        not isinstance(sources, list)
+        or any(not isinstance(source, str) or not source.strip() for source in sources)
+        or len({source.strip().casefold() for source in sources}) < 2
+    ):
         raise VerifiedDataError("Row lacks two distinct corroborating source names.")
     if not str(row["canonical_event_key"] or "").strip():
         raise VerifiedDataError("Missing canonical_event_key.")
