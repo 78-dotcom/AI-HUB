@@ -14,6 +14,9 @@ class AccountDataApiTests(unittest.TestCase):
             "DATABASE_URL": "sqlite://",
             "HUB_SIGNUP_CODE": "test-invite-code",
             "RENDER": "",
+            "SUPABASE_URL": "",
+            "SUPABASE_ANON_KEY": "",
+            "AI_HUB_DB_BRIDGE_TOKEN": "",
         }, clear=False)
         self.env.start()
         self.test_db_fallback = patch.object(accounts, "_database_url", return_value=os.environ["DATABASE_URL"])
