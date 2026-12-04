@@ -7,6 +7,9 @@ instead of silently substituting unverified or pooled history.
 from __future__ import annotations
 
 from datetime import date, datetime, time, timezone
+from functools import lru_cache
+import importlib.util
+from pathlib import Path
 from typing import Any, Iterable
 
 SUPPORTED_SPORTS = {
@@ -43,7 +46,7 @@ def build_verified_participant_histories(
         if not isinstance(row, dict):
             raise VerifiedHistoryError("Verified history contains a non-object row.")
         required_fields = {
-            "sport", "match_date", "match_id", "entity_type", "entity_name",
+            "sport", "competition", "match_date", "match_id", "entity_type", "entity_name",
             "opponent_name", "result", "score", "stats", "lineup_context",
             "latest_collected_at_utc", "canonical_event_key",
             "canonical_entity_key", "independent_owner_count",
@@ -140,6 +143,18 @@ def build_verified_participant_histories(
     }
 
 
+@lru_cache(maxsize=1)
+def _load_verified_data_adapter():
+    """Load the sibling adapter reliably despite this directory's hyphenated name."""
+    module_path = Path(__file__).resolve().with_name("verified_data.py")
+    spec = importlib.util.spec_from_file_location("mfq_verified_data_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise VerifiedHistoryError("verified_data adapter is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_verified_participant_histories(
     sport: str,
     before_date: str,
@@ -148,10 +163,6 @@ def load_verified_participant_histories(
     n: int = 20,
 ) -> dict[str, Any]:
     """Load verified Supabase rows and build independent participant samples."""
-    try:
-        from verified_data import load_verified_history
-    except ImportError as exc:
-        raise VerifiedHistoryError("verified_data adapter is unavailable.") from exc
-
-    rows = load_verified_history(sport, before_date)
+    adapter = _load_verified_data_adapter()
+    rows = adapter.load_verified_history(sport, before_date)
     return build_verified_participant_histories(rows, sport, before_date, entity_keys, n=n)
