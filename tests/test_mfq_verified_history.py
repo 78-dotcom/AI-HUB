@@ -1,0 +1,70 @@
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+MODULE = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum" / "verified_history.py"
+SPEC = importlib.util.spec_from_file_location("mfq_verified_history", MODULE)
+history = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = history
+SPEC.loader.exec_module(history)
+
+
+def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
+    value = {
+        "sport": "NBA", "match_date": day, "canonical_entity_key": key,
+        "canonical_event_key": event or f"NBA:{day}:A:B",
+        "match_id": event or day, "entity_name": "Alpha", "opponent_name": "Beta",
+        "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
+        "independent_owner_count": 2, "corroborating_sources": ["feed-a", "feed-b"],
+    }
+    value.update(changes)
+    return value
+
+
+class VerifiedHistoryTests(unittest.TestCase):
+    def test_builds_separate_last_twenty_histories_and_reports_shortfall(self):
+        rows = [row(f"2026-11-{day:02d}") for day in range(1, 26)]
+        rows += [row(f"2026-11-{day:02d}", "NBA:TEAM:BETA") for day in range(1, 8)]
+        result = history.build_verified_participant_histories(
+            rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA", "NBA:TEAM:BETA"]
+        )
+        alpha = result["participants"]["NBA:TEAM:ALPHA"]
+        beta = result["participants"]["NBA:TEAM:BETA"]
+        self.assertEqual(alpha["sample_size"], 20)
+        self.assertTrue(alpha["history_complete"])
+        self.assertEqual(beta["sample_size"], 7)
+        self.assertEqual(beta["missing_games"], 13)
+        self.assertFalse(beta["history_complete"])
+        self.assertEqual(alpha["last_games"][0]["match_date"], "2026-11-06")
+
+    def test_rejects_post_cutoff_or_unverified_rows(self):
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-12-01")], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+            )
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-11-01", independent_owner_count=1)],
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+            )
+
+    def test_rejects_conflicting_duplicate_event(self):
+        rows = [
+            row("2026-11-01", event="event-1"),
+            row("2026-11-01", event="event-1", score="99-100"),
+        ]
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+            )
+
+    def test_requires_canonical_entity_keys(self):
+        with self.assertRaises(ValueError):
+            history.build_verified_participant_histories(
+                [row("2026-11-01")], "NBA", "2026-12-01", []
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
