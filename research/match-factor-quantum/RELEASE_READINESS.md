@@ -24,7 +24,7 @@ This register is deliberately conservative. A feature is not marked ready merely
 | Hybrid portfolio | Six-factor evidence gate, conservative-EV gate, exact QUBO selection, simulated annealing and local QAOA cross-check | Independent data/probability provenance; correlation estimation from observations; stress tests. Approximate solvers must not overrule exact selection |
 | Quantum | State-vector simulation, local QAOA, exact classical and classical annealing baselines; optional D-Wave/IBM adapters in the research module | No physical QPU jobs or quantum advantage established; hardware requires explicit credentials, budget approval and identical-instance benchmarks |
 | Portfolio risk | Risk-adjusted QUBO and flat 1% per-pick policy target | Bankroll allocation, market settlement, correlation estimation from data, exposure caps, drawdown and stress tests |
-| Product integration | MFQ FastAPI research service deployed on Render; Supabase archive client integrated | Endpoint-level live smoke verification for current commit, authenticated UI integration, user-facing provenance, audit log and operator controls |
+| Product integration | MFQ FastAPI research service deployed on Render; Supabase archive client integrated; expanded live smoke workflow now exercises the classical probability → Sports Intelligence → exact QUBO/local-QAOA path with synthetic fixtures | Authenticated UI integration, independent evidence/probability verification, user-facing provenance, audit log and operator controls |
 | Operations | GitHub Actions tests; Render build/deploy successful; Supabase connection confirmed at startup | Current-deploy smoke/benchmark, scheduled ingestion, alerting, backups, failure recovery and security review |
 | Release | Research/paper-only deployment | Data rights, verified probability provenance, walk-forward and prospective evidence, independent review and rollback plan |
 
@@ -42,6 +42,7 @@ This register is deliberately conservative. A feature is not marked ready merely
 10. A QPU result is not automatically better than the classical baseline.
 11. Treat `max_picks` as a ceiling. The empty portfolio is always an admissible outcome; never force a bet.
 12. Require explicit, positive variance inputs. Missing risk data must never silently become zero risk.
+13. The integrated Sports Intelligence endpoint requires six syntactically valid HTTPS evidence URLs from at least two distinct hostnames. This is a structural check only: URL reachability, source content and factual accuracy must still be independently verified.
 
 ## Minimum go-live acceptance criteria
 
