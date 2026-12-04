@@ -152,7 +152,10 @@ def simulate_mlb(
         "warning": (
             "Research prototype. Inputs must be calibrated from verified "
             "opponent-adjusted batting, starter and bullpen data with park/weather "
-            "context. Validate pitcher workload, lineup and bullpen availability, "
-            "extra-inning rules, and chronological out-of-sample calibration."
+            "context. The aggregate nine-inning model does not yet represent the home "
+            "team's possible 8.5-inning batting exposure or regulation "
+            "half-inning walk-off timing. Validate pitcher workload, lineup "
+            "and bullpen availability, extra-inning rules, and chronological "
+            "out-of-sample calibration."
         ),
     }
