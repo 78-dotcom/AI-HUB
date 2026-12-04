@@ -58,7 +58,7 @@ def _play_tiebreak(p1, p2, first_server, rng):
         if point==0: server=first_server
         else:
             block=(point-1)//2
-            server=1-first_server if block%2==0 else first_server
+            server=3-first_server if block%2==0 else first_server
         # Inputs are each player's probability of winning a point on their
         # own serve. On player 2's serve, player 1 wins with 1 - p2.
         player1_point_win=p1 if server==1 else 1-p2
