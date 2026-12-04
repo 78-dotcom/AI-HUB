@@ -93,7 +93,10 @@ Run `python research/match-factor-quantum/team_history.py --db data/match_factor
 ## Supabase verified-history reader (integration foundation)
 
 `verified_data.py` is a fail-closed, read-only adapter for
-`mfq.verified_entity_match_history`. `verified_history.py` builds a separate
+`mfq.verified_entity_match_history`, accessed through the server-only
+`public.mfq_verified_history` RPC. The RPC checks the JWT role, runs as a
+restricted definer with an empty search path, and grants execution only to
+`service_role`; this avoids exposing the private `mfq` schema to PostgREST. `verified_history.py` builds a separate
 last-20 sample for each requested canonical participant key from those verified
 rows only, checks the two-owner evidence again, rejects conflicting duplicate
 events and post-cutoff rows, and reports exact sample shortfalls. It never falls
