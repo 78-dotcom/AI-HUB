@@ -46,15 +46,19 @@ class VerifiedDataTests(unittest.TestCase):
         seen = {}
         def fake_open(request, timeout):
             seen["url"] = request.full_url
+            seen["method"] = request.get_method()
+            seen["body"] = json.loads(request.data.decode("utf-8"))
             seen["headers"] = {k.lower(): v for k, v in request.header_items()}
             seen["timeout"] = timeout
             return Response([valid_row()])
         with patch.object(verified_data.urllib.request, "urlopen", fake_open):
             rows = verified_data.load_verified_history("NBA", "2026-12-03")
         self.assertEqual(len(rows), 1)
-        self.assertIn("/rest/v1/verified_entity_match_history?", seen["url"])
-        self.assertEqual(seen["headers"]["accept-profile"], "mfq")
-        self.assertIn("match_date=lt.2026-12-03", seen["url"])
+        self.assertIn("/rest/v1/rpc/mfq_verified_history", seen["url"])
+        self.assertEqual(seen["method"], "POST")
+        self.assertEqual(seen["body"], {"p_sport": "NBA", "p_before_date": "2026-12-03"})
+        self.assertEqual(seen["headers"]["content-type"], "application/json")
+        self.assertNotIn("accept-profile", seen["headers"])
         self.assertEqual(seen["timeout"], 25)
 
     def test_missing_credentials_fails_closed(self):
@@ -88,7 +92,7 @@ class VerifiedDataTests(unittest.TestCase):
     def test_no_silent_fallback_when_api_fails(self):
         from urllib.error import HTTPError
         def fail(*args, **kwargs):
-            raise HTTPError("https://example.supabase.co", 404, "schema not exposed", {}, None)
+            raise HTTPError("https://example.supabase.co", 404, "RPC unavailable", {}, None)
         with patch.object(verified_data.urllib.request, "urlopen", fail):
             with self.assertRaises(verified_data.VerifiedDataError):
                 verified_data.load_verified_history("NBA", "2026-12-03")
