@@ -1,8 +1,9 @@
-"""Fail-closed reader for the two-source-verified Match-Factor history.
+"""Fail-closed reader for two-owner verified Match-Factor score history.
 
-This module reads only the server-only public RPC backed by
-mfq.verified_entity_match_history; it never reads raw tables.
-It never falls back to SQLite, raw observations, or provider-specific IDs.
+The server-only RPC reads mfq.verified_score_history, backed by final-score
+facts corroborated by independent owner groups. Single-source stats, xG,
+shots and lineups are excluded. This module never reads raw tables or falls
+back to SQLite, raw observations, or provider-specific IDs.
 The caller must supply server-side service-role credentials; never ship these
 credentials to a browser, mobile client, CSV, or source-control repository.
 """
