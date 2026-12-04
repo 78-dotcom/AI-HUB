@@ -16,6 +16,11 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: pip install -r requirements.txt
+      - name: Run focused Match-Factor tests
+        run: |
+          python -m unittest discover -s tests -p "test_mfq_team_history.py" -v
+          python -m unittest discover -s tests -p "test_mfq_features.py" -v
+          python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Compile Python
