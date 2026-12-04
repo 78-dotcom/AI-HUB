@@ -291,10 +291,6 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "qaoa_agrees_with_exact": (row["id"] in qaoa_set) == (row["id"] in exact_set) if qaoa["feasible"] else None,
             })
 
-    disagreement = (
-        sorted(set(exact["selected"]) ^ set(qaoa["selected"]))
-        if qaoa["feasible"] else None
-    )
     return {
         "mode": "hybrid_classical_plus_local_qaoa",
         "status": "ANALYZED",
