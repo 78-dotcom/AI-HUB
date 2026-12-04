@@ -98,12 +98,12 @@ Run `python research/match-factor-quantum/team_history.py --db data/match_factor
 `current_user = service_role` guard, and EXECUTE granted only to `service_role`;
 it does not bypass row-level security or expose the private `mfq` schema. `verified_history.py` builds a separate
 last-20 sample for each requested canonical participant key from those verified
-rows only, checks the two-owner evidence again, rejects conflicting duplicate
+rows only, checks the three-owner evidence again, rejects conflicting duplicate
 events and post-cutoff rows, and reports exact sample shortfalls. The authenticated
 `GET /api/match-factor/verified-history` route exposes this reader to signed-in
 AI HUB sessions; it accepts `sport`, `before_date`, repeated `entity_keys`, and
 an optional `last` value up to 20. The service-role key remains server-side. It never falls
-back to SQLite or raw tables. The adapter calls the public RPC and independently checks the two-owner
+back to SQLite or raw tables. The adapter calls the public RPC and independently checks the three-owner
 threshold, distinct corroborating source names, canonical keys, required
 payload shapes, and both event-date and collection-time cutoffs on every row.
 HTTP errors, missing credentials, malformed responses, and invalid rows stop
@@ -125,5 +125,5 @@ This remains a verified-history integration foundation, not a complete
 production switch. The authenticated API route is now available, but existing
 prediction and backtest entry points still need to consume this fail-closed
 history before the project can claim end-to-end enforcement. The current Supabase verified views return zero rows, so each
-participant is correctly marked incomplete until canonical keys and two-owner
+participant is correctly marked incomplete until canonical keys and three-owner
 evidence exist. Do not enable live predictions from legacy SQLite data.
