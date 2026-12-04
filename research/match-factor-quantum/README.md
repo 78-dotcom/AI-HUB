@@ -93,7 +93,11 @@ Run `python research/match-factor-quantum/team_history.py --db data/match_factor
 ## Supabase verified-history reader (integration foundation)
 
 `verified_data.py` is a fail-closed, read-only adapter for
-`mfq.verified_entity_match_history`. It requests the custom `mfq` schema
+`mfq.verified_entity_match_history`. `verified_history.py` builds a separate
+last-20 sample for each requested canonical participant key from those verified
+rows only, checks the two-owner evidence again, rejects conflicting duplicate
+events and post-cutoff rows, and reports exact sample shortfalls. It never falls
+back to SQLite or raw tables. It requests the custom `mfq` schema
 explicitly and independently checks the two-owner threshold, two distinct
 corroborating source names, and canonical event/entity keys on every returned
 row. HTTP errors (including an unexposed `mfq` Data API schema), missing
@@ -113,7 +117,9 @@ from verified_data import load_verified_history
 rows = load_verified_history("NBA", "2026-12-03")
 ```
 
-This adapter is an integration foundation only. The existing
-`team_history.py`, feature construction, prediction, and backtest paths have
-not yet been switched to consume these rows. Do not treat this addition as
-end-to-end enforcement or enable live predictions from legacy SQLite data.
+This remains a verified-history integration foundation, not a complete
+production switch. Existing prediction and backtest entry points still need to
+be wired to this fail-closed reader before the project can claim end-to-end
+enforcement. The current Supabase verified views return zero rows, so each
+participant is correctly marked incomplete until canonical keys and two-owner
+evidence exist. Do not enable live predictions from legacy SQLite data.
