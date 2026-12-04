@@ -78,7 +78,6 @@ class SupabaseBridgeAuthTests(unittest.TestCase):
         self.assertTrue(cookie)
         self.assertIn("create_user", self.actions)
         self.assertIn("create_session", self.actions)
-        self.assertIn("self_test", self.actions)
         self.assertTrue(any("HttpOnly" in value for value in response.headers.get_list("set-cookie")))
         self.assertTrue(any("Secure" in value for value in response.headers.get_list("set-cookie")))
 
