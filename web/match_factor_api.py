@@ -193,7 +193,7 @@ async def verified_history(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except (RuntimeError, OSError) as exc:
+    except (RuntimeError, OSError, ImportError) as exc:
         raise HTTPException(
             status_code=503,
             detail="Verified Match-Factor history is unavailable; no unverified fallback was used.",
