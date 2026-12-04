@@ -136,6 +136,7 @@ jobs:
             --openfootball-json /tmp/openfootball_de1_2025_26.json \
             --output /tmp/openligadb_openfootball_reconciliation.json
       - name: Upload reconciliation report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: openligadb-openfootball-reconciliation
