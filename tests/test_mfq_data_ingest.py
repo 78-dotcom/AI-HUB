@@ -13,6 +13,12 @@ sys.modules[SPEC.name] = ingest
 SPEC.loader.exec_module(ingest)
 
 class DataIngestionTests(unittest.TestCase):
+    def test_all_eight_match_factor_directions_are_registered(self):
+        self.assertEqual(ingest.SPORTS, {
+            'NHL', 'NBA', 'KHL', 'FOOTBALL', 'TENNIS',
+            'AMERICAN_FOOTBALL', 'VOLLEYBALL', 'MLB',
+        })
+
     def write_csv(self, path, headers, row):
         with path.open('w', newline='', encoding='utf-8') as stream:
             writer = csv.writer(stream)
