@@ -118,6 +118,7 @@ class HybridEngineTests(unittest.TestCase):
     def test_stale_probability_calibration_is_rejected(self):
         request = self.make_request()
         rows = [item.model_dump() for item in request.candidates]
+        rows[0]["probability_provenance"]["validation_window_end_utc"] = "2026-05-30T23:59:59Z"
         rows[0]["probability_provenance"]["calibrated_at_utc"] = "2026-06-01T00:00:00Z"
         with self.assertRaisesRegex(ValidationError, "stale"):
             HybridAnalyzeRequest(candidates=rows, max_picks=1)
