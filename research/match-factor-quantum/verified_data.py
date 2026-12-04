@@ -110,6 +110,7 @@ def load_verified_history(
     before_date: str,
     *,
     page_size: int = PAGE_SIZE,
+    entity_keys: list[str] | None = None,
 ) -> list[dict]:
     """Fetch verified participant-history rows strictly before target match date.
 
@@ -125,7 +126,13 @@ def load_verified_history(
 
     base_url, key = _credentials()
     endpoint = f"{base_url}/rest/v1/rpc/{RPC}"
-    body = json.dumps({"p_sport": sport, "p_before_date": cutoff}).encode("utf-8")
+    body_payload = {"p_sport": sport, "p_before_date": cutoff}
+    if entity_keys is not None:
+        selected_keys = list(dict.fromkeys(str(key).strip() for key in entity_keys))
+        if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
+            raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
+        body_payload["p_entity_keys"] = selected_keys
+    body = json.dumps(body_payload).encode("utf-8")
     headers = {
         "apikey": key,
         "Authorization": f"Bearer {key}",
