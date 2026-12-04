@@ -316,4 +316,4 @@ train on, or use data in a public or commercial betting product.
 
 ## Current-season freshness follow-up
 
-- A one-shot 2026/27 Bundesliga freshness pilot fetches the current OpenLigaDB season and reconciles it against OpenFootball. It remains staging-only until the completed-match overlap, score conflicts, and source provenance are reviewed. No current-season rows are promoted by the pilot workflow.
+- A one-shot 2026/27 Bundesliga freshness pilot fetches the current OpenLigaDB season once and reconciles it against OpenFootball. It remains staging-only until the completed-match overlap, score conflicts, and source provenance are reviewed. No current-season rows are promoted by the pilot workflow.
