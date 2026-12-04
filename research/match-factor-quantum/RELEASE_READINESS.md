@@ -25,14 +25,14 @@ or evidence of profitability.
 | Volleyball | Rally-level best-of-three/five Monte Carlo prototype; shared last-20 team history | Licensed match/set/rotation data; competition-specific rules and serve order; player availability and calibration |
 | MLB | Overdispersed run Monte Carlo prototype with starter/bullpen components and extra-inning top/bottom halves; shared last-20 team history | Licensed pitch/batter data; verified starters, workload, bullpen availability, batting order, park/weather, calibration, and regulation half-inning modeling (current aggregate model does not represent the home team's possible 8.5-inning batting exposure) |
 | Odds | Fair-odds and overround utilities | Timestamped bookmaker prices, permitted Pinnacle data if contracted, market settlement rules and archived closing prices |
-| Historical data | Sport-neutral last-N history builder; normalized CSV importer and provenance/permission gates | Rights-cleared coverage for every sport; actual 20 completed pre-event matches per team/player where available; source timestamps and quality audits |
+| Historical data | Sport-neutral last-N builder; fail-closed Supabase two-owner views/RPC reader; conservative canonical-key backfill and insert/update trigger | Rights-cleared coverage for every sport; actual 20 completed pre-event matches per team/player; independently corroborated source rows and point-in-time timestamps |
 | Features | Leakage-aware pre-event cutoff, opponent Elo context and rest gaps in shared history; sport-specific prototype inputs | Complete sport-specific features, lineup/injury verification and opponent-adjusted form |
 | Models | Research simulation prototypes for all eight directions | Independent sport/league/market calibration, uncertainty, baselines and chronological walk-forward validation |
 | Backtesting | Metrics and leakage checks exist | Genuine archived pre-match forecasts and odds; predeclared out-of-sample sample size; confidence intervals and benchmark comparisons |
 | Quantum | QUBO portfolio selection, exact/classical baselines and optional D-Wave/IBM adapters | Repeatable hardware runs, same-instance comparisons, feasibility, cost/latency/quality. No quantum advantage is established |
 | Portfolio risk | EV gate, flat 1% per-pick cap and QUBO pairwise-risk prototype | Empirical correlations, exposure/drawdown limits, settlement and stress tests |
-| Product integration | Research module remains separate from production app | API/UI integration, source/data timestamps, missing-input disclosure, audit log and operator controls |
-| Operations | Focused GitHub Actions workflow and unit tests | Full CI green, independent review, production secrets, retention, scheduled ingestion, monitoring, backups and rollback |
+| Product integration | Verified-history adapter and last-20 builder are implemented and tested, but remain separate from the live Match-Factor API/model path | Wire verified-only history into a real prediction/backtest path; add API/UI integration, source/data timestamps, missing-input disclosure, audit log and operator controls |
+| Operations | Four CI workflows pass on current PR head; Supabase security/performance/health advisors report no warnings; trigger and role checks pass | Independent review, production secrets, retention, scheduled licensed ingestion, monitoring, backups and rollback |
 | Release | Open draft PR #51 | Review, merge approval, deployment checks, paper-trading sign-off and rollback plan |
 
 ## Non-negotiable safeguards
@@ -83,15 +83,12 @@ or evidence of profitability.
 
 ## What is actually verified now
 
-- The dedicated Match-Factor history workflow passed on the recorded PR head:
-  last-20 history, sport guards, eight-sport ingestion/permissions, NBA/tennis,
-  American football, MLB, volleyball and Python compilation.
-- Focused Match-Factor test groups also passed in the broader workflows.
-- The repository-wide Python suite failed in the recorded run: 24 web/account
-  errors from a FastAPI/OpenTelemetry logger-signature incompatibility and one
-  Supabase-only storage assertion. The exact failing-run commit must be matched
-  to the current branch head before attributing the storage assertion to the
-  current source state.
+- All four CI workflows passed on PR head `c721b90919d382bb7f67b4c00a90a9f5930d4e5d`: Match-Factor history, Python checks, repository Tests and MFQ quantum simulator.
+- Supabase `mfq.entity_match_history` contains 32,778 rows. Conservative v1 keys are populated for 32,769 entity identities and 31,163 event identities. Nine ambiguous NHL player identities remain unkeyed; 87 KHL player rows lack team/opponent event identifiers; 1,528 MLB event rows remain unkeyed pending doubleheader-safe reconciliation.
+- A database trigger now generates the same conservative keys on future inserts/identity updates. A rollback-only insertion test confirmed key generation; a rollback-only duplicate-player-ID test confirmed ambiguous identities are left unkeyed.
+- The verified history and fact views still return **0 rows**. Canonical keys identify entities/events; they do not prove source independence. Current source evidence still does not satisfy two independent upstream owner groups with exact matching facts.
+- The server-only history RPC is `SECURITY INVOKER`, has an empty `search_path`, requires `current_user = service_role`, and grants EXECUTE only to `service_role`. SQL checks confirm `anon` and `authenticated` cannot execute it. The RPC and Python adapter both reject records collected on/after the target date to prevent point-in-time leakage.
+- Supabase security, performance and health advisors report no warnings. No records were promoted and no prediction/backtest entry point has yet been wired to this verified-only path.
 - No rights-cleared eight-sport dataset meeting the 20-match target, live
   Pinnacle feed, profitable walk-forward result, or hardware-proven quantum
   advantage is verified here.
