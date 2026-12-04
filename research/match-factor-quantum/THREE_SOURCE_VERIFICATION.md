@@ -100,3 +100,48 @@ under one publisher must map to the same owner-group ID. Exit code 0 means every
 audited fact passed the three-owner gate. Exit code 2 means at least one fact
 is unverified or conflicting. Unknown source names and malformed provenance
 are rejected.
+
+
+## Third-source review for Bundesliga 2025/26 (2026-12-05)
+
+The search for a lawful, independently attributable third match-results source
+did not produce a source that can currently be promoted:
+
+- **TheSportsDB** has API terms that permit monetized projects using API data,
+  but its own contribution guide says records come from individual users,
+  scripts and commercial imports; its schedule importers are not always
+  reliable, and users may fill missing scores by searching Google. The API
+  does not expose row-level upstream provenance for each result. It is a
+  candidate for a quality comparison only, not a third independent owner.
+  Terms: https://api.thesportsdb.com/docs_terms_of_use.php
+  Contribution guide: https://www.thesportsdb.com/contribute_guide
+- **Football-Data.co.uk** publishes Bundesliga CSV results, but its fair-use
+  policy limits free use to private individuals and academic research and
+  explicitly excludes commercial or AI data-training products. It cannot be
+  used as the third source for this monetized/public project without separate
+  written permission or an appropriate licence.
+  https://www.football-data.co.uk/contact.php
+- **FBref / Sports Reference** publishes match schedules and scores, but its
+  terms restrict automated access and building competing databases; it also
+  prohibits using its content for AI model training. Sports Reference states
+  that much of its data comes from third-party providers, without a public
+  row-level source chain. It is not approved for automated ingestion.
+  Terms: https://static.fbref.com/termsofuse.html
+  Data-provider update: https://www.sports-reference.com/blog/2026/01/fbref-stathead-data-update/
+- **Bundesliga.com / DFL** is an official results reference, but DFL states
+  that it holds the exclusive right to collect and jointly market official
+  match data. Bundesliga.com expressly reserves text-and-data-mining rights
+  and prohibits automated bots from accessing, analysing or downloading its
+  content. Do not scrape it or treat it as an approved automated feed without
+  permission and a compatible licence.
+  DFL rules: https://media.dfl.de/sites/2/2026/03/Individualvermarktungsrichtlinie-ab-2025-2026-2026-03-04-Stand.pdf
+  Bundesliga terms: https://www.bundesliga.com/en/bundesliga/info/terms-of-use-services
+- **RSSSF Germany 2025/26** provides a season summary and final league table,
+  not a complete per-match Bundesliga results list. It can be used for
+  aggregate sanity checks, not to corroborate each of the 294 match scores.
+  https://www.rsssf.org/tablesd/duit2026.html
+
+Therefore the 294 OpenLigaDB/OpenFootball overlaps remain two-owner candidate
+facts. No third-source ingestion, promotion or backtest is authorized until a
+provider supplies match-level provenance and terms compatible with the
+project's actual use.
