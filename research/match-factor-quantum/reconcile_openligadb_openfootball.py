@@ -29,6 +29,8 @@ ALIASES = {
     "bayer 04 leverkusen": "bayer leverkusen",
     "borussia m gladbach": "borussia monchengladbach",
     "fc bayern munchen": "bayern munchen",
+    "fc st pauli 1910": "st pauli",
+    "tsg hoffenheim": "tsg 1899 hoffenheim",
 }
 
 
@@ -45,21 +47,22 @@ def _key(day: str, home: str, away: str) -> tuple[str, str, str]:
     return day[:10], normalize_team(home), normalize_team(away)
 
 
-def _openfootball_matches(payload: Any) -> dict[tuple[str, str, str], list[tuple[int, int]]]:
+def _openfootball_matches(payload: Any) -> dict[tuple[str, str, str], list[tuple[int, int] | None]]:
     if not isinstance(payload, dict) or not isinstance(payload.get("matches"), list):
         raise ValueError("OpenFootball payload must contain a matches array")
-    result: dict[tuple[str, str, str], list[tuple[int, int]]] = defaultdict(list)
+    result: dict[tuple[str, str, str], list[tuple[int, int] | None]] = defaultdict(list)
     for match in payload["matches"]:
         if not isinstance(match, dict):
             continue
         score = match.get("score")
-        if not isinstance(score, dict):
-            continue
-        ft = score.get("ft")
-        if not isinstance(ft, list) or len(ft) != 2 or not all(isinstance(x, int) for x in ft):
-            continue
+        ft = score.get("ft") if isinstance(score, dict) else None
+        parsed_score = (
+            (ft[0], ft[1])
+            if isinstance(ft, list) and len(ft) == 2 and all(isinstance(x, int) for x in ft)
+            else None
+        )
         key = _key(match.get("date", ""), match.get("team1", ""), match.get("team2", ""))
-        result[key].append((ft[0], ft[1]))
+        result[key].append(parsed_score)
     return result
 
 
@@ -92,21 +95,23 @@ def reconcile(sqlite_path: str | Path, openfootball_path: str | Path) -> dict[st
             continue
         matched += 1
         score = scores[0]
-        if score is None:
+        reference_score = ref_scores[0]
+        if score is None or reference_score is None:
             missing += 1
-        elif score[0] == ref_scores[0][0] and score[1] == ref_scores[0][1]:
+        elif score == reference_score:
             exact += 1
         else:
             conflicts += 1
             conflict_rows.append({
                 "event": key,
                 "openligadb_score": list(score),
-                "openfootball_score": list(ref_scores[0]),
+                "openfootball_score": list(reference_score),
             })
 
     return {
         "openligadb_rows": len(rows),
-        "openfootball_rows_with_full_time_score": sum(len(v) for v in reference.values()),
+        "openfootball_fixture_rows": sum(len(v) for v in reference.values()),
+        "openfootball_rows_with_full_time_score": sum(sum(score is not None for score in v) for v in reference.values()),
         "identity_matches": matched,
         "exact_score_matches": exact,
         "score_conflicts": conflicts,
