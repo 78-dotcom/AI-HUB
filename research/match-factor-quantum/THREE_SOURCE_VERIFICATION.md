@@ -4,7 +4,7 @@
 
 Every factual observation used in a Match-Factor feature, model input, prediction,
 or historical evaluation must be corroborated by **at least two independent
-upstream source owners**. Three websites or APIs do not count as three sources
+upstream source owners**. Multiple websites or APIs do not necessarily count as independent sources
 when they repackage, mirror, license, or otherwise derive the same underlying
 feed. Source aliases controlled by one owner count once.
 
@@ -25,12 +25,12 @@ do not infer independence from different domain names or branding.
 
 ## Outcomes
 
-- `verified_2plus`: at least three distinct registered owner groups agree.
+- `verified_2plus`: at least two distinct registered owner groups agree.
 - `unverified`: fewer than two distinct owner groups corroborate the fact.
 - `conflict`: sources disagree, or one owner group supplies conflicting values.
 
 No majority-vote override is permitted. A conflict requires manual investigation
-and new evidence. A missing third source is not a pass. Unverified/conflicting
+and new evidence. A missing second independent source is not a pass. Unverified/conflicting
 facts must not feed model features, backtests, or published picks.
 
 ## Tool
@@ -56,9 +56,9 @@ are rejected rather than silently accepted.
 
 ## Current database baseline (2026-12-05)
 
-The current Supabase `mfq.entity_match_history` audit found no match with three
-independent source IDs. Existing match groups are one-source records, except
-459 NHL matches with two source IDs. These legacy `cross_checked` labels do
+The current Supabase `mfq.entity_match_history` audit found no match with two
+independent source-owner groups. Existing match groups are one-source records, except
+459 NHL matches with two source IDs from the same upstream owner group. These legacy `cross_checked` labels do
 not satisfy the new two-source rule and must not be interpreted as verified
 under this standard. No existing records are promoted automatically.
 
