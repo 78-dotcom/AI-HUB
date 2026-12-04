@@ -104,9 +104,11 @@ def build_recommendations(result: dict[str, Any]) -> dict[str, Any]:
         }
 
     portfolio = list(result.get("portfolio") or [])
+    # Membership is already fixed by the exact QUBO optimum. Rank selected rows
+    # for display by conservative edge, then lower upset risk; approximate solver
+    # votes remain diagnostics and do not influence recommendation order.
     portfolio.sort(
         key=lambda row: (
-            int(row.get("solver_votes", 0)),
             float(row.get("conservative_ev", -1.0)),
             -float(row.get("upset_risk_100", 100.0)),
         ),

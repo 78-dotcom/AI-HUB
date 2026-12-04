@@ -6,7 +6,6 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 """
 from __future__ import annotations
 
-from collections import Counter
 from datetime import datetime, timedelta
 from threading import BoundedSemaphore
 from typing import Any
@@ -69,7 +68,7 @@ class HybridCandidate(BaseModel):
     classical_probability: float = Field(gt=0.001, lt=0.999)
     probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)
     probability_provenance: ProbabilityProvenance | None = None
-    variance: float = Field(default=0.0, ge=0, le=10)
+    variance: float = Field(gt=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
     upset_scenario: UpsetScenario | None = None
@@ -166,7 +165,10 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "hardware_qpu": False,
         }
 
-    effective_picks = min(request.max_picks, len(eligible))
+    # max_picks is a ceiling, not a required portfolio size. Evaluate each
+    # feasible cardinality and compare it with the empty portfolio (energy 0).
+    # Exact enumeration is affordable here because the API caps candidates at 12.
+    max_portfolio_size = min(request.max_picks, len(eligible))
     eligible_ids = {row["id"] for row in eligible}
     optimizer_rows = []
     for row in eligible:
@@ -181,51 +183,89 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "correlations": correlations,
         })
 
-    qubo, offset = build_qubo(
-        optimizer_rows, effective_picks, request.risk_aversion
-    )
     candidate_ids = [row["id"] for row in eligible]
-    exact = exact_solve(qubo, offset, candidate_ids, effective_picks)
+    cardinality_results = [{
+        "backend": "classical_exact",
+        "selected": [],
+        "energy": 0.0,
+        "optimality": "empty portfolio baseline",
+    }]
+    cardinality_trials = [{
+        "cardinality": 0,
+        "energy": 0.0,
+        "selected": [],
+    }]
+    for cardinality in range(1, max_portfolio_size + 1):
+        trial_qubo, trial_offset = build_qubo(
+            optimizer_rows, cardinality, request.risk_aversion
+        )
+        trial = exact_solve(
+            trial_qubo, trial_offset, candidate_ids, cardinality
+        )
+        cardinality_results.append(trial)
+        cardinality_trials.append({
+            "cardinality": cardinality,
+            "energy": round(float(trial["energy"]), 10),
+            "selected": trial["selected"],
+        })
+
+    # Exact classical enumeration is authoritative for the final selection.
+    # Annealing and local QAOA are diagnostics on the chosen cardinality only;
+    # their approximate samples must never outvote the exact optimum.
+    exact = min(
+        cardinality_results,
+        key=lambda result: (
+            float(result["energy"]),
+            len(result["selected"]),
+            result["selected"],
+        ),
+    )
+    selected_count = len(exact["selected"])
+    if selected_count == 0:
+        return {
+            "mode": "hybrid_classical_plus_local_qaoa",
+            "status": "NO_BET",
+            "coverage": coverage,
+            "candidate_count": len(evaluated),
+            "eligible_count": len(eligible),
+            "requested_max_picks": request.max_picks,
+            "selected_count": 0,
+            "candidates": evaluated,
+            "portfolio": [],
+            "cardinality_search": {
+                "max_picks_cap": max_portfolio_size,
+                "trials": cardinality_trials,
+                "chosen_cardinality": 0,
+            },
+            "reason": (
+                "Candidates passed the evidence and positive conservative-EV gates, "
+                "but every non-empty portfolio had worse risk-adjusted objective "
+                "than the empty portfolio. No selection is forced."
+            ),
+            "probability_source": "classical model input",
+            "quantum_role": "portfolio cross-check only; no QAOA run is needed for NO_BET",
+            "hardware_qpu": False,
+        }
+
+    qubo, offset = build_qubo(
+        optimizer_rows, selected_count, request.risk_aversion
+    )
     annealed = simulated_annealing(
-        qubo, offset, candidate_ids, effective_picks,
+        qubo, offset, candidate_ids, selected_count,
         reads=request.reads, sweeps=request.sweeps, seed=request.seed,
     )
     qaoa = local_qaoa_solve(
-        qubo, offset, candidate_ids, effective_picks,
+        qubo, offset, candidate_ids, selected_count,
         grid_size=request.qaoa_grid_size,
         shots=request.qaoa_shots,
         seed=request.seed,
     )
-
-    votes = {
-        "classical_exact": set(exact["selected"]),
-        "classical_simulated_annealing": set(annealed["selected"]),
-    }
-    if qaoa["feasible"]:
-        votes["local_qaoa_statevector"] = set(qaoa["selected"])
-    vote_counts = Counter(
-        candidate_id for selected in votes.values() for candidate_id in selected
-    )
-    quorum = 2 if len(votes) >= 2 else 1
-    consensus = [
-        candidate_id for candidate_id, count in vote_counts.items()
-        if count >= quorum
-    ]
-    # The exact solver is the ground-truth baseline for these bounded instances.
-    ranked = sorted(
-        set(consensus),
-        key=lambda cid: (
-            vote_counts[cid],
-            cid in set(exact["selected"]),
-            next(row["conservative_ev"] for row in eligible if row["id"] == cid),
-        ),
-        reverse=True,
-    )
-    if len(ranked) < effective_picks:
-        for cid in exact["selected"]:
-            if cid not in ranked:
-                ranked.append(cid)
-    selected_ids = ranked[:effective_picks]
+    exact_set = set(exact["selected"])
+    annealed_set = set(annealed["selected"])
+    qaoa_set = set(qaoa["selected"]) if qaoa["feasible"] else set()
+    disagreement = sorted(exact_set ^ qaoa_set) if qaoa["feasible"] else None
+    annealing_disagreement = sorted(exact_set ^ annealed_set)
+    selected_ids = exact["selected"]
 
     selected_rows = []
     for row in evaluated:
@@ -247,14 +287,10 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "classical_score_100": row["classical_assessment"]["classical_score_100"],
                 "upset_risk_100": row["classical_assessment"]["upset_risk_100"],
                 "upset_risk_level": row["classical_assessment"]["upset_risk_level"],
-                "solver_votes": vote_counts[row["id"]],
-                "qaoa_agrees_with_exact": (row["id"] in set(qaoa["selected"])) == (row["id"] in set(exact["selected"])) if qaoa["feasible"] else None,
+                "annealing_agrees_with_exact": (row["id"] in annealed_set) == (row["id"] in exact_set),
+                "qaoa_agrees_with_exact": (row["id"] in qaoa_set) == (row["id"] in exact_set) if qaoa["feasible"] else None,
             })
 
-    disagreement = (
-        sorted(set(exact["selected"]) ^ set(qaoa["selected"]))
-        if qaoa["feasible"] else None
-    )
     return {
         "mode": "hybrid_classical_plus_local_qaoa",
         "status": "ANALYZED",
@@ -262,7 +298,13 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         "candidate_count": len(evaluated),
         "eligible_count": len(eligible),
         "requested_max_picks": request.max_picks,
-        "effective_max_picks": effective_picks,
+        "effective_max_picks": max_portfolio_size,
+        "selected_count": selected_count,
+        "cardinality_search": {
+            "max_picks_cap": max_portfolio_size,
+            "trials": cardinality_trials,
+            "chosen_cardinality": selected_count,
+        },
         "classical_probability_source": "operator-supplied probability with declared calibration artifact metadata; independent artifact verification is not performed by this service; unchanged by QAOA",
         "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
         "classical_value_gate": "complete six-factor evidence AND declared calibration artifact metadata/metrics AND positive conservative EV required; independent artifact audit remains a release gate",
@@ -272,13 +314,15 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "classical_simulated_annealing": annealed,
             "local_qaoa_statevector": qaoa,
             "qaoa_vs_exact_selection_disagreement": disagreement,
-            "consensus_quorum": quorum,
-            "consensus_votes": dict(vote_counts),
+            "annealing_vs_exact_selection_disagreement": annealing_disagreement,
+            "annealing_matches_exact": annealed_set == exact_set,
+            "qaoa_matches_exact": qaoa_set == exact_set if qaoa["feasible"] else None,
+            "final_selection_source": "classical_exact_global_optimum_across_0_to_max_picks",
         },
         "quantum_role": (
-            "Local QAOA explores the same risk-adjusted QUBO as the classical "
-            "solvers. Solver agreement is used as a cross-check; it does not "
-            "change the classical match probabilities."
+            "Local QAOA explores the same risk-adjusted QUBO at the cardinality "
+            "chosen by exact classical enumeration. It is a diagnostic cross-check, "
+            "not a vote that can replace the exact solution or change match probabilities."
         ),
         "hardware_qpu": False,
         "live_betting": False,

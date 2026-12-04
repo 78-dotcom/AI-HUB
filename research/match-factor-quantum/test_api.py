@@ -186,15 +186,15 @@ class QuantumLabAPITests(unittest.TestCase):
         duplicate = self.client.post("/api/optimize", json={
             "max_picks": 1,
             "candidates": [
-                {"id": "A", "ev": 0.2},
-                {"id": "A", "ev": 0.1},
+                {"id": "A", "ev": 0.2, "variance": 0.01},
+                {"id": "A", "ev": 0.1, "variance": 0.01},
             ],
         })
         self.assertEqual(duplicate.status_code, 422)
 
         cardinality = self.client.post("/api/optimize", json={
             "max_picks": 3,
-            "candidates": [{"id": "A", "ev": 0.2}],
+            "candidates": [{"id": "A", "ev": 0.2, "variance": 0.01}],
         })
         self.assertEqual(cardinality.status_code, 422)
 

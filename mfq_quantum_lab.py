@@ -76,7 +76,7 @@ def _archive_connection_smoke_check() -> None:
 class CandidateInput(BaseModel):
     id: str = Field(min_length=1, max_length=80)
     ev: float = Field(gt=0, le=5)
-    variance: float = Field(default=0.0, ge=0, le=10)
+    variance: float = Field(gt=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
 
 
@@ -188,7 +188,7 @@ def status() -> dict[str, Any]:
         "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
         "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
         "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
-        "hybrid_engine": "six-factor evidence gate + conservative EV + QUBO exact/annealing/local-QAOA comparison",
+        "hybrid_engine": "six-factor evidence gate + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
         "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
         "limits": {
             "max_candidates": 30,

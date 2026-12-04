@@ -99,6 +99,51 @@ class HybridEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["portfolio"], [])
 
+    def test_max_picks_is_a_ceiling_and_optimizer_can_choose_one(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        for index, row in enumerate(rows):
+            row["odds"] = 2.0
+            row["classical_probability"] = 0.60
+            row["probability_uncertainty"] = 0.02
+            row["variance"] = 0.01 if index == 0 else 0.5
+            row["correlations"] = {}
+        result = analyze_hybrid(HybridAnalyzeRequest(
+            candidates=rows, max_picks=3, risk_aversion=1.0,
+            reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
+        ))
+        self.assertEqual(result["status"], "ANALYZED")
+        self.assertEqual(result["requested_max_picks"], 3)
+        self.assertEqual(result["selected_count"], 1)
+        self.assertEqual(len(result["portfolio"]), 1)
+        self.assertEqual(result["portfolio"][0]["id"], "pick-nhl")
+        self.assertEqual(result["cardinality_search"]["chosen_cardinality"], 1)
+
+    def test_risk_adjusted_empty_portfolio_returns_no_bet(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        for row in rows:
+            row["odds"] = 2.0
+            row["classical_probability"] = 0.60
+            row["probability_uncertainty"] = 0.02
+            row["variance"] = 1.0
+            row["correlations"] = {}
+        result = analyze_hybrid(HybridAnalyzeRequest(
+            candidates=rows, max_picks=3, risk_aversion=1.0,
+            reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
+        ))
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["selected_count"], 0)
+        self.assertEqual(result["portfolio"], [])
+        self.assertEqual(result["cardinality_search"]["chosen_cardinality"], 0)
+
+    def test_risk_variance_is_required_not_silently_zero(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        rows[0].pop("variance")
+        with self.assertRaises(ValidationError):
+            HybridAnalyzeRequest(candidates=rows, max_picks=1)
+
     def test_duplicate_candidate_ids_are_rejected(self):
         request = self.make_request()
         rows = [item.model_dump() for item in request.candidates]

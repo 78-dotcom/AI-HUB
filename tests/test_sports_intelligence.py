@@ -17,14 +17,14 @@ from sports_intelligence import (  # noqa: E402
 class SportsIntelligenceTests(unittest.TestCase):
     def test_recommendations_are_limited_to_primary_plus_two_backups(self):
         rows = [
-            {"id": "p3", "solver_votes": 2, "conservative_ev": 0.12, "upset_risk_100": 20},
-            {"id": "p1", "solver_votes": 3, "conservative_ev": 0.08, "upset_risk_100": 30},
-            {"id": "p2", "solver_votes": 2, "conservative_ev": 0.10, "upset_risk_100": 25},
-            {"id": "p4", "solver_votes": 1, "conservative_ev": 0.40, "upset_risk_100": 10},
+            {"id": "p3", "conservative_ev": 0.12, "upset_risk_100": 20},
+            {"id": "p1", "conservative_ev": 0.08, "upset_risk_100": 30},
+            {"id": "p2", "conservative_ev": 0.10, "upset_risk_100": 25},
+            {"id": "p4", "conservative_ev": 0.40, "upset_risk_100": 10},
         ]
         result = build_recommendations({"status": "ANALYZED", "portfolio": rows})
 
-        self.assertEqual(result["primary"]["id"], "p1")
+        self.assertEqual(result["primary"]["id"], "p4")
         self.assertEqual([row["id"] for row in result["backups"]], ["p3", "p2"])
         self.assertEqual(len(result["backups"]), 2)
         self.assertFalse(result["no_bet"])
@@ -50,6 +50,7 @@ class SportsIntelligenceTests(unittest.TestCase):
             "selection": "home",
             "odds": 1.8,
             "classical_probability": 0.62,
+            "variance": 0.02,
         }
         with self.assertRaises(ValidationError):
             SportsIntelligenceRequest.model_validate({
@@ -70,6 +71,7 @@ class SportsIntelligenceTests(unittest.TestCase):
                 "selection": "home",
                 "odds": 1.8,
                 "classical_probability": 0.62,
+            "variance": 0.02,
                 "market_odds": {"home": 1.8, "away": 2.2},
                 "market_bookmaker": "Pinnacle",
                 "market_source": "verified snapshot",
@@ -92,6 +94,7 @@ class SportsIntelligenceTests(unittest.TestCase):
             "selection": "home",
             "odds": 1.8,
             "classical_probability": 0.62,
+            "variance": 0.02,
             "market_odds": {"home": 1.8, "away": 2.2},
         }
         with self.assertRaises(ValidationError):
@@ -109,6 +112,7 @@ class SportsIntelligenceTests(unittest.TestCase):
             "selection": "home",
             "odds": 1.8,
             "classical_probability": 0.62,
+            "variance": 0.02,
             "factors": {
                 "statistics_form": 8,
                 "lineups_injuries": 8,
