@@ -65,7 +65,7 @@ class ReconcileOpenLigaDBOpenFootballTests(unittest.TestCase):
             report = reconcile.reconcile(db, football)
             self.assertEqual(report["identity_matches"], 1)
             self.assertEqual(report["completed_matches_without_reference_score"], 1)
-            self.assertEqual(report["unmatched_openligadb_rows"], 0)
+            self.assertEqual(report["unmatched_completed_fixtures"], 0)
             self.assertEqual(report["verified_rows_promoted"], 0)
 
     def test_scheduled_fixture_is_not_counted_as_missing_result(self):
@@ -89,7 +89,7 @@ class ReconcileOpenLigaDBOpenFootballTests(unittest.TestCase):
             ]}), encoding="utf-8")
             report = reconcile.reconcile(db, football)
             self.assertEqual(report["identity_matches"], 1)
-            self.assertEqual(report["scheduled_openligadb_fixtures"], 1)
+            self.assertEqual(report["matched_scheduled_fixtures"], 1)
             self.assertEqual(report["completed_matches_without_reference_score"], 0)
             self.assertEqual(report["score_conflicts"], 0)
 
