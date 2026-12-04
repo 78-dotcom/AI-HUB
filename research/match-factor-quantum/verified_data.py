@@ -1,0 +1,142 @@
+"""Fail-closed reader for Supabase's three-source-verified Match-Factor views.
+
+This module deliberately reads only mfq.verified_entity_match_history.
+It never falls back to SQLite, raw observations, or provider-specific IDs.
+The caller must supply server-side service-role credentials; never ship these
+credentials to a browser, mobile client, CSV, or source-control repository.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date
+from typing import Any
+
+SUPPORTED_SPORTS = {
+    "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
+    "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
+}
+VIEW = "verified_entity_match_history"
+PAGE_SIZE = 500
+REQUIRED_FIELDS = {
+    "sport", "competition", "season", "match_id", "match_date",
+    "entity_type", "entity_name", "opponent_name", "result", "score",
+    "independent_owner_count", "corroborating_sources",
+    "canonical_event_key", "canonical_entity_key",
+}
+
+
+class VerifiedDataError(RuntimeError):
+    """Raised when verified data cannot be retrieved or fails its contract."""
+
+
+def _credentials() -> tuple[str, str]:
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if not url or not key:
+        raise VerifiedDataError(
+            "Verified data unavailable: SUPABASE_URL and "
+            "SUPABASE_SERVICE_ROLE_KEY must be configured server-side."
+        )
+    if not url.startswith("https://"):
+        raise VerifiedDataError("SUPABASE_URL must use HTTPS.")
+    return url, key
+
+
+def _validate_row(row: Any, sport: str) -> dict:
+    if not isinstance(row, dict):
+        raise VerifiedDataError("Verified view returned a non-object row.")
+    missing = REQUIRED_FIELDS - set(row)
+    if missing:
+        raise VerifiedDataError(
+            f"Verified view row is missing required fields: {sorted(missing)}"
+        )
+    if str(row["sport"]).upper() != sport:
+        raise VerifiedDataError("Verified view returned a row for another sport.")
+    try:
+        owner_count = int(row["independent_owner_count"])
+    except (TypeError, ValueError) as exc:
+        raise VerifiedDataError("Invalid independent_owner_count.") from exc
+    if owner_count < 3:
+        raise VerifiedDataError("Row does not have three independent owners.")
+    sources = row["corroborating_sources"]
+    if not isinstance(sources, list) or len(set(sources)) < 3:
+        raise VerifiedDataError("Row lacks three distinct corroborating source names.")
+    if not str(row["canonical_event_key"] or "").strip():
+        raise VerifiedDataError("Missing canonical_event_key.")
+    if not str(row["canonical_entity_key"] or "").strip():
+        raise VerifiedDataError("Missing canonical_entity_key.")
+    if not str(row["entity_name"] or "").strip() or not str(row["opponent_name"] or "").strip():
+        raise VerifiedDataError("Verified row lacks participant identity.")
+    return row
+
+
+def load_verified_history(
+    sport: str,
+    before_date: str,
+    *,
+    page_size: int = PAGE_SIZE,
+) -> list[dict]:
+    """Fetch verified participant-history rows strictly before target match date.
+
+    A missing API schema, credentials, HTTP error, malformed response, or
+    invalid row raises VerifiedDataError. No unverified fallback is attempted.
+    """
+    sport = sport.upper().strip()
+    if sport not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {sport}")
+    cutoff = date.fromisoformat(before_date).isoformat()
+    if not 1 <= page_size <= 1000:
+        raise ValueError("page_size must be between 1 and 1000")
+
+    base_url, key = _credentials()
+    query = urllib.parse.urlencode({
+        "select": ",".join(sorted(REQUIRED_FIELDS)),
+        "sport": f"eq.{sport}",
+        "match_date": f"lt.{cutoff}",
+        "order": "match_date.asc,canonical_event_key.asc,canonical_entity_key.asc",
+    })
+    endpoint = f"{base_url}/rest/v1/{VIEW}?{query}"
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Accept-Profile": "mfq",
+        "Accept": "application/json",
+        "Range-Unit": "items",
+    }
+
+    output: list[dict] = []
+    offset = 0
+    while True:
+        request = urllib.request.Request(
+            endpoint,
+            headers={**headers, "Range": f"{offset}-{offset + page_size - 1}"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=25) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read(500).decode("utf-8", errors="replace")
+            raise VerifiedDataError(
+                f"Verified Supabase view request failed (HTTP {exc.code}). "
+                "Check that schema mfq is exposed to the Data API and that "
+                f"service-role SELECT access is configured. Details: {detail}"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise VerifiedDataError("Verified Supabase view is unreachable.") from exc
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise VerifiedDataError("Verified Supabase view returned invalid JSON.") from exc
+
+        if not isinstance(payload, list):
+            raise VerifiedDataError("Verified Supabase view did not return a JSON array.")
+        checked = [_validate_row(row, sport) for row in payload]
+        output.extend(checked)
+        if len(payload) < page_size:
+            break
+        offset += page_size
+
+    return output
