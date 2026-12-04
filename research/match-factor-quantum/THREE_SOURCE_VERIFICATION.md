@@ -75,8 +75,9 @@ create `mfq.source_owner_registry`, adds nullable
 - `mfq.verified_research_facts`: requires at least three distinct reviewed
   upstream owner IDs and exact agreement on the fact value.
 - `mfq.verified_entity_match_history`: requires at least three distinct
-  reviewed owner IDs and agreement on opponent, result, score, stats and lineup
-  context.
+  reviewed owner IDs and agreement on sport, competition, season, date, participant identity,
+  opponent, result, score, stats and lineup context. Any identity or metadata
+  conflict blocks the row.
 
 Twenty of the 89 currently registered sources have been mapped to reviewed
 owner groups across 13 reviewed organizations. Sportsleader endpoint and release archive share one owner; NBA.com Stats,
