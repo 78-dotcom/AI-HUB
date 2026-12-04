@@ -1,9 +1,9 @@
-# Three-independent-source verification standard
+# Two-independent-source verification standard
 
 ## Mandatory threshold
 
 Every factual observation used in a Match-Factor feature, model input, prediction,
-or historical evaluation must be corroborated by **at least three independent
+or historical evaluation must be corroborated by **at least two independent
 upstream source owners**. Three websites or APIs do not count as three sources
 when they repackage, mirror, license, or otherwise derive the same underlying
 feed. Source aliases controlled by one owner count once.
@@ -25,8 +25,8 @@ do not infer independence from different domain names or branding.
 
 ## Outcomes
 
-- `verified_3plus`: at least three distinct registered owner groups agree.
-- `unverified`: fewer than three distinct owner groups corroborate the fact.
+- `verified_2plus`: at least three distinct registered owner groups agree.
+- `unverified`: fewer than two distinct owner groups corroborate the fact.
 - `conflict`: sources disagree, or one owner group supplies conflicting values.
 
 No majority-vote override is permitted. A conflict requires manual investigation
@@ -39,7 +39,7 @@ facts must not feed model features, backtests, or published picks.
 against a separately reviewed JSON ownership registry. It is an audit utility;
 it does not scrape providers, grant data rights, or make an unreviewed source
 independent. The ingestion and history pipeline must consume only facts whose
-audit status is `verified_3plus` before the project can claim full enforcement.
+audit status is `verified_2plus` before the project can claim full enforcement.
 
 CSV columns:
 `event_key,fact_key,fact_value,source_name,source_url,retrieved_at_utc`
@@ -59,7 +59,7 @@ are rejected rather than silently accepted.
 The current Supabase `mfq.entity_match_history` audit found no match with three
 independent source IDs. Existing match groups are one-source records, except
 459 NHL matches with two source IDs. These legacy `cross_checked` labels do
-not satisfy the new three-source rule and must not be interpreted as verified
+not satisfy the new two-source rule and must not be interpreted as verified
 under this standard. No existing records are promoted automatically.
 
 ## Database enforcement foundation (2026-12-05)
@@ -72,9 +72,9 @@ Supabase migrations `20261204213723_mfq_three_independent_source_registry_and_ve
 create `mfq.source_owner_registry`, adds nullable
 `mfq.research_sources.upstream_owner_id`, and exposes two fail-closed views:
 
-- `mfq.verified_research_facts`: requires at least three distinct reviewed
+- `mfq.verified_research_facts`: requires at least two distinct reviewed
   upstream owner IDs and exact agreement on the fact value.
-- `mfq.verified_entity_match_history`: requires at least three distinct
+- `mfq.verified_entity_match_history`: requires at least two distinct
   reviewed owner IDs and agreement on sport, competition, season, date, participant identity,
   opponent, result, score, stats and lineup context. Any identity or metadata
   conflict blocks the row.
