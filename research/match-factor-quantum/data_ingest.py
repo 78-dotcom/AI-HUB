@@ -1,12 +1,12 @@
 """Auditable Match-Factor data ingestion (stdlib only).
 
-Live adapters:
-- NHL public schedule API (no key)
-- football-data.org v4 (X-Auth-Token required)
+Automated live collection is deliberately gated:
+- NHL: disabled until written permission covers the exact feed and intended use.
+- Football: football-data.org v4 requires a token and explicit rights approval.
+- NBA, KHL and tennis: licensed normalized CSV import only.
 
-NBA, KHL and tennis accept normalized CSV imports until stable sources
-with verified access rights and documentation are selected.
-Every observation keeps source, retrieval timestamp and raw payload.
+Every observation keeps source, retrieval timestamp and raw payload. A free
+endpoint or a successful HTTP response is not, by itself, a data-use license.
 """
 from __future__ import annotations
 import argparse, csv, hashlib, json, os, sqlite3, urllib.error, urllib.parse, urllib.request
