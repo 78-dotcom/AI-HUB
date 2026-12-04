@@ -16,6 +16,7 @@ def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
         "canonical_event_key": event or f"NBA:{day}:A:B",
         "match_id": event or day, "entity_name": "Alpha", "opponent_name": "Beta",
         "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
+        "latest_collected_at_utc": "2026-11-02T10:00:00Z",
         "independent_owner_count": 2, "corroborating_sources": ["feed-a", "feed-b"],
     }
     value.update(changes)
@@ -58,6 +59,18 @@ class VerifiedHistoryTests(unittest.TestCase):
             history.build_verified_participant_histories(
                 rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
             )
+
+    def test_rejects_incomplete_or_malformed_verified_rows(self):
+        for bad_row in (
+            row("2026-11-01", stats=None),
+            row("2026-11-01", entity_type="coach"),
+            row("2026-11-01", corroborating_sources=["feed-a", " FEED-A "]),
+        ):
+            with self.subTest(bad_row=bad_row):
+                with self.assertRaises(history.VerifiedHistoryError):
+                    history.build_verified_participant_histories(
+                        [bad_row], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+                    )
 
     def test_requires_canonical_entity_keys(self):
         with self.assertRaises(ValueError):
