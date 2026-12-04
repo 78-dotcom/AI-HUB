@@ -39,12 +39,14 @@ class SportsIntelligenceCandidate(HybridCandidate):
                 reference = str(self.evidence_refs.get(name, "")).strip()
                 try:
                     parsed = urlsplit(reference)
+                    scheme = parsed.scheme
                     host = parsed.hostname
                     has_credentials = parsed.username is not None or parsed.password is not None
                 except ValueError:
+                    scheme = ""
                     host = None
                     has_credentials = True
-                if parsed.scheme != "https" or not host or has_credentials:
+                if scheme != "https" or not host or has_credentials:
                     invalid_refs.append(name)
                 else:
                     hosts.append(host.lower().removeprefix("www."))
