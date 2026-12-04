@@ -1,0 +1,125 @@
+"""Participant histories built exclusively from Match-Factor verified Supabase rows.
+
+This layer deliberately does not read SQLite or raw research tables. It accepts
+canonical entity keys selected by the caller and reports sample shortfalls
+instead of silently substituting unverified or pooled history.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Iterable
+
+SUPPORTED_SPORTS = {
+    "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
+    "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
+}
+
+
+class VerifiedHistoryError(RuntimeError):
+    """Raised when verified participant history violates its data contract."""
+
+
+def build_verified_participant_histories(
+    rows: Iterable[dict[str, Any]],
+    sport: str,
+    before_date: str,
+    entity_keys: Iterable[str],
+    *,
+    n: int = 20,
+) -> dict[str, Any]:
+    """Build a separate last-N history for each canonical participant key."""
+    sport = sport.upper().strip()
+    if sport not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {sport}")
+    cutoff = date.fromisoformat(before_date)
+    if n < 1:
+        raise ValueError("n must be >= 1")
+    requested = list(dict.fromkeys(str(key).strip() for key in entity_keys))
+    if not requested or any(not key for key in requested):
+        raise ValueError("At least one non-empty canonical entity key is required.")
+
+    grouped: dict[str, dict[str, dict[str, Any]]] = {key: {} for key in requested}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise VerifiedHistoryError("Verified history contains a non-object row.")
+        if str(row.get("sport", "")).upper() != sport:
+            raise VerifiedHistoryError("Verified history contains a row for another sport.")
+        try:
+            event_date = date.fromisoformat(str(row["match_date"])[:10])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise VerifiedHistoryError("Verified history contains an invalid match_date.") from exc
+        if event_date >= cutoff:
+            raise VerifiedHistoryError("Post-cutoff match found in verified history.")
+        entity_key = str(row.get("canonical_entity_key") or "").strip()
+        event_key = str(row.get("canonical_event_key") or "").strip()
+        if not entity_key or not event_key:
+            raise VerifiedHistoryError("Canonical event/entity keys are mandatory.")
+        try:
+            owner_count = int(row.get("independent_owner_count", 0))
+        except (TypeError, ValueError) as exc:
+            raise VerifiedHistoryError("Invalid independent_owner_count.") from exc
+        sources = row.get("corroborating_sources")
+        if owner_count < 2 or not isinstance(sources, list) or len(set(sources)) < 2:
+            raise VerifiedHistoryError("History row lacks two independent corroborating sources.")
+        if entity_key not in grouped:
+            continue
+
+        normalized = dict(row)
+        normalized["match_date"] = event_date.isoformat()
+        prior = grouped[entity_key].get(event_key)
+        if prior is not None:
+            compare_fields = ("match_date", "match_id", "entity_name", "opponent_name",
+                              "result", "score", "stats", "lineup_context")
+            if any(prior.get(field) != normalized.get(field) for field in compare_fields):
+                raise VerifiedHistoryError(
+                    f"Conflicting duplicate verified event for {entity_key}: {event_key}"
+                )
+            continue
+        grouped[entity_key][event_key] = normalized
+
+    participants: dict[str, Any] = {}
+    for key in requested:
+        ordered = sorted(
+            grouped[key].values(),
+            key=lambda row: (row["match_date"], row["canonical_event_key"]),
+        )
+        selected = ordered[-n:]
+        count = len(selected)
+        participants[key] = {
+            "sample_size": count,
+            "required_sample_size": n,
+            "history_complete": count >= n,
+            "missing_games": max(0, n - count),
+            "last_games": selected,
+            "data_warning": (
+                f"Only {count} of {n} required verified pre-event matches are available."
+                if count < n else None
+            ),
+        }
+
+    return {
+        "sport": sport,
+        "before_date": cutoff.isoformat(),
+        "lookback": n,
+        "participants": participants,
+        "source_policy": "Two independent upstream owner groups; verified Supabase view only.",
+        "leakage_guard": "Only completed verified rows strictly earlier than before_date are accepted.",
+        "model_scope": "Verified participant history only; not a calibrated prediction.",
+    }
+
+
+def load_verified_participant_histories(
+    sport: str,
+    before_date: str,
+    entity_keys: Iterable[str],
+    *,
+    n: int = 20,
+) -> dict[str, Any]:
+    """Load verified Supabase rows and build independent participant samples."""
+    try:
+        from verified_data import load_verified_history
+    except ImportError as exc:
+        raise VerifiedHistoryError("verified_data adapter is unavailable.") from exc
+
+    rows = load_verified_history(sport, before_date)
+    return build_verified_participant_histories(rows, sport, before_date, entity_keys, n=n)
