@@ -14,7 +14,8 @@ def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
     value = {
         "sport": "NBA", "match_date": day, "canonical_entity_key": key,
         "canonical_event_key": event or f"NBA:{day}:A:B",
-        "match_id": event or day, "entity_name": "Alpha", "opponent_name": "Beta",
+        "match_id": event or day, "entity_type": "team",
+        "entity_name": "Alpha", "opponent_name": "Beta",
         "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
         "latest_collected_at_utc": "2026-11-02T10:00:00Z",
         "independent_owner_count": 2, "corroborating_sources": ["feed-a", "feed-b"],
