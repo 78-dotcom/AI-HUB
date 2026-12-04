@@ -92,7 +92,6 @@ class VerifiedDataTests(unittest.TestCase):
         for row in (
             valid_row(independent_owner_count=1),
             valid_row(independent_owner_count=1),
-            valid_row(corroborating_sources=["src-a", "src-b"]),
             valid_row(corroborating_sources=["src-a", "src-a"]),
             valid_row(corroborating_sources=["src-a", "src-b"]),
             valid_row(corroborating_sources=["src-a"]),
