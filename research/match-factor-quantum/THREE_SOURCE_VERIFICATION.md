@@ -1,0 +1,63 @@
+# Three-independent-source verification standard
+
+## Mandatory threshold
+
+Every factual observation used in a Match-Factor feature, model input, prediction,
+or historical evaluation must be corroborated by **at least three independent
+upstream source owners**. Three websites or APIs do not count as three sources
+when they repackage, mirror, license, or otherwise derive the same underlying
+feed. Source aliases controlled by one owner count once.
+
+## Fact-level audit
+
+The audit key is `(event_key, fact_key)`. Examples:
+
+- `NBA:2026-12-01:TEAM-A:TEAM-B / final_score.home`
+- `NHL:2026-12-01:GAME-123 / starting_goalie.home`
+- `TENNIS:2026-12-01:PLAYER-A:PLAYER-B / surface`
+- `FOOTBALL:2026-12-01:FIXTURE-123 / home_xg`
+
+Each observation must retain the exact source name, source URL, value and
+timezone-aware UTC retrieval timestamp. The ownership registry maps source
+names/aliases to their ultimate provider or publisher group. Registry entries
+must be reviewed against provider ownership and upstream-data provenance;
+do not infer independence from different domain names or branding.
+
+## Outcomes
+
+- `verified_3plus`: at least three distinct registered owner groups agree.
+- `unverified`: fewer than three distinct owner groups corroborate the fact.
+- `conflict`: sources disagree, or one owner group supplies conflicting values.
+
+No majority-vote override is permitted. A conflict requires manual investigation
+and new evidence. A missing third source is not a pass. Unverified/conflicting
+facts must not feed model features, backtests, or published picks.
+
+## Tool
+
+`research/match-factor-quantum/source_audit.py` audits a CSV of observations
+against a separately reviewed JSON ownership registry. It is an audit utility;
+it does not scrape providers, grant data rights, or make an unreviewed source
+independent. The ingestion and history pipeline must consume only facts whose
+audit status is `verified_3plus` before the project can claim full enforcement.
+
+CSV columns:
+`event_key,fact_key,fact_value,source_name,source_url,retrieved_at_utc`
+
+The registry is a JSON object mapping exact source names to owner-group IDs.
+Aliases from one publisher must map to the same owner-group ID.
+
+Run:
+`python research/match-factor-quantum/source_audit.py --csv observations.csv --registry source_ownership.json --output audit.json`
+
+Exit code 0 means every audited fact passed. Exit code 2 means at least one fact
+is unverified or conflicting. Unknown source names and malformed provenance
+are rejected rather than silently accepted.
+
+## Current database baseline (2026-12-05)
+
+The current Supabase `mfq.entity_match_history` audit found no match with three
+independent source IDs. Existing match groups are one-source records, except
+459 NHL matches with two source IDs. These legacy `cross_checked` labels do
+not satisfy the new three-source rule and must not be interpreted as verified
+under this standard. No existing records are promoted automatically.
