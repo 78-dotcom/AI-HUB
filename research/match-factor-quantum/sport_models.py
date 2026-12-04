@@ -84,14 +84,19 @@ def _play_set(p1,p2,first_server,rng):
             return games[0]>games[1], server
 
 def simulate_tennis(p1_serve_point, p2_serve_point, best_of=3,
-                    iterations=50000, seed=42):
+                    iterations=50000, seed=42, first_server=None):
     p1=_prob(p1_serve_point); p2=_prob(p2_serve_point)
     if best_of not in (3,5): raise ValueError("best_of must be 3 or 5")
     if iterations<1: raise ValueError("iterations must be positive")
+    if first_server not in (None, 1, 2):
+        raise ValueError("first_server must be 1, 2, or None")
     rng=random.Random(seed); wins=[0,0]; set_counts={}
     needed=best_of//2+1
     for _ in range(iterations):
-        sets=[0,0]; first=1
+        sets=[0,0]
+        # If the opening server is unknown, average over the fair pre-match
+        # serve choice instead of systematically giving player 1 the first serve.
+        first=first_server if first_server is not None else rng.choice((1, 2))
         while max(sets)<needed:
             won, first=_play_set(p1,p2,first,rng)
             sets[0 if won else 1]+=1
@@ -99,7 +104,8 @@ def simulate_tennis(p1_serve_point, p2_serve_point, best_of=3,
         key=f"{sets[0]}-{sets[1]}"
         set_counts[key]=set_counts.get(key,0)+1
     return {"sport":"TENNIS","best_of":best_of,"iterations":iterations,"seed":seed,
-      "inputs":{"player1_serve_point_win":p1,"player2_serve_point_win":p2},
+      "inputs":{"player1_serve_point_win":p1,"player2_serve_point_win":p2,
+                "first_server":first_server if first_server is not None else "randomized"},
       "probabilities":{"player1_win":round(wins[0]/iterations,5),"player2_win":round(wins[1]/iterations,5)},
       "fair_odds":{"player1_win":round(iterations/wins[0],3) if wins[0] else None,"player2_win":round(iterations/wins[1],3) if wins[1] else None},
       "set_score_distribution":{k:round(v/iterations,5) for k,v in sorted(set_counts.items())},
@@ -114,10 +120,11 @@ def main():
     t=sub.add_parser("tennis")
     t.add_argument("--p1-serve-point",type=float,required=True); t.add_argument("--p2-serve-point",type=float,required=True)
     t.add_argument("--best-of",type=int,choices=(3,5),default=3)
+    t.add_argument("--first-server",type=int,choices=(1,2),default=None)
     for s in (n,t):
         s.add_argument("--iterations",type=int,default=50000); s.add_argument("--seed",type=int,default=42)
     a=p.parse_args()
     if a.sport=="nba": result=simulate_nba(a.home_mean,a.away_mean,a.home_sd,a.away_sd,a.iterations,a.seed)
-    else: result=simulate_tennis(a.p1_serve_point,a.p2_serve_point,a.best_of,a.iterations,a.seed)
+    else: result=simulate_tennis(a.p1_serve_point,a.p2_serve_point,a.best_of,a.iterations,a.seed,a.first_server)
     print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__": main()
