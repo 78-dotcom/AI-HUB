@@ -63,7 +63,8 @@ class HybridCandidate(BaseModel):
     selection: str = Field(min_length=1, max_length=120)
     odds: float = Field(gt=1, le=1000)
     classical_probability: float = Field(gt=0.001, lt=0.999)
-    probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)\n    probability_provenance: ProbabilityProvenance | None = None
+    probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)
+    probability_provenance: ProbabilityProvenance | None = None
     variance: float = Field(default=0.0, ge=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
