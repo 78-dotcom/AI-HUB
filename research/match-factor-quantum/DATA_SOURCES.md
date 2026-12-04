@@ -316,4 +316,4 @@ train on, or use data in a public or commercial betting product.
 
 ## Current-season freshness follow-up
 
-- A one-shot 2026/27 Bundesliga freshness pilot fetches the current OpenLigaDB season once and reconciles it against OpenFootball. It remains staging-only until the completed-match overlap, score conflicts, and source provenance are reviewed. No current-season rows are promoted by the pilot workflow.
+- The 2026/27 Bundesliga freshness pilot fetched one OpenLigaDB season snapshot: 306 fixtures, 100 completed and 206 scheduled. OpenFootball has 306 fixture identities but only 33 full-time scores, all 33 matching OpenLigaDB with zero score conflicts. OpenLigaDB has 66 other completed results without a second score source and one completed fixture identity unmatched; 33 scheduled fixtures also differ. OpenFootball's latest scored match is 2026-09-20 while OpenLigaDB has completed results through 2026-12-04. **No 2026/27 rows were promoted** because the independent-source coverage is incomplete and stale relative to current results.
