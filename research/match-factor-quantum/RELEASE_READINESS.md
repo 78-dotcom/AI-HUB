@@ -61,7 +61,7 @@ This register is deliberately conservative. A feature is not marked ready merely
 - PR #46 was merged; its GitHub Actions test suites and compile checks passed.
 - Render deployment `dep-dc9abf68bjmc738lt7vg` for commit `37f593a5c583e7cb73bbf01795423773495a10eb` reached `live`; build and deploy succeeded.
 - Render application logs show startup completed, Uvicorn listening on `0.0.0.0:10000`, Supabase archive connection `True`, and a root `GET /` returned HTTP 200.
-- The latest live Render smoke and benchmark workflows were skipped. The current deployment's `/health`, `/api/status` and `/api/quantum/self-test` endpoints have not yet been independently verified over HTTP.
+- The tagged live Render smoke run #18 passed `/health`, `/api/status`, `/api/quantum/self-test`, `/api/quantum/dual-backend` and `/api/quantum/simulate`; the Bell-state NumPy/Python distributions matched exactly. The live benchmark workflow remains opt-in and its latest run was skipped. The new `/api/hybrid/analyze` at-most-K logic is covered by automated unit tests but was not part of this live smoke run.
 - The Render service is on the Free plan. No persistent local filesystem is relied on for the Supabase archive.
 - Neither D-Wave nor IBM QAOA has been run on physical hardware. Local QAOA is a classical state-vector simulation.
 - No licensed complete five-sport dataset, live Pinnacle feed, sufficiently large prospective prediction sample, or profitable walk-forward result is currently available.
