@@ -61,6 +61,27 @@ class VerifiedDataTests(unittest.TestCase):
         self.assertNotIn("accept-profile", seen["headers"])
         self.assertEqual(seen["timeout"], 25)
 
+    def test_filters_rpc_to_requested_canonical_entities(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return Response([])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_history(
+                "NBA", "2026-12-03", entity_keys=["NBA:TEAM:A", "NBA:TEAM:B"]
+            )
+        self.assertEqual(rows, [])
+        self.assertEqual(seen["body"], {
+            "p_sport": "NBA", "p_before_date": "2026-12-03",
+            "p_entity_keys": ["NBA:TEAM:A", "NBA:TEAM:B"],
+        })
+
+    def test_rejects_empty_or_oversized_entity_filter(self):
+        for keys in ([], ["A", "B", "C", "D", "E"]):
+            with self.subTest(keys=keys):
+                with self.assertRaises(ValueError):
+                    verified_data.load_verified_history("NBA", "2026-12-03", entity_keys=keys)
+
     def test_missing_credentials_fails_closed(self):
         with patch.dict(os.environ, {"SUPABASE_URL": "", "SUPABASE_SERVICE_ROLE_KEY": ""}):
             with self.assertRaises(verified_data.VerifiedDataError):
