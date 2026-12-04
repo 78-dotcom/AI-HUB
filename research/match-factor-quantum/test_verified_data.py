@@ -11,8 +11,8 @@ def valid_row(**changes):
         "sport": "NBA", "competition": "NBA", "season": "2026",
         "match_id": "provider-id", "match_date": "2026-12-01",
         "entity_type": "team", "entity_name": "A", "opponent_name": "B",
-        "result": "W", "score": "110-100", "independent_owner_count": 3,
-        "corroborating_sources": ["src-a", "src-b", "src-c"],
+        "result": "W", "score": "110-100", "independent_owner_count": 2,
+        "corroborating_sources": ["src-a", "src-b"],
         "canonical_event_key": "NBA:2026-12-01:A:B",
         "canonical_entity_key": "NBA:TEAM:A",
     }
@@ -60,11 +60,12 @@ class VerifiedDataTests(unittest.TestCase):
             with self.assertRaises(verified_data.VerifiedDataError):
                 verified_data.load_verified_history("NBA", "2026-12-03")
 
-    def test_one_or_two_sources_are_rejected(self):
+    def test_two_independent_sources_are_accepted_and_one_is_rejected(self):
+        self.assertEqual(verified_data._validate_row(valid_row(), "NBA")["independent_owner_count"], 2)
         for row in (
             valid_row(independent_owner_count=1),
-            valid_row(independent_owner_count=2),
-            valid_row(corroborating_sources=["src-a", "src-a", "src-b"]),
+            valid_row(corroborating_sources=["src-a", "src-a"]),
+            valid_row(corroborating_sources=["src-a"]),
         ):
             with self.subTest(row=row):
                 with self.assertRaises(verified_data.VerifiedDataError):
