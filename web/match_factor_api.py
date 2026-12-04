@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import os
+import importlib.util
 import re
 import time
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/match-factor", tags=["Match-Factor"])
 BASE_URL = "https://api.the-odds-api.com/v4"
@@ -147,3 +152,49 @@ async def odds(
         raise HTTPException(status_code=502, detail="The Odds API returned an unexpected odds response.")
     _cache_set(cache_key, data)
     return {"sport_key": sport_key, "markets": selected, "odds": data, "cached": False, "usage": _usage}
+
+
+
+@lru_cache(maxsize=1)
+def _load_verified_history_module():
+    """Load the research reader without exposing service credentials to clients."""
+    module_path = (
+        Path(__file__).resolve().parents[1]
+        / "research" / "match-factor-quantum" / "verified_history.py"
+    )
+    spec = importlib.util.spec_from_file_location("mfq_verified_history_api", module_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Verified history module is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@router.get("/verified-history")
+async def verified_history(
+    request: Request,
+    sport: str = Query(min_length=2, max_length=32),
+    before_date: date = Query(...),
+    entity_keys: list[str] = Query(...),
+    last: int = Query(default=20, ge=1, le=20),
+) -> dict[str, Any]:
+    """Authenticated, fail-closed access to two-owner verified participant history."""
+    _require_session(request)
+    if not 1 <= len(entity_keys) <= 4 or any(not key.strip() for key in entity_keys):
+        raise HTTPException(status_code=400, detail="Provide between one and four non-empty canonical entity keys.")
+    try:
+        module = _load_verified_history_module()
+        return await run_in_threadpool(
+            module.load_verified_participant_histories,
+            sport.upper().strip(),
+            before_date.isoformat(),
+            entity_keys,
+            n=last,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (RuntimeError, OSError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Verified Match-Factor history is unavailable; no unverified fallback was used.",
+        ) from exc
