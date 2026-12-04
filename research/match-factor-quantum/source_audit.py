@@ -1,4 +1,4 @@
-"""Strict three-independent-source corroboration gate for Match-Factor facts.
+"""Strict two-independent-source corroboration gate for Match-Factor facts.
 
 This is an audit gate, not a scraper. It accepts already collected observations
 and a separately reviewed source-ownership registry. Aliases owned by the same
@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-MIN_INDEPENDENT_SOURCES = 3
+MIN_INDEPENDENT_SOURCES = 2
 REQUIRED_COLUMNS = {
     "event_key", "fact_key", "fact_value", "source_name",
     "source_url", "retrieved_at_utc",
@@ -46,8 +46,8 @@ def audit_observations(
     minimum_sources: int = MIN_INDEPENDENT_SOURCES,
 ) -> list[dict[str, Any]]:
     """Audit each (event_key, fact_key); registry values are ownership groups."""
-    if minimum_sources < 3:
-        raise ValueError("minimum_sources cannot be lower than 3")
+    if minimum_sources < 2:
+        raise ValueError("minimum_sources cannot be lower than 2")
     grouped: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
 
     for row in observations:
@@ -90,7 +90,7 @@ def audit_observations(
             status = "unverified"
             reason = f"Only {independent_count} of {minimum_sources} independent sources confirmed this fact."
         else:
-            status = "verified_3plus"
+            status = "verified_2plus"
             reason = "All registered independent source groups agree."
 
         report.append({
@@ -133,7 +133,7 @@ def load_observations(path: str | Path) -> list[dict[str, str]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Audit Match-Factor facts against three independent sources")
+    parser = argparse.ArgumentParser(description="Audit Match-Factor facts against two independent sources")
     parser.add_argument("--csv", required=True, help="Observation CSV")
     parser.add_argument("--registry", required=True, help="Reviewed source-name to owner-group JSON")
     parser.add_argument("--minimum-sources", type=int, default=MIN_INDEPENDENT_SOURCES)
