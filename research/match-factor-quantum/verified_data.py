@@ -12,12 +12,12 @@ import json
 import os
 import urllib.error
 import urllib.request
-from datetime import date
+from datetime import date, datetime, time, timezone
 from typing import Any
 
 SUPPORTED_SPORTS = {
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
-    "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
+    "AMERICAN_FOOTBALL", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
 }
 RPC = "mfq_verified_history"
 PAGE_SIZE = 500
@@ -47,7 +47,7 @@ def _credentials() -> tuple[str, str]:
     return url, key
 
 
-def _validate_row(row: Any, sport: str) -> dict:
+def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
     if not isinstance(row, dict):
         raise VerifiedDataError("Verified view returned a non-object row.")
     missing = REQUIRED_FIELDS - set(row)
@@ -74,8 +74,31 @@ def _validate_row(row: Any, sport: str) -> dict:
         raise VerifiedDataError("Missing canonical_event_key.")
     if not str(row["canonical_entity_key"] or "").strip():
         raise VerifiedDataError("Missing canonical_entity_key.")
-    if not str(row["entity_name"] or "").strip() or not str(row["opponent_name"] or "").strip():
-        raise VerifiedDataError("Verified row lacks participant identity.")
+    if row["entity_type"] not in {"team", "player"}:
+        raise VerifiedDataError("Verified row has an unsupported entity_type.")
+    if any(not str(row[field] or "").strip() for field in (
+        "competition", "match_id", "entity_name", "opponent_name", "result", "score",
+        "canonical_event_key", "canonical_entity_key",
+    )):
+        raise VerifiedDataError("Verified row lacks required event, participant or result data.")
+    if not isinstance(row["stats"], dict) or not isinstance(row["lineup_context"], dict):
+        raise VerifiedDataError("Verified row stats and lineup_context must be JSON objects.")
+    try:
+        event_date = date.fromisoformat(str(row["match_date"])[:10])
+    except (TypeError, ValueError) as exc:
+        raise VerifiedDataError("Verified row has an invalid match_date.") from exc
+    if before_date is not None:
+        cutoff = date.fromisoformat(before_date)
+        if event_date >= cutoff:
+            raise VerifiedDataError("Verified row is not strictly before the target date.")
+        collected = datetime.fromisoformat(
+            str(row["latest_collected_at_utc"]).replace("Z", "+00:00")
+        )
+        if collected.tzinfo is None:
+            raise VerifiedDataError("Collection timestamps must include a timezone.")
+        cutoff_utc = datetime.combine(cutoff, time.min, tzinfo=timezone.utc)
+        if collected.astimezone(timezone.utc) >= cutoff_utc:
+            raise VerifiedDataError("Verified data was collected on/after the target date.")
     return row
 
 
@@ -134,7 +157,7 @@ def load_verified_history(
 
         if not isinstance(payload, list):
             raise VerifiedDataError("Verified Supabase view did not return a JSON array.")
-        checked = [_validate_row(row, sport) for row in payload]
+        checked = [_validate_row(row, sport, cutoff) for row in payload]
         output.extend(checked)
         if len(payload) < page_size:
             break
