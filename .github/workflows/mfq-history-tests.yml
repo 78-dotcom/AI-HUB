@@ -20,6 +20,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_mfq_features.py" -v
       - name: Test eight-sport ingestion registry and permissions
         run: python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
+      - name: Test three-independent-source verification
+        run: python -m unittest discover -s tests -p "test_mfq_source_audit.py" -v
       - name: Test NBA and tennis models
         run: python -m unittest discover -s tests -p "test_mfq_sport_models.py" -v
       - name: Test American football model
@@ -29,4 +31,4 @@ jobs:
       - name: Test volleyball model
         run: python -m unittest discover -s tests -p "test_mfq_volleyball.py" -v
       - name: Compile Match-Factor modules
-        run: python -m compileall -q research/match-factor-quantum tests/test_mfq_team_history.py tests/test_mfq_features.py tests/test_mfq_data_ingest.py tests/test_mfq_sport_models.py tests/test_mfq_american_football.py tests/test_mfq_mlb.py tests/test_mfq_volleyball.py
+        run: python -m compileall -q research/match-factor-quantum tests/test_mfq_team_history.py tests/test_mfq_features.py tests/test_mfq_data_ingest.py tests/test_mfq_source_audit.py tests/test_mfq_sport_models.py tests/test_mfq_american_football.py tests/test_mfq_mlb.py tests/test_mfq_volleyball.py
