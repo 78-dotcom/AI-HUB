@@ -68,6 +68,31 @@ class ReconcileOpenLigaDBOpenFootballTests(unittest.TestCase):
             self.assertEqual(report["unmatched_openligadb_rows"], 0)
             self.assertEqual(report["verified_rows_promoted"], 0)
 
+    def test_scheduled_fixture_is_not_counted_as_missing_result(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / "pilot.sqlite"
+            football = Path(td) / "openfootball.json"
+            with sqlite3.connect(db) as con:
+                con.execute("""create table events (
+                    start_time_utc text, home_name text, away_name text,
+                    home_score integer, away_score integer, status text,
+                    sport text, source text
+                )""")
+                con.execute("insert into events values (?,?,?,?,?,?,?,?)", (
+                    "2026-12-05T14:30:00+00:00", "FC Bayern München",
+                    "RB Leipzig", None, None, "SCHEDULED", "FOOTBALL",
+                    "OpenLigaDB Community Match Results"
+                ))
+            football.write_text(json.dumps({"matches": [
+                {"date": "2026-12-05", "team1": "FC Bayern München",
+                 "team2": "RB Leipzig", "score": None}
+            ]}), encoding="utf-8")
+            report = reconcile.reconcile(db, football)
+            self.assertEqual(report["identity_matches"], 1)
+            self.assertEqual(report["scheduled_openligadb_fixtures"], 1)
+            self.assertEqual(report["completed_matches_without_reference_score"], 0)
+            self.assertEqual(report["score_conflicts"], 0)
+
     def test_rejects_bad_reference_payload(self):
         with tempfile.TemporaryDirectory() as td:
             db = Path(td) / "pilot.sqlite"
