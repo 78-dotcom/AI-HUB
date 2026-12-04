@@ -1,6 +1,7 @@
 import importlib.util
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum" / "verified_history.py"
@@ -90,7 +91,7 @@ class VerifiedHistoryTests(unittest.TestCase):
 
     def test_loader_uses_verified_adapter_and_builds_history(self):
         sample = row("2026-11-01")
-        with unittest.mock.patch.object(
+        with mock.patch.object(
             history, "_load_verified_data_adapter"
         ) as adapter_loader:
             adapter = adapter_loader.return_value
