@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   production-smoke:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[live-smoke]')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
