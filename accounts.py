@@ -5,6 +5,7 @@ import os
 import re
 import secrets
 import time
+import httpx
 from contextlib import contextmanager
 from typing import Iterator
 
@@ -57,6 +58,41 @@ class RegisterBody(BaseModel):
 class AccountLoginBody(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=256)
+
+
+def _bridge_configured() -> bool:
+    return all(os.getenv(name, "").strip() for name in (
+        "SUPABASE_URL", "SUPABASE_ANON_KEY", "AI_HUB_DB_BRIDGE_TOKEN"
+    ))
+
+
+def _bridge_call(action: str, **payload):
+    if not _bridge_configured():
+        raise HTTPException(status_code=503, detail="Account storage is not configured yet.")
+    base_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    api_key = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    bridge_token = os.getenv("AI_HUB_DB_BRIDGE_TOKEN", "").strip()
+    try:
+        with httpx.Client(timeout=httpx.Timeout(20.0, connect=8.0)) as client:
+            response = client.post(
+                f"{base_url}/functions/v1/aihub-db",
+                headers={
+                    "apikey": api_key,
+                    "Authorization": f"Bearer {api_key}",
+                    "x-ai-hub-db-token": bridge_token,
+                    "Content-Type": "application/json",
+                },
+                json={"action": action, **payload},
+            )
+        if response.status_code >= 400:
+            if response.status_code == 409:
+                raise HTTPException(status_code=409, detail="An account with this email already exists.")
+            if response.status_code == 404:
+                raise HTTPException(status_code=404, detail="Conversation not found.")
+            raise HTTPException(status_code=503, detail="The account database service could not complete the request.")
+        return response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=503, detail="The account database service is temporarily unavailable.") from exc
 
 
 def _database_url() -> str:
@@ -119,12 +155,20 @@ def _token_hash(token: str) -> str:
 
 def _set_session(response: Response, user_id: str) -> None:
     token = secrets.token_urlsafe(48)
-    with _db() as db:
-        db.add(AccountSession(
+    if _bridge_configured():
+        _bridge_call(
+            "create_session",
             token_hash=_token_hash(token),
             user_id=user_id,
             expires_at=int(time.time()) + ACCOUNT_TTL,
-        ))
+        )
+    else:
+        with _db() as db:
+            db.add(AccountSession(
+                token_hash=_token_hash(token),
+                user_id=user_id,
+                expires_at=int(time.time()) + ACCOUNT_TTL,
+            ))
     response.set_cookie(
         ACCOUNT_COOKIE,
         token,
@@ -140,6 +184,8 @@ def _current_user(request: Request):
     token = request.cookies.get(ACCOUNT_COOKIE, "")
     if not token:
         return None
+    if _bridge_configured():
+        return _bridge_call("get_user_by_session", token_hash=_token_hash(token)).get("user")
     with _db() as db:
         row = db.execute(
             select(User).join(AccountSession, AccountSession.user_id == User.id).where(
@@ -151,14 +197,16 @@ def _current_user(request: Request):
 
 
 def account_user(request: Request):
-    if not request.cookies.get(ACCOUNT_COOKIE) or not _database_url():
+    if not request.cookies.get(ACCOUNT_COOKIE) or not (_database_url() or _bridge_configured()):
         return None
     return _current_user(request)
 
 
 def revoke_account_session(request: Request, response: Response) -> None:
     token = request.cookies.get(ACCOUNT_COOKIE, "")
-    if token and _database_url():
+    if token and _bridge_configured():
+        _bridge_call("delete_session", token_hash=_token_hash(token))
+    elif token and _database_url():
         with _db() as db:
             db.execute(AccountSession.__table__.delete().where(
                 AccountSession.token_hash == _token_hash(token)
@@ -168,7 +216,7 @@ def revoke_account_session(request: Request, response: Response) -> None:
 
 @router.get("/status")
 async def account_status() -> dict[str, bool]:
-    configured = bool(_database_url())
+    configured = bool(_database_url()) or _bridge_configured()
     return {
         "database_configured": configured,
         "registration_enabled": configured and bool(os.getenv("HUB_SIGNUP_CODE", "").strip()),
@@ -179,7 +227,7 @@ async def account_status() -> dict[str, bool]:
 async def register(body: RegisterBody, request: Request, response: Response) -> dict[str, object]:
     attempt_key = _throttle_key(request, "register")
     invite = os.getenv("HUB_SIGNUP_CODE", "").strip()
-    if not _database_url() or not invite:
+    if not (_database_url() or _bridge_configured()) or not invite:
         raise HTTPException(status_code=503, detail="Account registration is not enabled yet.")
     if not secrets.compare_digest(body.invite_code, invite):
         _record_auth_failure(attempt_key)
@@ -188,9 +236,13 @@ async def register(body: RegisterBody, request: Request, response: Response) -> 
     if not _EMAIL_RE.fullmatch(email):
         raise HTTPException(status_code=422, detail="Enter a valid email address.")
     user_id = secrets.token_hex(16)
+    password_hash = _password_hasher.hash(body.password)
     try:
-        with _db() as db:
-            db.add(User(id=user_id, email=email, password_hash=_password_hasher.hash(body.password)))
+        if _bridge_configured():
+            _bridge_call("create_user", id=user_id, email=email, password_hash=password_hash)
+        else:
+            with _db() as db:
+                db.add(User(id=user_id, email=email, password_hash=password_hash))
     except IntegrityError as exc:
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from exc
     _auth_failures.pop(attempt_key, None)
@@ -201,11 +253,11 @@ async def register(body: RegisterBody, request: Request, response: Response) -> 
 @router.post("/login")
 async def account_login(body: AccountLoginBody, request: Request, response: Response) -> dict[str, object]:
     attempt_key = _throttle_key(request, "login")
-    if not _database_url():
+    if not (_database_url() or _bridge_configured()):
         raise HTTPException(status_code=503, detail="Account storage is not configured yet.")
     email = body.email.strip().lower()
-    with _db() as db:
-        user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    if _bridge_configured():
+        user = _bridge_call("get_user_by_email", email=email).get("user")
         if not user:
             try:
                 _password_hasher.verify(_DUMMY_HASH, body.password)
@@ -213,14 +265,27 @@ async def account_login(body: AccountLoginBody, request: Request, response: Resp
                 pass
             _record_auth_failure(attempt_key)
             raise HTTPException(status_code=401, detail="Incorrect email or password.")
-        try:
-            valid = _password_hasher.verify(user.password_hash, body.password)
-        except argon2_exceptions.VerificationError:
-            valid = False
-        if not valid:
-            _record_auth_failure(attempt_key)
-            raise HTTPException(status_code=401, detail="Incorrect email or password.")
-        user_id = user.id
+        stored_hash = user["password_hash"]
+        user_id = user["id"]
+    else:
+        with _db() as db:
+            user = db.execute(select(User).where(User.email == email)).scalar_one_or_none()
+            if not user:
+                try:
+                    _password_hasher.verify(_DUMMY_HASH, body.password)
+                except argon2_exceptions.VerificationError:
+                    pass
+                _record_auth_failure(attempt_key)
+                raise HTTPException(status_code=401, detail="Incorrect email or password.")
+            stored_hash = user.password_hash
+            user_id = user.id
+    try:
+        valid = _password_hasher.verify(stored_hash, body.password)
+    except argon2_exceptions.VerificationError:
+        valid = False
+    if not valid:
+        _record_auth_failure(attempt_key)
+        raise HTTPException(status_code=401, detail="Incorrect email or password.")
     _auth_failures.pop(attempt_key, None)
     _set_session(response, user_id)
     return {"authenticated": True, "user": {"id": user_id, "email": email}}
@@ -228,7 +293,7 @@ async def account_login(body: AccountLoginBody, request: Request, response: Resp
 
 @router.get("/me")
 async def account_me(request: Request) -> dict[str, object]:
-    if not _database_url():
+    if not (_database_url() or _bridge_configured()):
         raise HTTPException(status_code=503, detail="Account storage is not configured yet.")
     user = _current_user(request)
     if not user:
@@ -239,7 +304,9 @@ async def account_me(request: Request) -> dict[str, object]:
 @router.post("/logout")
 async def account_logout(request: Request, response: Response) -> dict[str, bool]:
     token = request.cookies.get(ACCOUNT_COOKIE, "")
-    if token and _database_url():
+    if token and _bridge_configured():
+        _bridge_call("delete_session", token_hash=_token_hash(token))
+    elif token and _database_url():
         with _db() as db:
             db.execute(
                 AccountSession.__table__.delete().where(
