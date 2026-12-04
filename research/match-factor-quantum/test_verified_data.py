@@ -66,6 +66,8 @@ class VerifiedDataTests(unittest.TestCase):
             valid_row(independent_owner_count=1),
             valid_row(corroborating_sources=["src-a", "src-a"]),
             valid_row(corroborating_sources=["src-a"]),
+            valid_row(corroborating_sources=["src-a", " SRC-A "]),
+            valid_row(corroborating_sources=["src-a", {}]),
         ):
             with self.subTest(row=row):
                 with self.assertRaises(verified_data.VerifiedDataError):
