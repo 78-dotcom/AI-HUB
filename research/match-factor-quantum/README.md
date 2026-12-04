@@ -94,7 +94,7 @@ Run `python research/match-factor-quantum/team_history.py --db data/match_factor
 
 `verified_data.py` is a fail-closed, read-only adapter for
 `mfq.verified_entity_match_history`. It requests the custom `mfq` schema
-explicitly and independently checks the three-owner threshold, three distinct
+explicitly and independently checks the two-owner threshold, two distinct
 corroborating source names, and canonical event/entity keys on every returned
 row. HTTP errors (including an unexposed `mfq` Data API schema), missing
 credentials, malformed responses, and invalid rows stop the request; there is
