@@ -93,9 +93,12 @@ class VerifiedDataTests(unittest.TestCase):
     def test_supports_nfl_and_ncaa_labels(self):
         for sport in ("NFL", "NCAA_FOOTBALL"):
             with self.subTest(sport=sport):
-                self.assertEqual(verified_data.load_verified_history.__name__, "load_verified_history")
-                with self.assertRaises(verified_data.VerifiedDataError):
-                    verified_data._validate_row(valid_row(sport=sport), "NBA")
+                with patch.object(
+                    verified_data.urllib.request, "urlopen",
+                    lambda request, timeout: Response([valid_row(sport=sport)])
+                ):
+                    rows = verified_data.load_verified_history(sport, "2026-12-03")
+                self.assertEqual(rows[0]["sport"], sport)
 
     def test_conflicting_or_missing_canonical_identity_is_rejected(self):
         for row in (
