@@ -124,6 +124,7 @@ rows = load_verified_history("NBA", "2026-12-03")
 This remains a verified-history integration foundation, not a complete
 production switch. The authenticated API route is now available, but existing
 prediction and backtest entry points still need to consume this fail-closed
-history before the project can claim end-to-end enforcement. The current Supabase verified views return zero rows, so each
-participant is correctly marked incomplete until canonical keys and two-owner
-evidence exist. Do not enable live predictions from legacy SQLite data.
+history before the project can claim end-to-end enforcement. The current two-owner score view exposes 588 verified team-event rows from the
+OpenLigaDB/OpenFootball exact-score overlap. These are final-score-only rows;
+the separate general participant-history view still returns zero rows until
+its own multi-source participant records are populated. Do not enable live predictions from legacy SQLite data.
