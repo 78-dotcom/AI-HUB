@@ -78,7 +78,6 @@ class SupabaseBridgeAuthTests(unittest.TestCase):
         self.assertTrue(cookie)
         self.assertIn("create_user", self.actions)
         self.assertIn("create_session", self.actions)
-        self.assertIn("get_user_by_session", self.actions)
         self.assertIn("self_test", self.actions)
         self.assertTrue(any("HttpOnly" in value for value in response.headers.get_list("set-cookie")))
         self.assertTrue(any("Secure" in value for value in response.headers.get_list("set-cookie")))
@@ -86,6 +85,7 @@ class SupabaseBridgeAuthTests(unittest.TestCase):
         me = self.client.get("/api/auth/me")
         self.assertEqual(me.status_code, 200, me.text)
         self.assertEqual(me.json()["user"]["email"], "bridge-user@example.test")
+        self.assertIn("get_user_by_session", self.actions)
 
     def test_login_and_logout_use_supabase_session_actions(self):
         registered = self.client.post("/api/auth/register", json={
