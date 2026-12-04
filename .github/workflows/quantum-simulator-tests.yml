@@ -146,7 +146,7 @@ jobs:
 
 
   openligadb_2026_27_freshness_pilot:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/mfq/eight-sport-coverage-foundation'
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'mfq/eight-sport-coverage-foundation'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
