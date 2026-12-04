@@ -1,0 +1,24 @@
+name: Match-Factor history tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  mfq-history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test sport-neutral last-20 history
+        run: python -m unittest discover -s tests -p "test_mfq_team_history.py" -v
+      - name: Test sport-specific feature guards
+        run: python -m unittest discover -s tests -p "test_mfq_features.py" -v
+      - name: Test eight-sport ingestion registry and permissions
+        run: python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
+      - name: Compile Match-Factor modules
+        run: python -m compileall -q research/match-factor-quantum tests/test_mfq_team_history.py tests/test_mfq_features.py tests/test_mfq_data_ingest.py
