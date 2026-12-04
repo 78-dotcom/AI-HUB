@@ -31,7 +31,7 @@ or evidence of profitability.
 | Backtesting | Metrics and leakage checks exist | Genuine archived pre-match forecasts and odds; predeclared out-of-sample sample size; confidence intervals and benchmark comparisons |
 | Quantum | QUBO portfolio selection, exact/classical baselines and optional D-Wave/IBM adapters | Repeatable hardware runs, same-instance comparisons, feasibility, cost/latency/quality. No quantum advantage is established |
 | Portfolio risk | EV gate, flat 1% per-pick cap and QUBO pairwise-risk prototype | Empirical correlations, exposure/drawdown limits, settlement and stress tests |
-| Product integration | Verified-history adapter and last-20 builder are implemented and tested, but remain separate from the live Match-Factor API/model path | Wire verified-only history into a real prediction/backtest path; add API/UI integration, source/data timestamps, missing-input disclosure, audit log and operator controls |
+| Product integration | Authenticated `/api/match-factor/verified-history` endpoint, verified-history adapter and last-20 builder are implemented and tested | Wire verified-only history into a real prediction/backtest path; add UI integration, source/data timestamps, missing-input disclosure, audit log and operator controls |
 | Operations | Four CI workflows pass on current PR head; Supabase security/performance/health advisors report no warnings; trigger and role checks pass | Independent review, production secrets, retention, scheduled licensed ingestion, monitoring, backups and rollback |
 | Release | Open draft PR #51 | Review, merge approval, deployment checks, paper-trading sign-off and rollback plan |
 
@@ -89,6 +89,8 @@ or evidence of profitability.
 - The verified history and fact views still return **0 rows**. Canonical keys identify entities/events; they do not prove source independence. Current source evidence still does not satisfy two independent upstream owner groups with exact matching facts.
 - The server-only history RPC is `SECURITY INVOKER`, has an empty `search_path`, requires `current_user = service_role`, and grants EXECUTE only to `service_role`. SQL checks confirm `anon` and `authenticated` cannot execute it. The RPC and Python adapter both reject records collected on/after the target date to prevent point-in-time leakage.
 - Supabase security, performance and health advisors report no warnings. No records were promoted and no prediction/backtest entry point has yet been wired to this verified-only path.
+- The authenticated verified-history API route is available, but the live
+  probability/backtest entry points do not yet consume it.
 - No rights-cleared eight-sport dataset meeting the 20-match target, live
   Pinnacle feed, profitable walk-forward result, or hardware-proven quantum
   advantage is verified here.
