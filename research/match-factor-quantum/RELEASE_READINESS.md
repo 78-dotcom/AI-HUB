@@ -1,88 +1,97 @@
 # Match-Factor — release readiness register
 
-This register is deliberately conservative. A feature is not marked ready merely
-because code exists. "Ready" requires lawful data access, reproducible tests,
-validated out-of-sample performance, operational integration and monitoring.
+This register distinguishes implemented research code from verified data coverage,
+predictive quality and production readiness. A passing unit test proves only the
+behavior exercised by that test; it does not establish forecast accuracy.
 
 ## Current release decision
 
-**NOT READY FOR PRODUCTION OR LIVE BETTING.** The branch is a research prototype.
-It is not merged, deployed, connected to a live odds provider, or validated as
-profitable. It is suitable for continued engineering and paper-trading tests
-only after source permissions are resolved.
+**NOT READY FOR PRODUCTION OR LIVE BETTING.** PR #51 is an open draft research
+change. The eight-sport ingestion registry, sport-neutral last-20 history layer,
+and sport-specific simulation prototypes are implemented and covered by focused
+tests. They are not a rights-cleared production data pipeline, calibrated models,
+or evidence of profitability.
 
 ## Readiness by area
 
-| Area | Current state | Release blocker |
+| Area | Implemented and tested in this branch | Still required before release |
 |---|---|---|
-| NHL data | CSV normalizer exists; automated NHL API collection is disabled | Written permission for automated collection, storage and intended betting use; licensed player/goalie feeds |
-| NBA data | Separate score-distribution prototype; no licensed live/history adapter | Provider contract permitting betting-related use, storage and public/commercial use. NBA.com statistics are prohibited for gambling use |
-| KHL data | Normalized CSV import only | Documented, licensed historical/live provider |
-| Football data | football-data.org adapter exists behind explicit approval gate | Confirm plan and written permission for this application and public/commercial betting use; visible attribution |
-| Tennis data | Serve-point Monte Carlo prototype and CSV import | Licensed data; NC-only datasets are not cleared for commercial/public use |
-| American football (NFL/NCAA) | No sport-specific model or source adapter verified | Licensed historical results, player/team stats and intended-use rights |
-| Volleyball | No sport-specific model or source adapter verified | Licensed historical results, rotation/set/player stats and intended-use rights |
-| MLB | No sport-specific model or source adapter verified | Licensed historical results, pitcher/batter and lineup data, intended-use rights |
-| Odds | Fair-odds and overround utilities | Timestamped bookmaker prices, including Pinnacle if contractually permitted; market-specific settlement and closing-line capture |
-| Historical data | SQLite snapshots and normalized import | Rights-cleared multi-season data with source provenance and sufficient coverage |
-| Features | Leakage-safe team form/Elo/rest prototypes | Sport-specific last-20 analysis for each team, opponent strength, player stats, injuries, lineup confirmation, NHL goalies, tennis surface/serve/return, sport-specific match context and schedule context |
-| Models | Poisson, NBA normal-score and tennis point-level prototypes | Calibration, opponent-adjustment, uncertainty estimates, model comparison and walk-forward validation per sport/market |
-| Backtesting | Metrics and leakage checks implemented | Genuine archived pre-match forecasts and odds; enough out-of-sample observations; confidence intervals and benchmark comparisons |
-| Quantum | QUBO portfolio selection; exact and classical annealing baselines; optional D-Wave annealing and IBM gate-model QAOA adapters; repeated benchmark harness; derived cardinality penalty and correlation validation | Real QPU runs on both architectures, repeated benchmark, feasibility, cost/latency/quality comparison. No quantum advantage is established |
-| Portfolio risk | EV gate and flat 1% per-pick cap; QUBO pairwise risk prototype | Bankroll allocation, market settlement, correlation estimation from data, exposure caps, drawdown and stress tests |
-| Product integration | Research module in separate branch | API/UI integration, user-facing provenance and readiness status, audit log and operator controls |
-| Operations | Unit tests and GitHub Actions | Production secrets, data retention, scheduled ingestion, alerting, backups, failure recovery and security review |
-| Release | Draft PR #12 | Review, merge approval, deployment checks, paper-trading sign-off and rollback plan |
+| NHL | Normalized CSV import; shared last-20 team history; low-score feature/model prototype | Written permission for automated collection and intended use; licensed player/goalie feeds; confirmed starting goalie; shots/chances, special teams and calibration |
+| NBA | Separate score Monte Carlo prototype; shared last-20 history | Rights-cleared stats provider; pace/possessions, opponent-adjusted ratings, minutes, injuries/rest and calibration. Do not use NBA.com data for gambling-related analysis |
+| KHL | Normalized CSV import; shared last-20 team history; low-score feature/model prototype | Documented licensed historical/live provider; lineup, goalie and team-strength inputs; calibration |
+| Football | football-data.org adapter behind explicit approval gate; shared last-20 history; low-score model prototype | Written provider approval for this application's intended public/commercial betting use; xG/xGA, lineups, tactical context and calibration |
+| Tennis | Serve-point Monte Carlo prototype; shared last-20 player history | Licensed point/match data; surface-specific serve/return, opponent quality, fatigue and calibration |
+| American football (NFL/NCAA) | Event-based scoring Monte Carlo prototype; shared last-20 history | Licensed historical/player/team data; NFL and NCAA must be calibrated independently; team/player availability and game-context features |
+| Volleyball | Rally-level best-of-three/five Monte Carlo prototype; shared last-20 team history | Licensed match/set/rotation data; competition-specific rules and serve order; player availability and calibration |
+| MLB | Overdispersed run Monte Carlo prototype with starter/bullpen components; shared last-20 team history | Licensed pitch/batter data; verified starters, workload, bullpen availability, batting order, park/weather and calibration |
+| Odds | Fair-odds and overround utilities | Timestamped bookmaker prices, permitted Pinnacle data if contracted, market settlement rules and archived closing prices |
+| Historical data | Sport-neutral last-N history builder; normalized CSV importer and provenance/permission gates | Rights-cleared coverage for every sport; actual 20 completed pre-event matches per team/player where available; source timestamps and quality audits |
+| Features | Leakage-aware pre-event cutoff, opponent Elo context and rest gaps in shared history; sport-specific prototype inputs | Complete sport-specific features, lineup/injury verification and opponent-adjusted form |
+| Models | Research simulation prototypes for all eight directions | Independent sport/league/market calibration, uncertainty, baselines and chronological walk-forward validation |
+| Backtesting | Metrics and leakage checks exist | Genuine archived pre-match forecasts and odds; predeclared out-of-sample sample size; confidence intervals and benchmark comparisons |
+| Quantum | QUBO portfolio selection, exact/classical baselines and optional D-Wave/IBM adapters | Repeatable hardware runs, same-instance comparisons, feasibility, cost/latency/quality. No quantum advantage is established |
+| Portfolio risk | EV gate, flat 1% per-pick cap and QUBO pairwise-risk prototype | Empirical correlations, exposure/drawdown limits, settlement and stress tests |
+| Product integration | Research module remains separate from production app | API/UI integration, source/data timestamps, missing-input disclosure, audit log and operator controls |
+| Operations | Focused GitHub Actions workflow and unit tests | Full CI green, independent review, production secrets, retention, scheduled ingestion, monitoring, backups and rollback |
+| Release | Open draft PR #51 | Review, merge approval, deployment checks, paper-trading sign-off and rollback plan |
 
 ## Non-negotiable safeguards
 
-1. Never collect or persist a provider's data before the relevant rights are
-   verified for the exact application and use.
-2. Never use NBA.com statistics for gambling-related analysis.
+1. Never collect or persist provider data before rights are verified for the
+   exact application, fields, storage and intended use.
+2. Do not use NBA.com statistics for gambling-related analysis.
 3. Do not enable NHL automated ingestion until written permission is obtained.
 4. Do not enable football-data.org collection for public/commercial use until
    the provider approves the intended application and plan.
-5. Reject CSV imports without source, license/terms URL and affirmative rights
+5. Reject CSV imports without source, terms/license URL and affirmative rights
    declarations for betting, storage and public/commercial use. Declarations
    are audit metadata, not proof of legal entitlement.
-6. Never create historical odds or forecasts that were not actually archived.
-7. Do not publish a pick if essential lineup, injury, goalie, price or market
-   inputs are missing; mark the candidate incomplete instead.
-8. Keep live betting disabled until the paper-trading and out-of-sample gates
-   are met. Never describe a model output as guaranteed.
-9. Keep quantum and classical results separate. Report the exact benchmark,
-   QPU, shots/reads, provider timing, costs, feasibility and repeated runs.
+6. Never fabricate historical odds, forecasts, lineups, injuries, starters or
+   results. Missing inputs remain missing and block affected recommendations.
+7. Do not publish a pick when essential lineup, injury, goalie/pitcher, price
+   or market inputs are missing; mark the candidate incomplete or NO BET.
+8. Keep live betting disabled until rights, paper-trading and out-of-sample
+   gates are met. Never describe a model output as guaranteed.
+9. Keep quantum and classical results separate. Record benchmark, hardware,
+   shots/reads, provider timing, costs, feasibility and repeated runs.
 10. A QPU result is not automatically better than the classical baseline.
 
 ## Minimum go-live acceptance criteria
 
 - Rights clearance documented for every sport, provider, data field and use.
-- Complete and timestamped data ingestion with source provenance and quality
-  checks; no silent substitutions or guessed values.
-- All eight directions have independently calibrated sport-specific models and
-  validation sets. Each team's 20 most recent completed matches must be stored
-  separately; pooled league samples do not satisfy this requirement.
+- Complete timestamped ingestion with provenance and quality checks; no silent
+  substitutions, guessed values or look-ahead leakage.
+- All eight directions have independently calibrated sport-specific models
+  and validation sets. NFL and NCAA calibration remain separate. Each team's
+  or tennis player's 20 most recent completed pre-event matches are stored
+  independently; pooled league samples do not satisfy this requirement.
 - Genuine chronological walk-forward backtests and prospective paper trading
-  across a sufficiently large, predeclared sample; compare against market
-  closing prices and simple baselines.
+  over a sufficiently large, predeclared sample; compare against market closing
+  prices and simple baselines.
 - Calibration and ROI uncertainty reported; negative or inconclusive results
   are acceptable and must not be hidden.
-- Portfolio-level exposure and drawdown controls tested under correlated-loss
-  and missing-data scenarios.
+- Portfolio exposure and drawdown controls tested under correlated-loss and
+  missing-data scenarios.
 - Quantum benchmarking on identical problem instances against exact and strong
-  classical baselines; adopt quantum hardware only if repeatable practical
+  classical baselines; use quantum hardware only if repeatable practical
   benefit justifies its cost.
 - User-facing interface shows data timestamp, source, missing fields,
-  probability, fair odds, price, EV, uncertainty and PASS status.
-- CI green, independent review complete, secrets managed, monitoring and
+  probability, fair odds, price, EV, uncertainty and PASS/NO BET status.
+- Full CI green, independent review complete, secrets managed, monitoring and
   rollback tested.
 - Paper-trading approval explicitly recorded before any live execution.
 
 ## What is actually verified now
 
-The latest checked GitHub Actions run for the current quantum-engineering head
-passed 93 tests and Python compilation. Neither the D-Wave nor IBM QAOA adapter
-has been run on hardware; both require separately configured provider accounts,
-credentials, available hardware and budget approval. No rights-cleared eight-sport dataset meeting the 20-matches-per-team target,
-live Pinnacle feed, or profitable walk-forward result is currently verified
-in this branch.
+- The dedicated Match-Factor history workflow passed on the recorded PR head:
+  last-20 history, sport guards, eight-sport ingestion/permissions, NBA/tennis,
+  American football, MLB, volleyball and Python compilation.
+- Focused Match-Factor test groups also passed in the broader workflows.
+- The repository-wide Python suite failed in the recorded run: 24 web/account
+  errors from a FastAPI/OpenTelemetry logger-signature incompatibility and one
+  Supabase-only storage assertion. The exact failing-run commit must be matched
+  to the current branch head before attributing the storage assertion to the
+  current source state.
+- No rights-cleared eight-sport dataset meeting the 20-match target, live
+  Pinnacle feed, profitable walk-forward result, or hardware-proven quantum
+  advantage is verified here.
