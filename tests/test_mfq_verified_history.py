@@ -73,6 +73,21 @@ class VerifiedHistoryTests(unittest.TestCase):
                         [bad_row], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
                     )
 
+    def test_rejects_post_cutoff_collection_timestamp(self):
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-11-01", latest_collected_at_utc="2026-12-01T00:00:00Z")],
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+            )
+
+    def test_accepts_nfl_and_ncaa_sport_labels(self):
+        for sport in ("NFL", "NCAA_FOOTBALL"):
+            sample = row("2026-11-01", sport=sport)
+            result = history.build_verified_participant_histories(
+                [sample], sport, "2026-12-01", ["NBA:TEAM:ALPHA"]
+            )
+            self.assertEqual(result["sport"], sport)
+
     def test_requires_canonical_entity_keys(self):
         with self.assertRaises(ValueError):
             history.build_verified_participant_histories(
