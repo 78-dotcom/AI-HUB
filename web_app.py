@@ -36,6 +36,7 @@ _login_failures: dict[str, list[float]] = {}
 
 app = FastAPI(title="AI HUB", version="0.2.0")
 logger = logging.getLogger("aihub")
+logger.setLevel(logging.INFO)
 app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(match_factor_router)
@@ -48,8 +49,8 @@ async def verify_supabase_bridge():
         logger.warning("Supabase account database bridge is not configured")
         return
     try:
-        result = _bridge_call("ping")
-        logger.info("Supabase account database bridge online; counts=%s", result.get("counts", {}))
+        result = _bridge_call("self_test")
+        logger.info("Supabase account database bridge self-test passed; checks=%s", result.get("checks", []))
     except HTTPException as exc:
         logger.error("Supabase account database bridge check failed; status=%s", exc.status_code)
 
