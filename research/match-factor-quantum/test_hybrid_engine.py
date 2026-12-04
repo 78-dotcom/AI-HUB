@@ -1,5 +1,6 @@
 import sys
 import unittest
+from pydantic import ValidationError
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,19 @@ class HybridEngineTests(unittest.TestCase):
                 "odds": 2.0 + index * 0.05,
                 "classical_probability": 0.60,
                 "probability_uncertainty": 0.02,
+                "probability_provenance": {
+                    "source": "research-calibration-registry",
+                    "model_version": "walk-forward-v1",
+                    "calibration_method": "chronological_walk_forward",
+                    "calibration_sample_size": 500,
+                "validation_market": "moneyline",
+                "calibration_artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "validation_brier_score": 0.19,
+                "validation_log_loss": 0.56,
+                    "validation_window_start_utc": "2026-01-01T00:00:00Z",
+                    "validation_window_end_utc": "2026-11-30T23:59:59Z",
+                    "calibrated_at_utc": "2026-12-01T00:00:00Z",
+                },
                 "variance": 0.01 + index * 0.001,
                 "correlations": {},
                 "factors": {
@@ -91,6 +105,41 @@ class HybridEngineTests(unittest.TestCase):
         rows[1]["id"] = rows[0]["id"]
         with self.assertRaises(ValueError):
             analyze_hybrid(HybridAnalyzeRequest(candidates=rows, max_picks=2))
+
+    def test_missing_probability_provenance_forces_no_bet(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        for row in rows:
+            row["probability_provenance"] = None
+        result = analyze_hybrid(HybridAnalyzeRequest(
+            candidates=rows, max_picks=3, reads=4, sweeps=20,
+            qaoa_grid_size=4, qaoa_shots=128, seed=17,
+        ))
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(row["probability_gate"] == "INCOMPLETE" for row in result["candidates"]))
+
+    def test_stale_probability_calibration_is_rejected(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        rows[0]["probability_provenance"]["validation_window_end_utc"] = "2026-05-30T23:59:59Z"
+        rows[0]["probability_provenance"]["calibrated_at_utc"] = "2026-06-01T00:00:00Z"
+        with self.assertRaisesRegex(ValidationError, "stale"):
+            HybridAnalyzeRequest(candidates=rows, max_picks=1)
+
+    def test_probability_calibration_requires_artifact_checksum(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        rows[0]["probability_provenance"]["calibration_artifact_sha256"] = "not-a-sha"
+        with self.assertRaises(ValidationError):
+            HybridAnalyzeRequest(candidates=rows, max_picks=1)
+
+    def test_probability_calibration_requires_at_least_100_samples(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        rows[0]["probability_provenance"]["calibration_sample_size"] = 99
+        with self.assertRaises(ValidationError):
+            HybridAnalyzeRequest(candidates=rows, max_picks=1)
 
 
 if __name__ == "__main__":

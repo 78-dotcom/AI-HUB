@@ -7,7 +7,7 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from threading import BoundedSemaphore
 from typing import Any
 
@@ -26,6 +26,37 @@ from quantum_optimizer import (
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
 
 
+class ProbabilityProvenance(BaseModel):
+    """Auditable metadata for a separately calibrated sport/market probability."""
+
+    source: str = Field(min_length=1, max_length=200)
+    model_version: str = Field(min_length=1, max_length=80)
+    calibration_method: str = Field(min_length=1, max_length=80)
+    calibration_sample_size: int = Field(ge=100)
+    validation_market: str = Field(min_length=1, max_length=80)
+    calibration_artifact_sha256: str = Field(pattern=r"^[a-fA-F0-9]{64}$")
+    validation_brier_score: float = Field(ge=0, le=1)
+    validation_log_loss: float = Field(gt=0, le=10)
+    validation_window_start_utc: datetime
+    validation_window_end_utc: datetime
+    calibrated_at_utc: datetime
+
+    @model_validator(mode="after")
+    def validate_calibration_window(self):
+        timestamps = (
+            self.validation_window_start_utc,
+            self.validation_window_end_utc,
+            self.calibrated_at_utc,
+        )
+        if any(value.tzinfo is None for value in timestamps):
+            raise ValueError("probability calibration timestamps must include timezone")
+        if self.validation_window_start_utc >= self.validation_window_end_utc:
+            raise ValueError("probability validation window start must precede its end")
+        if self.validation_window_end_utc > self.calibrated_at_utc:
+            raise ValueError("calibration must occur after its validation window")
+        return self
+
+
 class HybridCandidate(BaseModel):
     id: str = Field(min_length=1, max_length=80)
     sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
@@ -37,6 +68,7 @@ class HybridCandidate(BaseModel):
     odds: float = Field(gt=1, le=1000)
     classical_probability: float = Field(gt=0.001, lt=0.999)
     probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)
+    probability_provenance: ProbabilityProvenance | None = None
     variance: float = Field(default=0.0, ge=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
@@ -49,6 +81,12 @@ class HybridCandidate(BaseModel):
             raise ValueError("event_start_utc and captured_at_utc must include timezone")
         if self.captured_at_utc >= self.event_start_utc:
             raise ValueError("snapshot must be captured strictly before event start")
+        if self.probability_provenance is not None:
+            calibrated_at = self.probability_provenance.calibrated_at_utc
+            if calibrated_at > self.captured_at_utc:
+                raise ValueError("probability calibration cannot postdate the pre-match snapshot")
+            if self.captured_at_utc - calibrated_at > timedelta(days=180):
+                raise ValueError("probability calibration is stale; maximum age is 180 days")
         return self
 
 
@@ -85,10 +123,16 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 evidence_refs=row.get("evidence_refs") or {},
             ))
         classical_ready = bool(classical and classical["evidence_complete"])
+        probability_ready = row.get("probability_provenance") is not None
         evaluated.append({
             **row,
             "classical_assessment": classical,
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
+            "probability_gate": "READY" if probability_ready else "INCOMPLETE",
+            "probability_gate_reason": (
+                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
+                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
+            ),
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
@@ -96,7 +140,12 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "value_gate": "POSITIVE_CONSERVATIVE_EV" if conservative_ev > 0 else "PASS",
         })
 
-    eligible = [row for row in evaluated if row["conservative_ev"] > 0 and row["classical_gate"] == "READY"]
+    eligible = [
+        row for row in evaluated
+        if row["conservative_ev"] > 0
+        and row["classical_gate"] == "READY"
+        and row["probability_gate"] == "READY"
+    ]
     coverage = {
         sport: {
             "submitted": sum(row["sport"] == sport for row in evaluated),
@@ -111,7 +160,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "coverage": coverage,
             "candidates": evaluated,
             "portfolio": [],
-            "reason": "No candidate passed both the six-factor evidence gate and positive conservative EV; optimizer was not run.",
+            "reason": "No candidate passed the six-factor evidence gate, calibrated-probability provenance gate and positive conservative EV; optimizer was not run.",
             "probability_source": "classical model input",
             "quantum_role": "portfolio optimization and independent solver cross-check only",
             "hardware_qpu": False,
@@ -191,6 +240,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "selection": row["selection"],
                 "odds": row["odds"],
                 "classical_probability": row["classical_probability"],
+                "probability_provenance": row["probability_provenance"],
                 "fair_odds": row["fair_odds"],
                 "classical_ev": row["classical_ev"],
                 "conservative_ev": row["conservative_ev"],
@@ -213,9 +263,9 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         "eligible_count": len(eligible),
         "requested_max_picks": request.max_picks,
         "effective_max_picks": effective_picks,
-        "classical_probability_source": "caller-supplied calibrated sport/market probability; unchanged by QAOA",
+        "classical_probability_source": "operator-supplied probability with declared calibration artifact metadata; independent artifact verification is not performed by this service; unchanged by QAOA",
         "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
-        "classical_value_gate": "complete six-factor evidence AND positive conservative EV required",
+        "classical_value_gate": "complete six-factor evidence AND declared calibration artifact metadata/metrics AND positive conservative EV required; independent artifact audit remains a release gate",
         "portfolio": selected_rows,
         "solver_comparison": {
             "exact_classical": exact,
