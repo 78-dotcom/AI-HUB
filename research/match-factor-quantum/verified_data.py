@@ -1,6 +1,7 @@
-"""Fail-closed reader for Supabase's two-source-verified Match-Factor views.
+"""Fail-closed reader for the two-source-verified Match-Factor history.
 
-This module deliberately reads only mfq.verified_entity_match_history.
+This module reads only the server-only public RPC backed by
+mfq.verified_entity_match_history; it never reads raw tables.
 It never falls back to SQLite, raw observations, or provider-specific IDs.
 The caller must supply server-side service-role credentials; never ship these
 credentials to a browser, mobile client, CSV, or source-control repository.
@@ -86,7 +87,7 @@ def load_verified_history(
 ) -> list[dict]:
     """Fetch verified participant-history rows strictly before target match date.
 
-    A missing API schema, credentials, HTTP error, malformed response, or
+    Missing credentials, an unavailable RPC, an HTTP error, malformed response, or
     invalid row raises VerifiedDataError. No unverified fallback is attempted.
     """
     sport = sport.upper().strip()
