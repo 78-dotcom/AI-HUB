@@ -13,6 +13,13 @@
 | Volleyball | Normalized CSV import | Not source-cleared | Provider rights, competition coverage and match-stat fields must be verified |
 | MLB | Normalized CSV import | Not source-cleared | Provider rights and coverage must be verified |
 
+## Source eligibility and legal-use gate
+
+- A source with `enabled=false` is excluded from both verified Supabase views, even if it has an owner mapping and matching values.
+- NBA.com Stats, the official NBA injury report and NBA.com game recaps are retained for audit/reference only and disabled for Match-Factor betting analysis pending explicit rights clearance; the official NBA terms restrict gambling-related use of NBA-owned data.
+- Sportsleader Data Releases and the hosted MCP endpoint are convenience aggregators of ESPN and other providers. They are not independent upstream owners. Their source rows have no upstream owner mapping until row-level original-provider provenance is preserved.
+- A host, mirror, aggregator or export project must never be treated as an independent upstream data owner merely because it has a separate domain or repository.
+
 ## Mandatory fact verification
 
 Every fact used by a feature, model, backtest or published pick must be corroborated by at least two independent upstream owner groups. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement or fewer than two independent confirmations blocks the fact from model use. See [TWO_SOURCE_VERIFICATION.md](TWO_SOURCE_VERIFICATION.md). Existing one-source and two-source history rows are not grandfathered into the verified set.
