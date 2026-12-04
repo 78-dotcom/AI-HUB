@@ -19,12 +19,23 @@ def row(source, value="2"):
     }
 
 
-class TwoSourceAuditTests(unittest.TestCase):
-    def test_two_independent_owners_agree(self):
+class ThreeSourceAuditTests(unittest.TestCase):
+    def test_three_independent_owners_agree(self):
+        rows = [row("League"), row("Provider A"), row("Provider B")]
+        registry = {
+            "League": "league-org",
+            "Provider A": "provider-a",
+            "Provider B": "provider-b",
+        }
+        result = audit.audit_observations(rows, registry)
+        self.assertEqual(result[0]["status"], "verified_3plus")
+        self.assertEqual(result[0]["independent_source_count"], 3)
+
+    def test_two_independent_owners_are_not_enough(self):
         rows = [row("League"), row("Provider A")]
         registry = {"League": "league-org", "Provider A": "provider-a"}
         result = audit.audit_observations(rows, registry)
-        self.assertEqual(result[0]["status"], "verified_2plus")
+        self.assertEqual(result[0]["status"], "unverified")
         self.assertEqual(result[0]["independent_source_count"], 2)
 
     def test_one_independent_owner_is_not_enough(self):
@@ -34,17 +45,7 @@ class TwoSourceAuditTests(unittest.TestCase):
         self.assertEqual(result[0]["status"], "unverified")
         self.assertEqual(result[0]["independent_source_count"], 1)
 
-    def test_two_brands_with_same_owner_count_as_one(self):
-        rows = [row("Provider A"), row("Provider A mirror")]
-        registry = {
-            "Provider A": "same-company",
-            "Provider A mirror": "same-company",
-        }
-        result = audit.audit_observations(rows, registry)
-        self.assertEqual(result[0]["status"], "unverified")
-        self.assertEqual(result[0]["independent_source_count"], 1)
-
-    def test_two_distinct_owners_verify_even_if_one_has_an_alias(self):
+    def test_brands_with_same_owner_count_as_one(self):
         rows = [row("Provider A"), row("Provider A mirror"), row("Provider B")]
         registry = {
             "Provider A": "same-company",
@@ -52,18 +53,29 @@ class TwoSourceAuditTests(unittest.TestCase):
             "Provider B": "provider-b",
         }
         result = audit.audit_observations(rows, registry)
-        self.assertEqual(result[0]["status"], "verified_2plus")
+        self.assertEqual(result[0]["status"], "unverified")
         self.assertEqual(result[0]["independent_source_count"], 2)
 
-    def test_disagreement_blocks_even_with_two_sources(self):
+    def test_three_distinct_owners_verify_even_if_one_has_an_alias(self):
+        rows = [
+            row("Provider A"), row("Provider A mirror"),
+            row("Provider B"), row("Provider C"),
+        ]
+        registry = {
+            "Provider A": "same-company",
+            "Provider A mirror": "same-company",
+            "Provider B": "provider-b",
+            "Provider C": "provider-c",
+        }
+        result = audit.audit_observations(rows, registry)
+        self.assertEqual(result[0]["status"], "verified_3plus")
+        self.assertEqual(result[0]["independent_source_count"], 3)
+
+    def test_disagreement_blocks_even_with_three_sources(self):
         rows = [row("League", "2"), row("Provider A", "3"), row("Provider B", "2")]
         registry = {"League": "league", "Provider A": "a", "Provider B": "b"}
         result = audit.audit_observations(rows, registry)
         self.assertEqual(result[0]["status"], "conflict")
-
-    def test_one_source_is_not_enough(self):
-        result = audit.audit_observations([row("League")], {"League": "league"})
-        self.assertEqual(result[0]["status"], "unverified")
 
     def test_unknown_source_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -75,8 +87,8 @@ class TwoSourceAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.audit_observations([item], {"League": "league"})
 
-    def test_minimum_cannot_be_weakened_below_two(self):
-        for minimum in (0, 1):
+    def test_minimum_cannot_be_weakened_below_three(self):
+        for minimum in (0, 1, 2):
             with self.subTest(minimum=minimum):
                 with self.assertRaises(ValueError):
                     audit.audit_observations([], {}, minimum_sources=minimum)
