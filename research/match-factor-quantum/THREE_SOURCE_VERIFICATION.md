@@ -64,7 +64,7 @@ under this standard. No existing records are promoted automatically.
 
 ## Database enforcement foundation (2026-12-05)
 
-Supabase migration `20261205120000_mfq_three_independent_source_registry.sql`
+Supabase migration `20261204213723_mfq_three_independent_source_registry_and_verified_views.sql`
 creates `mfq.source_owner_registry`, adds nullable
 `mfq.research_sources.upstream_owner_id`, and exposes two fail-closed views:
 
