@@ -1,0 +1,73 @@
+name: OpenLigaDB historical football pilot
+
+on:
+  push:
+    branches:
+      - mfq/eight-sport-coverage-foundation
+    paths:
+      - ".github/workflows/openligadb-historical-pilot.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  historical-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch one historical Bundesliga season (single API request)
+        run: |
+          python research/match-factor-quantum/openligadb_ingest.py \
+            --league bl1 --season 2025 --db /tmp/openligadb_bl1_2025.sqlite
+      - name: Summarize staging data without promoting it
+        run: |
+          python - <<'PY'
+          import json, sqlite3
+          db = "/tmp/openligadb_bl1_2025.sqlite"
+          with sqlite3.connect(db) as con:
+              total, finished, unresolved = con.execute("""
+                  select count(*),
+                         sum(case when status='FINISHED' then 1 else 0 end),
+                         sum(case when status='FINISHED_SCORE_UNRESOLVED' then 1 else 0 end)
+                  from events
+              """).fetchone()
+              first_day, last_day = con.execute("""
+                  select min(start_time_utc), max(start_time_utc) from events
+              """).fetchone()
+              snapshot_count, payload_hash = con.execute("""
+                  select count(*), max(payload_sha256) from snapshots
+              """).fetchone()
+          report = {
+              "sport": "FOOTBALL",
+              "source": "OpenLigaDB Community Match Results",
+              "league": "bl1",
+              "season": 2025,
+              "rows": total or 0,
+              "finished_with_resolved_after_90_score": finished or 0,
+              "finished_score_unresolved": unresolved or 0,
+              "first_kickoff_utc": first_day,
+              "last_kickoff_utc": last_day,
+              "api_snapshots": snapshot_count or 0,
+              "payload_sha256": payload_hash,
+              "promotion_to_supabase_verified": False,
+              "note": "Staging only; independent-source matching is still required."
+          }
+          with open("/tmp/openligadb_pilot_report.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          print(json.dumps(report, ensure_ascii=False, indent=2))
+          if not total:
+              raise SystemExit("OpenLigaDB returned no matches; do not promote this pilot.")
+          PY
+      - name: Upload private staging evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: openligadb-bl1-2025-pilot
+          path: |
+            /tmp/openligadb_bl1_2025.sqlite
+            /tmp/openligadb_pilot_report.json
+          retention-days: 7
+          if-no-files-found: error
