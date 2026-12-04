@@ -74,10 +74,10 @@ creates `mfq.source_owner_registry`, adds nullable
   reviewed owner IDs and agreement on opponent, result, score, stats and lineup
   context.
 
-Only five of the 89 currently registered sources have been mapped to reviewed
+Eleven of the 89 currently registered sources have been mapped to reviewed
 owner groups so far. The two Sportsleader entries intentionally share one owner;
 NBA.com Stats and the NBA official injury report share the NBA owner; NHL.com
-Stats maps to the NHL owner. The other 84 source records remain unmapped until
+Stats maps to the NHL owner. The other 78 source records remain unmapped until
 ownership/upstream provenance is reviewed. Unknown ownership cannot pass either
 view. The live views currently return zero eligible rows, which is the expected
 fail-closed result for the present evidence.
