@@ -6,12 +6,12 @@ instead of silently substituting unverified or pooled history.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time, timezone
 from typing import Any, Iterable
 
 SUPPORTED_SPORTS = {
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
-    "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
+    "AMERICAN_FOOTBALL", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
 }
 
 
@@ -82,8 +82,17 @@ def build_verified_participant_histories(
             raise VerifiedHistoryError("Verified history is missing participant or completed-result data.")
         if not isinstance(row.get("stats"), dict) or not isinstance(row.get("lineup_context"), dict):
             raise VerifiedHistoryError("Verified history stats and lineup_context must be JSON objects.")
-        if not str(row.get("latest_collected_at_utc") or "").strip():
-            raise VerifiedHistoryError("Verified history is missing its collection timestamp.")
+        try:
+            collected = datetime.fromisoformat(
+                str(row.get("latest_collected_at_utc") or "").replace("Z", "+00:00")
+            )
+        except ValueError as exc:
+            raise VerifiedHistoryError("Verified history has an invalid collection timestamp.") from exc
+        if collected.tzinfo is None:
+            raise VerifiedHistoryError("Collection timestamps must include a timezone.")
+        cutoff_utc = datetime.combine(cutoff, time.min, tzinfo=timezone.utc)
+        if collected.astimezone(timezone.utc) >= cutoff_utc:
+            raise VerifiedHistoryError("Verified data was collected on/after the target date.")
         if entity_key not in grouped:
             continue
 
