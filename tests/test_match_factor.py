@@ -48,13 +48,17 @@ class MatchFactorAccessTests(unittest.TestCase):
     def test_verified_history_endpoint_uses_fail_closed_reader(self):
         self.client.post("/api/login", json={"password": "test-password"})
         class Reader:
+            def __init__(self):
+                self.call = None
             def load_verified_participant_histories(self, sport, before_date, entity_keys, n):
+                self.call = (sport, before_date, entity_keys, n)
                 return {
                     "sport": sport, "before_date": before_date, "lookback": n,
                     "participants": {key: {"sample_size": 0, "history_complete": False}
                                      for key in entity_keys},
                 }
-        with patch.object(match_factor_api, "_load_verified_history_module", return_value=Reader()):
+        reader = Reader()
+        with patch.object(match_factor_api, "_load_verified_history_module", return_value=reader):
             response = self.client.get(
                 "/api/match-factor/verified-history",
                 params={
@@ -65,6 +69,7 @@ class MatchFactorAccessTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["lookback"], 20)
         self.assertFalse(response.json()["participants"]["NBA:TEAM:A"]["history_complete"])
+        self.assertEqual(reader.call, ("NBA", "2026-12-03", ["NBA:TEAM:A", "NBA:TEAM:B"], 20))
 
     def test_verified_history_endpoint_does_not_fallback_on_reader_failure(self):
         self.client.post("/api/login", json={"password": "test-password"})
