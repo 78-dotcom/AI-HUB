@@ -216,7 +216,13 @@ def revoke_account_session(request: Request, response: Response) -> None:
 
 @router.get("/status")
 async def account_status() -> dict[str, bool]:
-    configured = bool(_database_url()) or _bridge_configured()
+    configured = bool(_database_url())
+    if _bridge_configured():
+        try:
+            _bridge_call("ping")
+            configured = True
+        except HTTPException:
+            configured = False
     return {
         "database_configured": configured,
         "registration_enabled": configured and bool(os.getenv("HUB_SIGNUP_CODE", "").strip()),
