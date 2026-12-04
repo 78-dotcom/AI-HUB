@@ -64,7 +64,7 @@ class ReconcileOpenLigaDBOpenFootballTests(unittest.TestCase):
             ]}), encoding="utf-8")
             report = reconcile.reconcile(db, football)
             self.assertEqual(report["identity_matches"], 1)
-            self.assertEqual(report["matched_without_score"], 1)
+            self.assertEqual(report["completed_matches_without_reference_score"], 1)
             self.assertEqual(report["unmatched_openligadb_rows"], 0)
             self.assertEqual(report["verified_rows_promoted"], 0)
 
