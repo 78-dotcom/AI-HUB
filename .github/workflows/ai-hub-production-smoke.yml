@@ -56,7 +56,7 @@ jobs:
 
           account = get("/api/auth/status")
           assert account.get("database_configured") is True, account
-          assert isinstance(account.get("registration_enabled"), bool), account
+          assert account.get("registration_enabled") is True, account
 
           print(json.dumps({
               "all_passed": True,
