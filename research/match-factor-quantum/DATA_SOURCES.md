@@ -312,3 +312,8 @@ train on, or use data in a public or commercial betting product.
 - Point-in-time guard remains strict: both source observations were collected on 2026-12-04, so they are usable only for target dates after that collection cutoff. They must not be used to backtest predictions dated before collection.
 - **Freshness warning:** the 2025/26 season data ends on 2026-05-16. As of 2026-12-05, that is stale for current form. The participant-history builder now reports `history_stale` and `ready_for_prediction`; a sample can have 20 matches and still be blocked from prediction when the latest verified match is too old. The current 2026/27 season must be reconciled before using this pilot for live predictions.
 - The API reader now uses the score-only verified view. A Bundesliga participant query for FC Bayern returns 34 verified matches through 2026-05-16; it is correctly marked stale for a 2026-12-05 target date. No live prediction is authorized from this stale sample.
+
+
+## Current-season freshness follow-up
+
+- A one-shot 2026/27 Bundesliga freshness pilot is configured to fetch the current OpenLigaDB season and reconcile it against OpenFootball. It remains staging-only until the completed-match overlap, score conflicts, and source provenance are reviewed. No current-season rows are promoted by the pilot workflow.
