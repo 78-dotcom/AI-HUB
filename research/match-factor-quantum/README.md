@@ -4,6 +4,7 @@ This isolated module is being developed alongside AI HUB's existing Match-Factor
 
 ## Current functionality
 - Pre-match snapshot validation: odds/data capture must be strictly before event start.
+- Sport-neutral last-20 participant history builder (`team_history.py`) for all eight directions, with independent per-participant samples, chronological Elo context and strict pre-event leakage guards. It is a history layer, not a calibrated prediction model.
 - Fair odds, expected value and uncertainty-adjusted EV.
 - Historical Brier score, log loss, hit rate, flat-stake ROI and closing-line value.
 - Fractional Kelly sizing with a hard 1% per-pick cap and portfolio exposure cap.
@@ -32,7 +33,7 @@ Timestamps must be ISO-8601 with timezone. A row is rejected if captured_at is a
 ## Next stages
 - Obtain source licenses/permissions for each sport before enabling automated collection. NHL live ingestion is disabled pending written permission; football-data.org collection is gated until the plan and terms are approved for the application's use; NBA.com statistics are prohibited for gambling-related use under NBA.com Terms of Use Section 9.
 - Add licensed provider adapters for all eight directions: NHL, NBA, KHL, football, tennis, American football (NFL/NCAA), volleyball and MLB, including verified player availability, lineups, confirmed goalies and market prices.
-- Build each team's 20 most recent completed matches as a separate pre-match sample; keep sport-specific feature sets and calibrated outcome distributions isolated by direction.
+- Use `team_history.py` to build each participant's 20 most recent completed events separately. Keep sport-specific feature sets and calibrated outcome distributions isolated by direction; never treat the shared history layer as a prediction engine.
 - Evaluate a gate-model QAOA adapter (e.g. IBM Quantum) against D-Wave annealing and classical baselines on identical QUBO instances before selecting another quantum provider.
 - Connect the module to the existing Match-Factor API only after source-rights checks, out-of-sample validation, tests and review.
 
@@ -82,3 +83,8 @@ The QUBO now derives a sufficiently large cardinality penalty from the input
 objective coefficients and rejects correlations referencing unknown candidates
 or conflicting reverse entries. These checks protect the hardware formulation
 from malformed or under-penalized portfolio inputs.
+
+
+## Last-20 history foundation
+
+Run `python research/match-factor-quantum/team_history.py --db data/match_factor.sqlite --sport NBA --event-id NBA:provider:EVENT_ID --last 20`. The builder returns a separate history for each participant, reports exact shortfalls rather than imputing missing matches, and excludes unfinished or post-kickoff events. For tennis, the participant fields represent the two players. Score averages are intentionally named generically and must be interpreted using the relevant sport's own model. The output is descriptive history only; no probabilities or betting recommendations are generated.
