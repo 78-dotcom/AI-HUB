@@ -11,8 +11,8 @@ spec.loader.exec_module(mlb)
 class MLBModelTests(unittest.TestCase):
     def _run(self, **overrides):
         inputs = dict(
-            home_starter_runs=2.2, home_bullpen_runs=1.1,
-            away_starter_runs=2.5, away_bullpen_runs=1.2,
+            home_runs_vs_opponent_starter=2.2, home_runs_vs_opponent_bullpen=1.1,
+            away_runs_vs_opponent_starter=2.5, away_runs_vs_opponent_bullpen=1.2,
             iterations=2500, seed=19,
         )
         inputs.update(overrides)
@@ -44,7 +44,7 @@ class MLBModelTests(unittest.TestCase):
 
     def test_rejects_negative_run_mean(self):
         with self.assertRaises(ValueError):
-            self._run(home_starter_runs=-0.1)
+            self._run(home_runs_vs_opponent_starter=-0.1)
 
     def test_rejects_zero_extra_inning_rate(self):
         with self.assertRaises(ValueError):
