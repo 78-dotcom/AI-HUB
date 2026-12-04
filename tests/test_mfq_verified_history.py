@@ -107,7 +107,7 @@ class VerifiedHistoryTests(unittest.TestCase):
             result = history.load_verified_participant_histories(
                 "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
             )
-        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01")
+        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"])
         self.assertEqual(result["participants"]["NBA:TEAM:ALPHA"]["sample_size"], 1)
 
     def test_requires_canonical_entity_keys(self):
