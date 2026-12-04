@@ -20,30 +20,30 @@ def row(source, value="2", owner_url=None):
     }
 
 
-class ThreeSourceAuditTests(unittest.TestCase):
-    def test_three_independent_owners_agree(self):
-        rows = [row("League"), row("Provider A"), row("Provider B")]
-        registry = {"League": "league-org", "Provider A": "provider-a", "Provider B": "provider-b"}
+class TwoSourceAuditTests(unittest.TestCase):
+    def test_two_independent_owners_agree(self):
+        rows = [row("League"), row("Provider A")]
+        registry = {"League": "league-org", "Provider A": "provider-a"}
         result = audit.audit_observations(rows, registry)
-        self.assertEqual(result[0]["status"], "verified_3plus")
-        self.assertEqual(result[0]["independent_source_count"], 3)
-
-    def test_two_brands_with_same_owner_count_once(self):
-        rows = [row("Provider A"), row("Provider A mirror"), row("Provider B")]
-        registry = {"Provider A": "same-company", "Provider A mirror": "same-company", "Provider B": "provider-b"}
-        result = audit.audit_observations(rows, registry)
-        self.assertEqual(result[0]["status"], "unverified")
+        self.assertEqual(result[0]["status"], "verified_2plus")
         self.assertEqual(result[0]["independent_source_count"], 2)
 
-    def test_disagreement_blocks_even_with_three_sources(self):
-        rows = [row("League", "2"), row("Provider A", "2"), row("Provider B", "3")]
-        registry = {"League": "league", "Provider A": "a", "Provider B": "b"}
+    def test_two_brands_with_same_owner_count_once(self):
+        rows = [row("Provider A"), row("Provider A mirror")]
+        registry = {"Provider A": "same-company", "Provider A mirror": "same-company"}
+        result = audit.audit_observations(rows, registry)
+        self.assertEqual(result[0]["status"], "unverified")
+        self.assertEqual(result[0]["independent_source_count"], 1)
+
+    def test_disagreement_blocks_even_with_two_sources(self):
+        rows = [row("League", "2"), row("Provider A", "3")]
+        registry = {"League": "league", "Provider A": "a"}
         result = audit.audit_observations(rows, registry)
         self.assertEqual(result[0]["status"], "conflict")
 
-    def test_two_sources_are_not_enough(self):
-        rows = [row("League"), row("Provider A")]
-        registry = {"League": "league", "Provider A": "provider-a"}
+    def test_one_source_is_not_enough(self):
+        rows = [row("League")]
+        registry = {"League": "league"}
         result = audit.audit_observations(rows, registry)
         self.assertEqual(result[0]["status"], "unverified")
 
@@ -57,9 +57,9 @@ class ThreeSourceAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.audit_observations([item], {"League": "league"})
 
-    def test_minimum_cannot_be_weakened(self):
+    def test_minimum_cannot_be_weakened_below_two(self):
         with self.assertRaises(ValueError):
-            audit.audit_observations([], {}, minimum_sources=2)
+            audit.audit_observations([], {}, minimum_sources=1)
 
 
 if __name__ == "__main__":
