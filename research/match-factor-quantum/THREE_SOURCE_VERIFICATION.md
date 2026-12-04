@@ -61,3 +61,29 @@ independent source IDs. Existing match groups are one-source records, except
 459 NHL matches with two source IDs. These legacy `cross_checked` labels do
 not satisfy the new three-source rule and must not be interpreted as verified
 under this standard. No existing records are promoted automatically.
+
+## Database enforcement foundation (2026-12-05)
+
+Supabase migration `20261205120000_mfq_three_independent_source_registry.sql`
+creates `mfq.source_owner_registry`, adds nullable
+`mfq.research_sources.upstream_owner_id`, and exposes two fail-closed views:
+
+- `mfq.verified_research_facts`: requires at least three distinct reviewed
+  upstream owner IDs and exact agreement on the fact value.
+- `mfq.verified_entity_match_history`: requires at least three distinct
+  reviewed owner IDs and agreement on opponent, result, score, stats and lineup
+  context.
+
+Only five of the 89 currently registered sources have been mapped to reviewed
+owner groups so far. The two Sportsleader entries intentionally share one owner;
+NBA.com Stats and the NBA official injury report share the NBA owner; NHL.com
+Stats maps to the NHL owner. The other 84 source records remain unmapped until
+ownership/upstream provenance is reviewed. Unknown ownership cannot pass either
+view. The live views currently return zero eligible rows, which is the expected
+fail-closed result for the present evidence.
+
+This is a database verification foundation, not yet end-to-end enforcement:
+application ingestion, feature construction, prediction and backtest reads must
+be switched to these views (or an equivalent verified-fact API) before any
+existing row can be used as verified. The migration does not grant data rights,
+activate feeds, or promote legacy rows.
