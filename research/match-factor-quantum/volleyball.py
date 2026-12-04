@@ -60,7 +60,7 @@ def simulate_volleyball(
         sets = [0, 0]
         set_index = 0
         while max(sets) < required:
-            target = 15 if best_of == 5 and set_index == 4 else 25
+            target = 15 if set_index == best_of - 1 else 25
             first_server = 1 if set_index % 2 == 0 else 2
             score1, score2 = _play_set(
                 p_serve, p_receive, target, first_server, rng
