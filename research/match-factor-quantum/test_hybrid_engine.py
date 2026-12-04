@@ -30,6 +30,10 @@ class HybridEngineTests(unittest.TestCase):
                     "model_version": "walk-forward-v1",
                     "calibration_method": "chronological_walk_forward",
                     "calibration_sample_size": 500,
+                "validation_market": "moneyline",
+                "calibration_artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "validation_brier_score": 0.19,
+                "validation_log_loss": 0.56,
                     "validation_window_start_utc": "2026-01-01T00:00:00Z",
                     "validation_window_end_utc": "2026-11-30T23:59:59Z",
                     "calibrated_at_utc": "2026-12-01T00:00:00Z",
@@ -121,6 +125,13 @@ class HybridEngineTests(unittest.TestCase):
         rows[0]["probability_provenance"]["validation_window_end_utc"] = "2026-05-30T23:59:59Z"
         rows[0]["probability_provenance"]["calibrated_at_utc"] = "2026-06-01T00:00:00Z"
         with self.assertRaisesRegex(ValidationError, "stale"):
+            HybridAnalyzeRequest(candidates=rows, max_picks=1)
+
+    def test_probability_calibration_requires_artifact_checksum(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        rows[0]["probability_provenance"]["calibration_artifact_sha256"] = "not-a-sha"
+        with self.assertRaises(ValidationError):
             HybridAnalyzeRequest(candidates=rows, max_picks=1)
 
     def test_probability_calibration_requires_at_least_100_samples(self):
