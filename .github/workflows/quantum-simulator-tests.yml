@@ -105,3 +105,40 @@ jobs:
             /tmp/openligadb_pilot_report.json
           retention-days: 7
           if-no-files-found: error
+
+
+  openligadb_openfootball_reconciliation:
+    if: contains(github.event.head_commit.message, 'Run OpenFootball cross-check')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download the previous OpenLigaDB staging snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: openligadb-bl1-2025-pilot
+          path: /tmp/openligadb-pilot
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 47446218488
+      - name: Fetch OpenFootball's public-domain Bundesliga season
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json \
+            --output /tmp/openfootball_de1_2025_26.json
+      - name: Reconcile fixture identity and full-time scores
+        run: |
+          python research/match-factor-quantum/reconcile_openligadb_openfootball.py \
+            --sqlite /tmp/openligadb-pilot/openligadb_bl1_2025.sqlite \
+            --openfootball-json /tmp/openfootball_de1_2025_26.json \
+            --output /tmp/openligadb_openfootball_reconciliation.json
+      - name: Upload reconciliation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: openligadb-openfootball-reconciliation
+          path: /tmp/openligadb_openfootball_reconciliation.json
+          retention-days: 7
+          if-no-files-found: error
