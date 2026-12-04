@@ -66,7 +66,8 @@ under this standard. No existing records are promoted automatically.
 
 Supabase migrations `20261204213723_mfq_three_independent_source_registry_and_verified_views.sql`,
 `20261204213808_mfq_lock_three_source_registry_and_verified_views.sql` and
-`20261204214027_mfq_map_confirmed_official_source_owner_groups.sql`
+`20261204214027_mfq_map_confirmed_official_source_owner_groups.sql` and
+`20261204214332_mfq_map_additional_official_source_owners.sql`
 create `mfq.source_owner_registry`, adds nullable
 `mfq.research_sources.upstream_owner_id`, and exposes two fail-closed views:
 
@@ -76,11 +77,13 @@ create `mfq.source_owner_registry`, adds nullable
   reviewed owner IDs and agreement on opponent, result, score, stats and lineup
   context.
 
-Eleven of the 89 currently registered sources have been mapped to reviewed
+Twenty of the 89 currently registered sources have been mapped to reviewed
 owner groups so far. Sportsleader endpoint and release archive share one owner; NBA.com Stats,
 recaps and injury report share the NBA owner; NHL.com Stats and NHL EDGE share
 the NHL owner; KHL.ru and the KHL Webcaster API share the KHL owner; MLB Stats
-and Statcast share the MLB owner. The other 78 source records remain unmapped until
+and Statcast share the MLB owner; ATP, WTA and ITF each have separate official
+tour/federation owners; NCAA, CFP, NFL and UEFA are mapped to their respective
+official organizations; FIVB VIS and Volleyball World share the FIVB owner. The other 69 source records remain unmapped until
 ownership/upstream provenance is reviewed. Unknown ownership cannot pass either
 view. The live views currently return zero eligible rows, which is the expected
 fail-closed result for the present evidence.
