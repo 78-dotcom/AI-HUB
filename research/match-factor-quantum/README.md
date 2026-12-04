@@ -88,3 +88,32 @@ from malformed or under-penalized portfolio inputs.
 ## Last-20 history foundation
 
 Run `python research/match-factor-quantum/team_history.py --db data/match_factor.sqlite --sport NBA --event-id NBA:provider:EVENT_ID --last 20`. The builder returns a separate history for each participant, reports exact shortfalls rather than imputing missing matches, and excludes unfinished or post-kickoff events. For tennis, the participant fields represent the two players. Score averages are intentionally named generically and must be interpreted using the relevant sport's own model. The output is descriptive history only; no probabilities or betting recommendations are generated.
+
+
+## Supabase verified-history reader (integration foundation)
+
+`verified_data.py` is a fail-closed, read-only adapter for
+`mfq.verified_entity_match_history`. It requests the custom `mfq` schema
+explicitly and independently checks the three-owner threshold, three distinct
+corroborating source names, and canonical event/entity keys on every returned
+row. HTTP errors (including an unexposed `mfq` Data API schema), missing
+credentials, malformed responses, and invalid rows stop the request; there is
+no SQLite or raw-table fallback.
+
+Configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only in a trusted
+server environment. The service-role key must never be embedded in a browser,
+mobile app, client bundle, CSV, or repository. The Supabase project must expose
+the `mfq` schema to its Data API and grant the server role read access to the
+verified view.
+
+Example:
+```python
+from verified_data import load_verified_history
+
+rows = load_verified_history("NBA", "2026-12-03")
+```
+
+This adapter is an integration foundation only. The existing
+`team_history.py`, feature construction, prediction, and backtest paths have
+not yet been switched to consume these rows. Do not treat this addition as
+end-to-end enforcement or enable live predictions from legacy SQLite data.
