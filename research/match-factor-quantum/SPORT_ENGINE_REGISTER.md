@@ -1,0 +1,41 @@
+# Match-Factor sport-engine register
+
+This register separates implemented research prototypes from missing engines.
+A normalized importer or shared history builder is not a sport-specific model.
+No engine below is approved for live betting; all probability outputs require
+walk-forward calibration against genuinely archived pre-match predictions.
+
+| Direction | Existing research components | Missing before a defensible engine |
+|---|---|---|
+| Football | Low-score team history prototype and Poisson Monte Carlo (features.py, monte_carlo.py) | xG/xGA, opponent-adjusted chance creation/prevention, lineups, injuries, tactical matchup, home/away splits, league calibration and market-specific settlement |
+| NHL | Low-score history and Poisson score Monte Carlo prototype | Licensed historical feed, confirmed starting goalies, shots/chances, special teams, player availability, rest/travel, overtime/shootout settlement and calibration |
+| KHL | Low-score history and Poisson score Monte Carlo prototype | Rights-cleared KHL feed, confirmed goalies, special teams, roster availability, schedule/travel and league-specific calibration |
+| NBA | Separate score Monte Carlo prototype (sport_models.py) | Licensed stats, pace/possessions, opponent-adjusted offense/defense, player minutes/availability, rest/travel, lineup effects and calibration |
+| Tennis | Serve-point Monte Carlo prototype (sport_models.py) | Rights-cleared point/match data, surface-specific serve/return, opponent quality, fatigue, injury and format-specific calibration |
+| American football (NFL/NCAA) | Shared last-20 participant history only | Separate NFL/NCAA-aware scoring model, play efficiency, quarterback/player availability, down/red-zone/special-teams features, league/competition calibration |
+| Volleyball | Shared last-20 participant history only | Set/point-level licensed data, rotation/lineup availability, side-out and break-point strength, competition format and calibration |
+| MLB | Shared last-20 participant history only | Licensed pitch/batter data, starting pitchers, bullpen availability, batting order, park/weather context and run-distribution calibration |
+
+## Shared history contract
+
+The team_history.py module provides a descriptive history layer for all eight directions:
+- each side/participant gets its own last-N completed-event sample (default 20);
+- histories are isolated by sport and strictly cut off before the target start;
+- opponent pre-event Elo and time since prior appearance are retained;
+- missing games are reported, never imputed;
+- score fields remain generic and must not be interpreted across sports without
+  the correct sport-specific model.
+
+For tennis, the two participants are the players, not clubs. For team sports,
+they are the competing teams. The shared Elo is only a chronological baseline;
+it does not replace sport-specific ratings or player-level modeling.
+
+## Readiness rules
+
+1. A direction is not marked implemented because it appears in the importer.
+2. A feature is not used if its source, capture time, missingness or rights are
+   unknown.
+3. No model is calibrated on pooled sports or on post-match information.
+4. A probability engine must be compared with transparent baselines using
+   chronological out-of-sample data, calibration and uncertainty intervals.
+5. The final betting selector may return NO BET; it must not force a selection.
