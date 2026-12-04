@@ -31,6 +31,26 @@ def sample_match(**changes):
 
 
 class OpenLigaDBIngestTests(unittest.TestCase):
+    def test_documented_real_response_shape_bayern_leipzig(self):
+        # Shape and values published in the OpenLigaDB API example; score is
+        # independently corroborated by OpenFootball and Bayern's match report.
+        match = {
+            "matchID": 77256,
+            "matchDateTimeUTC": "2025-08-22T18:30:00Z",
+            "leagueName": "1. Fußball-Bundesliga 2025/2026",
+            "leagueSeason": 2025,
+            "matchIsFinished": True,
+            "team1": {"teamName": "FC Bayern München", "teamId": 40},
+            "team2": {"teamName": "RB Leipzig", "teamId": 1635},
+            "matchResults": [
+                {"resultTypeKind": "HalfTime", "pointsTeam1": 3, "pointsTeam2": 0},
+                {"resultTypeKind": "After90Minutes", "pointsTeam1": 6, "pointsTeam2": 0},
+            ],
+        }
+        row = ingest.normalize_match(match, CAPTURED)
+        self.assertEqual((row["home_name"], row["away_name"]), ("FC Bayern München", "RB Leipzig"))
+        self.assertEqual((row["home_score"], row["away_score"]), (6, 0))
+
     def test_selects_after_90_minutes_not_penalties(self):
         row = ingest.normalize_match(sample_match(), CAPTURED)
         self.assertEqual((row["home_score"], row["away_score"]), (2, 1))
