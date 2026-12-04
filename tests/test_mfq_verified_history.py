@@ -93,6 +93,10 @@ class VerifiedHistoryTests(unittest.TestCase):
             )
             self.assertEqual(result["sport"], sport)
 
+    def test_adapter_imports_from_hyphenated_research_directory(self):
+        adapter = history._load_verified_data_adapter()
+        self.assertTrue(callable(adapter.load_verified_history))
+
     def test_loader_uses_verified_adapter_and_builds_history(self):
         sample = row("2026-11-01")
         with mock.patch.object(
