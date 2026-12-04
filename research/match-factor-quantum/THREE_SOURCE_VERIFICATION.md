@@ -64,8 +64,10 @@ under this standard. No existing records are promoted automatically.
 
 ## Database enforcement foundation (2026-12-05)
 
-Supabase migration `20261204213723_mfq_three_independent_source_registry_and_verified_views.sql`
-creates `mfq.source_owner_registry`, adds nullable
+Supabase migrations `20261204213723_mfq_three_independent_source_registry_and_verified_views.sql`,
+`20261204213808_mfq_lock_three_source_registry_and_verified_views.sql` and
+`20261204214027_mfq_map_confirmed_official_source_owner_groups.sql`
+create `mfq.source_owner_registry`, adds nullable
 `mfq.research_sources.upstream_owner_id`, and exposes two fail-closed views:
 
 - `mfq.verified_research_facts`: requires at least three distinct reviewed
@@ -75,9 +77,10 @@ creates `mfq.source_owner_registry`, adds nullable
   context.
 
 Eleven of the 89 currently registered sources have been mapped to reviewed
-owner groups so far. The two Sportsleader entries intentionally share one owner;
-NBA.com Stats and the NBA official injury report share the NBA owner; NHL.com
-Stats maps to the NHL owner. The other 78 source records remain unmapped until
+owner groups so far. Sportsleader endpoint and release archive share one owner; NBA.com Stats,
+recaps and injury report share the NBA owner; NHL.com Stats and NHL EDGE share
+the NHL owner; KHL.ru and the KHL Webcaster API share the KHL owner; MLB Stats
+and Statcast share the MLB owner. The other 78 source records remain unmapped until
 ownership/upstream provenance is reviewed. Unknown ownership cannot pass either
 view. The live views currently return zero eligible rows, which is the expected
 fail-closed result for the present evidence.
