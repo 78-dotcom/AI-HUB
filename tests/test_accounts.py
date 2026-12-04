@@ -16,6 +16,8 @@ class AccountApiTests(unittest.TestCase):
             "RENDER": "",
         }, clear=False)
         self.env.start()
+        self.test_db_fallback = patch.object(accounts, "_database_url", return_value=os.environ["DATABASE_URL"])
+        self.test_db_fallback.start()
         accounts._engines.clear()
         accounts._auth_failures.clear()
         self.client = TestClient(web_app.app)
@@ -26,6 +28,7 @@ class AccountApiTests(unittest.TestCase):
             engine.dispose()
         accounts._engines.clear()
         accounts._auth_failures.clear()
+        self.test_db_fallback.stop()
         self.env.stop()
 
     def register(self, email="person@example.com"):
