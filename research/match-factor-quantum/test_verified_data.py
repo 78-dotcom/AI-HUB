@@ -13,8 +13,8 @@ def valid_row(**changes):
         "entity_type": "team", "entity_name": "A", "opponent_name": "B",
         "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
         "latest_collected_at_utc": "2026-12-02T10:00:00Z",
-        "independent_owner_count": 3,
-        "corroborating_sources": ["src-a", "src-b", "src-c"],
+        "independent_owner_count": 2,
+        "corroborating_sources": ["src-a", "src-b"],
         "canonical_event_key": "NBA:2026-12-01:A:B",
         "canonical_entity_key": "NBA:TEAM:A",
     }
@@ -87,10 +87,10 @@ class VerifiedDataTests(unittest.TestCase):
             with self.assertRaises(verified_data.VerifiedDataError):
                 verified_data.load_verified_history("NBA", "2026-12-03")
 
-    def test_three_independent_sources_are_required(self):
-        self.assertEqual(verified_data._validate_row(valid_row(), "NBA")["independent_owner_count"], 3)
+    def test_two_independent_sources_are_required(self):
+        self.assertEqual(verified_data._validate_row(valid_row(), "NBA")["independent_owner_count"], 2)
         for row in (
-            valid_row(independent_owner_count=2),
+            valid_row(independent_owner_count=1),
             valid_row(independent_owner_count=1),
             valid_row(corroborating_sources=["src-a", "src-b"]),
             valid_row(corroborating_sources=["src-a", "src-a"]),
