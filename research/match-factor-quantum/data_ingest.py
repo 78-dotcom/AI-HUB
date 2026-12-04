@@ -1,11 +1,13 @@
 """Auditable Match-Factor data ingestion (stdlib only).
 
 Live adapters:
-- NHL public schedule API (no key)
-- football-data.org v4 (X-Auth-Token required)
+- football-data.org v4 (X-Auth-Token required; explicit permission gate)
+- NHL automated ingestion remains disabled pending written permission.
 
-NBA, KHL and tennis accept normalized CSV imports until stable sources
-with verified access rights and documentation are selected.
+All eight Match-Factor directions are accepted by the normalized CSV importer:
+NHL, NBA, KHL, FOOTBALL, TENNIS, AMERICAN_FOOTBALL (NFL/NCAA),
+VOLLEYBALL and MLB. Acceptance by the importer does not mean a source,
+license, sport-specific model or 20-match team history is available.
 Every observation keeps source, retrieval timestamp and raw payload.
 """
 from __future__ import annotations
@@ -14,7 +16,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SPORTS = {'NBA', 'NHL', 'KHL', 'FOOTBALL', 'TENNIS'}
+SPORTS = {'NBA', 'NHL', 'KHL', 'FOOTBALL', 'TENNIS', 'AMERICAN_FOOTBALL', 'VOLLEYBALL', 'MLB'}
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS events (event_id TEXT PRIMARY KEY, sport TEXT NOT NULL, start_time_utc TEXT, home_name TEXT, away_name TEXT, status TEXT, home_score INTEGER, away_score INTEGER, competition TEXT, season TEXT, source TEXT NOT NULL, source_event_id TEXT, captured_at_utc TEXT NOT NULL, raw_sha256 TEXT NOT NULL, raw_json TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_events_sport_start ON events(sport, start_time_utc);
