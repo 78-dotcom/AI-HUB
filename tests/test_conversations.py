@@ -29,8 +29,11 @@ class ConversationPersistenceTests(unittest.TestCase):
         accounts._engines.clear()
         self.env = patch.dict(os.environ, {"DATABASE_URL": self.database_url})
         self.env.start()
+        self.test_db_fallback = patch.object(accounts, "_database_url", return_value=self.database_url)
+        self.test_db_fallback.start()
 
     def tearDown(self):
+        self.test_db_fallback.stop()
         self.env.stop()
         accounts._engines.clear()
         self.engine.dispose()
