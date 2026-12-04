@@ -82,23 +82,38 @@ def reconcile(sqlite_path: str | Path, openfootball_path: str | Path) -> dict[st
         score = (home_score, away_score) if home_score is not None and away_score is not None else None
         seen[key].append({"score": score, "status": status})
 
-    matched = exact = conflicts = ambiguous = missing = scheduled = completed = 0
-    unmatched = []
+    matched = exact = conflicts = ambiguous = missing = 0
+    matched_scheduled = matched_completed = 0
+    total_scheduled = total_completed = 0
+    unmatched_completed = []
+    unmatched_scheduled = []
     conflict_rows = []
     for key, records in seen.items():
+        if len(records) != 1:
+            ambiguous += 1
+            continue
+        record = records[0]
+        is_completed = record["status"] in {"FINISHED", "FINISHED_SCORE_UNRESOLVED"}
+        if is_completed:
+            total_completed += 1
+        else:
+            total_scheduled += 1
         ref_scores = reference.get(key)
         if not ref_scores:
-            unmatched.append({"event": key})
+            item = {"event": key, "status": record["status"]}
+            if is_completed:
+                unmatched_completed.append(item)
+            else:
+                unmatched_scheduled.append(item)
             continue
-        if len(records) != 1 or len(ref_scores) != 1:
+        if len(ref_scores) != 1:
             ambiguous += 1
             continue
         matched += 1
-        record = records[0]
-        if record["status"] not in {"FINISHED", "FINISHED_SCORE_UNRESOLVED"}:
-            scheduled += 1
+        if not is_completed:
+            matched_scheduled += 1
             continue
-        completed += 1
+        matched_completed += 1
         score = record["score"]
         reference_score = ref_scores[0]
         if score is None or reference_score is None:
@@ -115,8 +130,10 @@ def reconcile(sqlite_path: str | Path, openfootball_path: str | Path) -> dict[st
 
     return {
         "openligadb_fixture_rows": len(rows),
-        "completed_openligadb_fixtures": completed,
-        "scheduled_openligadb_fixtures": scheduled,
+        "openligadb_completed_fixtures_total": total_completed,
+        "openligadb_scheduled_fixtures_total": total_scheduled,
+        "matched_completed_fixtures": matched_completed,
+        "matched_scheduled_fixtures": matched_scheduled,
         "openfootball_fixture_rows": sum(len(v) for v in reference.values()),
         "openfootball_rows_with_full_time_score": sum(sum(score is not None for score in v) for v in reference.values()),
         "identity_matches": matched,
@@ -124,8 +141,10 @@ def reconcile(sqlite_path: str | Path, openfootball_path: str | Path) -> dict[st
         "score_conflicts": conflicts,
         "completed_matches_without_reference_score": missing,
         "ambiguous_identities": ambiguous,
-        "unmatched_openligadb_rows": len(unmatched),
-        "unmatched_examples": unmatched[:100],
+        "unmatched_completed_fixtures": len(unmatched_completed),
+        "unmatched_scheduled_fixtures": len(unmatched_scheduled),
+        "unmatched_completed_examples": unmatched_completed[:100],
+        "unmatched_scheduled_examples": unmatched_scheduled[:100],
         "conflict_examples": conflict_rows[:100],
         "verified_rows_promoted": 0,
         "status": "candidate_only_manual_owner_provenance_review_required",
@@ -144,7 +163,7 @@ def main() -> None:
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
-    if report["score_conflicts"] or report["ambiguous_identities"] or report["unmatched_openligadb_rows"]:
+    if report["score_conflicts"] or report["ambiguous_identities"] or report["unmatched_completed_fixtures"]:
         raise SystemExit(2)
 
 
