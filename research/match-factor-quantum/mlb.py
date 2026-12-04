@@ -47,10 +47,10 @@ def _nine_inning_runs(starter_mean: float, bullpen_mean: float,
 
 
 def simulate_mlb(
-    home_starter_runs: float,
-    home_bullpen_runs: float,
-    away_starter_runs: float,
-    away_bullpen_runs: float,
+    home_runs_vs_opponent_starter: float,
+    home_runs_vs_opponent_bullpen: float,
+    away_runs_vs_opponent_starter: float,
+    away_runs_vs_opponent_bullpen: float,
     home_extra_inning_runs_per_inning: float = 0.55,
     away_extra_inning_runs_per_inning: float = 0.55,
     dispersion_shape: float = 4.0,
@@ -59,16 +59,17 @@ def simulate_mlb(
 ) -> dict:
     """Simulate nine-inning runs plus extra innings until a winner is decided.
 
-    Starter/bullpen run inputs are expected runs allowed by that pitching
-    component over the relevant team's full nine-inning batting allowance.
-    They must already account for opponent offense and park context.
+    Starter/bullpen run inputs are the runs expected to be scored by each named
+    batting team against the opposing starter and opposing bullpen across its
+    nine-inning batting allowance. They must already account for opponent
+    offense, pitcher quality and park context.
     """
     if iterations < 1:
         raise ValueError("iterations must be positive")
-    hs = _positive(home_starter_runs, "home_starter_runs", allow_zero=True)
-    hb = _positive(home_bullpen_runs, "home_bullpen_runs", allow_zero=True)
-    aws = _positive(away_starter_runs, "away_starter_runs", allow_zero=True)
-    awb = _positive(away_bullpen_runs, "away_bullpen_runs", allow_zero=True)
+    hs = _positive(home_runs_vs_opponent_starter, "home_runs_vs_opponent_starter", allow_zero=True)
+    hb = _positive(home_runs_vs_opponent_bullpen, "home_runs_vs_opponent_bullpen", allow_zero=True)
+    aws = _positive(away_runs_vs_opponent_starter, "away_runs_vs_opponent_starter", allow_zero=True)
+    awb = _positive(away_runs_vs_opponent_bullpen, "away_runs_vs_opponent_bullpen", allow_zero=True)
     he = _positive(home_extra_inning_runs_per_inning,
                    "home_extra_inning_runs_per_inning")
     ae = _positive(away_extra_inning_runs_per_inning,
