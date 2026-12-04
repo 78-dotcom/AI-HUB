@@ -146,7 +146,7 @@ jobs:
 
 
   openligadb_2026_27_freshness_pilot:
-    if: contains(github.event.head_commit.message, 'Run 2026-27 Bundesliga freshness pilot')
+    if: github.event.before == '2f01321f40a4d4ab4120f835435c0e492ae8fdcc'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
