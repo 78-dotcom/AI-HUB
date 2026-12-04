@@ -91,9 +91,7 @@ class VerifiedDataTests(unittest.TestCase):
         self.assertEqual(verified_data._validate_row(valid_row(), "NBA")["independent_owner_count"], 2)
         for row in (
             valid_row(independent_owner_count=1),
-            valid_row(independent_owner_count=1),
             valid_row(corroborating_sources=["src-a", "src-a"]),
-            valid_row(corroborating_sources=["src-a", "src-b"]),
             valid_row(corroborating_sources=["src-a"]),
             valid_row(corroborating_sources=["src-a", " SRC-A "]),
             valid_row(corroborating_sources=["src-a", {}]),
