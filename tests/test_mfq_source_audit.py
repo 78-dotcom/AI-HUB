@@ -34,7 +34,17 @@ class TwoSourceAuditTests(unittest.TestCase):
         self.assertEqual(result[0]["status"], "unverified")
         self.assertEqual(result[0]["independent_source_count"], 1)
 
-    def test_two_brands_with_same_owner_count_once(self):
+    def test_two_brands_with_same_owner_count_as_one(self):
+        rows = [row("Provider A"), row("Provider A mirror")]
+        registry = {
+            "Provider A": "same-company",
+            "Provider A mirror": "same-company",
+        }
+        result = audit.audit_observations(rows, registry)
+        self.assertEqual(result[0]["status"], "unverified")
+        self.assertEqual(result[0]["independent_source_count"], 1)
+
+    def test_two_distinct_owners_verify_even_if_one_has_an_alias(self):
         rows = [row("Provider A"), row("Provider A mirror"), row("Provider B")]
         registry = {
             "Provider A": "same-company",
@@ -42,7 +52,7 @@ class TwoSourceAuditTests(unittest.TestCase):
             "Provider B": "provider-b",
         }
         result = audit.audit_observations(rows, registry)
-        self.assertEqual(result[0]["status"], "unverified")
+        self.assertEqual(result[0]["status"], "verified_2plus")
         self.assertEqual(result[0]["independent_source_count"], 2)
 
     def test_disagreement_blocks_even_with_two_sources(self):
