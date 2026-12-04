@@ -30,7 +30,7 @@ class SportModelTests(unittest.TestCase):
     def test_tennis_next_set_server_after_tiebreak(self):
         # Force 6-6, then player 1 wins the tiebreak. Player 2 received
         # the first tiebreak point and therefore serves first next set.
-        game_results = [True, False] * 6
+        game_results = [True] * 12
         with patch.object(sm, "_play_game", side_effect=game_results), \
              patch.object(sm, "_play_tiebreak", return_value=True):
             won, next_server = sm._play_set(.65, .60, 1, None)
