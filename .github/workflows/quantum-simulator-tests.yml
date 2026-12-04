@@ -44,7 +44,6 @@ jobs:
         run: python -m compileall -q mfq_quantum_lab.py research/match-factor-quantum research/data-hub tests
 
 
-  openligadb_historical_pilot:
     if: contains(github.event.head_commit.message, 'Enable one-shot OpenLigaDB pilot run')
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -107,7 +106,6 @@ jobs:
           if-no-files-found: error
 
 
-  openligadb_openfootball_reconciliation:
     if: contains(github.event.head_commit.message, 'Run OpenFootball cross-check')
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -145,7 +143,6 @@ jobs:
           if-no-files-found: error
 
 
-  openligadb_2026_27_freshness_pilot:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'mfq/eight-sport-coverage-foundation'
     runs-on: ubuntu-latest
     timeout-minutes: 8
