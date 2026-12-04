@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import date
 from typing import Any
@@ -19,7 +18,7 @@ SUPPORTED_SPORTS = {
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
     "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
 }
-VIEW = "verified_entity_match_history"
+RPC = "mfq_verified_history"
 PAGE_SIZE = 500
 REQUIRED_FIELDS = {
     "sport", "competition", "season", "match_id", "match_date",
@@ -98,17 +97,12 @@ def load_verified_history(
         raise ValueError("page_size must be between 1 and 1000")
 
     base_url, key = _credentials()
-    query = urllib.parse.urlencode({
-        "select": ",".join(sorted(REQUIRED_FIELDS)),
-        "sport": f"eq.{sport}",
-        "match_date": f"lt.{cutoff}",
-        "order": "match_date.asc,canonical_event_key.asc,canonical_entity_key.asc",
-    })
-    endpoint = f"{base_url}/rest/v1/{VIEW}?{query}"
+    endpoint = f"{base_url}/rest/v1/rpc/{RPC}"
+    body = json.dumps({"p_sport": sport, "p_before_date": cutoff}).encode("utf-8")
     headers = {
         "apikey": key,
         "Authorization": f"Bearer {key}",
-        "Accept-Profile": "mfq",
+        "Content-Type": "application/json",
         "Accept": "application/json",
         "Range-Unit": "items",
     }
@@ -118,8 +112,9 @@ def load_verified_history(
     while True:
         request = urllib.request.Request(
             endpoint,
+            data=body,
             headers={**headers, "Range": f"{offset}-{offset + page_size - 1}"},
-            method="GET",
+            method="POST",
         )
         try:
             with urllib.request.urlopen(request, timeout=25) as response:
@@ -128,8 +123,8 @@ def load_verified_history(
             detail = exc.read(500).decode("utf-8", errors="replace")
             raise VerifiedDataError(
                 f"Verified Supabase view request failed (HTTP {exc.code}). "
-                "Check that schema mfq is exposed to the Data API and that "
-                f"service-role SELECT access is configured. Details: {detail}"
+                "Check that the public RPC exists and service_role EXECUTE "
+                f"access is configured. Details: {detail}"
             ) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise VerifiedDataError("Verified Supabase view is unreachable.") from exc
