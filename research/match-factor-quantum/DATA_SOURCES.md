@@ -9,12 +9,31 @@
 | NBA | Normalized CSV import | Available | Live provider not enabled until terms, fields and quota are verified |
 | KHL | Normalized CSV import | Available | No undocumented/private endpoint is called |
 | Tennis | Normalized CSV import | Available | Source license must be recorded before bulk import |
+| American football (NFL/NCAA) | Normalized CSV import | Not source-cleared | NFL and NCAA are one Match-Factor direction; provider rights and coverage must be verified |
+| Volleyball | Normalized CSV import | Not source-cleared | Provider rights, competition coverage and match-stat fields must be verified |
+| MLB | Normalized CSV import | Not source-cleared | Provider rights and coverage must be verified |
 
 ## Verified references
 
 - NHL Terms of Service: https://www.nhl.com/info/terms-of-service. Section 2 prohibits unauthorized automated spidering, scraping or harvesting. The live NHL adapter is deliberately disabled until written permission covers the exact feed, automated collection, storage and intended use. The normalizer remains for records supplied under an independently verified license.
 - football-data.org v4: https://api.football-data.org/v4/matches?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD. Send X-Auth-Token. Docs: https://www.football-data.org/documentation/api and https://www.football-data.org/documentation/quickstart.
 - Tennis historical data is not automatically commercially reusable. A Jeff Sackmann-derived dataset is documented as CC BY-NC-SA 4.0: https://github.com/tortuga-re/tennis/blob/main/DATA_LICENSE.md.
+
+## Match-Factor coverage contract
+
+The analysis target is the **20 most recent completed matches for each team**, not
+20 matches pooled across a league or sport. The two teams in a fixture must each
+have their own independently ordered 20-match history. Keep opponent identity,
+competition, event time, result and all available sport-relevant observations;
+do not silently substitute fewer games. If fewer than 20 eligible matches or
+required fields are available, record the exact shortfall and mark the feature
+incomplete. The 20-match requirement is a target specification, not a claim
+that any current source or dataset already satisfies it.
+
+The eight directions are NHL, NBA, KHL, football, tennis, American football
+(NFL/NCAA as one direction), volleyball and MLB. Importer support only enables
+the common normalized event format; it does not certify source rights, full
+historical coverage, player/lineup fields or a calibrated model.
 
 ## Governance
 
