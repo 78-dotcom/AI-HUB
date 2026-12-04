@@ -29,6 +29,7 @@ jobs:
       - name: Run focused Match-Factor tests
         run: |
           python -m unittest discover -s tests -p "test_mfq_team_history.py" -v
+          python -m unittest discover -s tests -p "test_mfq_verified_history.py" -v
           python -m unittest discover -s tests -p "test_mfq_features.py" -v
           python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
           python -m unittest discover -s tests -p "test_mfq_sport_models.py" -v
