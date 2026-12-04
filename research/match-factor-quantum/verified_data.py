@@ -1,4 +1,4 @@
-"""Fail-closed reader for Supabase's three-source-verified Match-Factor views.
+"""Fail-closed reader for Supabase's two-source-verified Match-Factor views.
 
 This module deliberately reads only mfq.verified_entity_match_history.
 It never falls back to SQLite, raw observations, or provider-specific IDs.
@@ -60,11 +60,11 @@ def _validate_row(row: Any, sport: str) -> dict:
         owner_count = int(row["independent_owner_count"])
     except (TypeError, ValueError) as exc:
         raise VerifiedDataError("Invalid independent_owner_count.") from exc
-    if owner_count < 3:
-        raise VerifiedDataError("Row does not have three independent owners.")
+    if owner_count < 2:
+        raise VerifiedDataError("Row does not have two independent owners.")
     sources = row["corroborating_sources"]
-    if not isinstance(sources, list) or len(set(sources)) < 3:
-        raise VerifiedDataError("Row lacks three distinct corroborating source names.")
+    if not isinstance(sources, list) or len(set(sources)) < 2:
+        raise VerifiedDataError("Row lacks two distinct corroborating source names.")
     if not str(row["canonical_event_key"] or "").strip():
         raise VerifiedDataError("Missing canonical_event_key.")
     if not str(row["canonical_entity_key"] or "").strip():
