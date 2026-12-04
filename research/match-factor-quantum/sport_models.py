@@ -59,8 +59,10 @@ def _play_tiebreak(p1, p2, first_server, rng):
         else:
             block=(point-1)//2
             server=1-first_server if block%2==0 else first_server
-        prob=p1 if server==1 else p2
-        if rng.random()<prob: a+=1
+        # Inputs are each player's probability of winning a point on their
+        # own serve. On player 2's serve, player 1 wins with 1 - p2.
+        player1_point_win=p1 if server==1 else 1-p2
+        if rng.random()<player1_point_win: a+=1
         else: b+=1
         point+=1
         if max(a,b)>=7 and abs(a-b)>=2: return a>b
