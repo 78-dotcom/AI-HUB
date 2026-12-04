@@ -94,24 +94,22 @@ Run `python research/match-factor-quantum/team_history.py --db data/match_factor
 
 `verified_data.py` is a fail-closed, read-only adapter for
 `mfq.verified_entity_match_history`, accessed through the server-only
-`public.mfq_verified_history` RPC. The RPC checks the JWT role, runs as a
-restricted definer with an empty search path, and grants execution only to
-`service_role`; this avoids exposing the private `mfq` schema to PostgREST. `verified_history.py` builds a separate
+`public.mfq_verified_history` RPC. The RPC uses `SECURITY INVOKER`, an empty `search_path`, an explicit
+`current_user = service_role` guard, and EXECUTE granted only to `service_role`;
+it does not bypass row-level security or expose the private `mfq` schema. `verified_history.py` builds a separate
 last-20 sample for each requested canonical participant key from those verified
 rows only, checks the two-owner evidence again, rejects conflicting duplicate
 events and post-cutoff rows, and reports exact sample shortfalls. It never falls
-back to SQLite or raw tables. It requests the custom `mfq` schema
-explicitly and independently checks the two-owner threshold, two distinct
-corroborating source names, and canonical event/entity keys on every returned
-row. HTTP errors (including an unexposed `mfq` Data API schema), missing
-credentials, malformed responses, and invalid rows stop the request; there is
-no SQLite or raw-table fallback.
+back to SQLite or raw tables. The adapter calls the public RPC and independently checks the two-owner
+threshold, distinct corroborating source names, canonical keys, required
+payload shapes, and both event-date and collection-time cutoffs on every row.
+HTTP errors, missing credentials, malformed responses, and invalid rows stop
+the request; there is no SQLite or raw-table fallback.
 
 Configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` only in a trusted
 server environment. The service-role key must never be embedded in a browser,
-mobile app, client bundle, CSV, or repository. The Supabase project must expose
-the `mfq` schema to its Data API and grant the server role read access to the
-verified view.
+mobile app, client bundle, CSV, or repository. The private `mfq` schema does not need to be exposed through the Data API;
+the RPC reads the verified view under the calling `service_role` privileges.
 
 Example:
 ```python
