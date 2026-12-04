@@ -53,7 +53,7 @@ history is not prediction-ready.
 
 - OpenLigaDB and OpenFootball provide 294 exact 2025/26 Bundesliga score overlaps. Those observations have **two owners only** and remain excluded from verified views unless a third independent owner corroborates the exact fact.
 - A Wikipedia 2025/26 Borussia Mönchengladbach season table (revision 1360431319, CC BY-SA 4.0, match rows cite Kicker) was compared row by row. Of 34 listed matches, 29 overlap OpenFootball canonical events and all 29 scores agree with OpenFootball and OpenLigaDB; zero conflicts. Five page rows have no OpenFootball canonical event and were not promoted.
-- The 29 three-owner facts produce 58 score-only team-event rows. The remaining 265 two-owner facts remain unverified. These 29 facts are from 2025/26, latest match 2026-05-16, and were collected on 2026-12-05; they are stale for current form and cannot be used for backtests with target dates before collection.
+- The 29 three-owner facts produce 58 score-only team-event rows. The remaining 265 two-owner facts remain unverified. These 29 facts are from 2025/26, latest match 2026-05-16, and the third-owner observations were timestamped 2026-12-04 23:50:32 UTC; they are stale for current form and cannot be used for backtests with target dates at or before that cutoff.
 - The 2026/27 OpenLigaDB pilot found 100 completed fixtures. OpenFootball had 33 full-time scores, all 33 matching; 66 completed results lack a second score source and one completed fixture identity is unmatched. No current-season rows were promoted.
 
 ## Rights and provenance
