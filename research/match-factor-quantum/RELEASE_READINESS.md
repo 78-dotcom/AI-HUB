@@ -83,7 +83,7 @@ or evidence of profitability.
 
 ## What is actually verified now
 
-- All four CI workflows passed on PR head `c721b90919d382bb7f67b4c00a90a9f5930d4e5d`: Match-Factor history, Python checks, repository Tests and MFQ quantum simulator.
+- All four CI workflows passed on PR head `41883a85386e813090114f34f4a8129e7c201d8b`: Match-Factor history, Python checks, repository Tests and MFQ quantum simulator.
 - Supabase `mfq.entity_match_history` contains 32,778 rows. Conservative v1 keys are populated for 32,769 entity identities and 31,163 event identities. Nine ambiguous NHL player identities remain unkeyed; 87 KHL player rows lack team/opponent event identifiers; 1,528 MLB event rows remain unkeyed pending doubleheader-safe reconciliation.
 - A database trigger now generates the same conservative keys on future inserts/identity updates. A rollback-only insertion test confirmed key generation; a rollback-only duplicate-player-ID test confirmed ambiguous identities are left unkeyed.
 - The verified history and fact views still return **0 rows**. Canonical keys identify entities/events; they do not prove source independence. Current source evidence still does not satisfy two independent upstream owner groups with exact matching facts.
