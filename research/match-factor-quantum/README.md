@@ -31,8 +31,8 @@ Timestamps must be ISO-8601 with timezone. A row is rejected if captured_at is a
 
 ## Next stages
 - Obtain source licenses/permissions for each sport before enabling automated collection. NHL live ingestion is disabled pending written permission; football-data.org collection is gated until the plan and terms are approved for the application's use; NBA.com statistics are prohibited for gambling-related use under NBA.com Terms of Use Section 9.
-- Add licensed provider adapters for NBA, NHL, KHL, football and tennis, including verified player availability, lineups, confirmed goalies and market prices.
-- Implement sport-specific last-10-game feature sets and calibrated outcome distributions.
+- Add licensed provider adapters for all eight directions: NHL, NBA, KHL, football, tennis, American football (NFL/NCAA), volleyball and MLB, including verified player availability, lineups, confirmed goalies and market prices.
+- Build each team's 20 most recent completed matches as a separate pre-match sample; keep sport-specific feature sets and calibrated outcome distributions isolated by direction.
 - Evaluate a gate-model QAOA adapter (e.g. IBM Quantum) against D-Wave annealing and classical baselines on identical QUBO instances before selecting another quantum provider.
 - Connect the module to the existing Match-Factor API only after source-rights checks, out-of-sample validation, tests and review.
 
