@@ -278,7 +278,7 @@ train on, or use data in a public or commercial betting product.
 - **LiveScores Football Results Archive** is disabled. Its published terms restrict use to domestic/private purposes, require a licence for commercial/business reuse, and prohibit data mining, robots or similar extraction methods. Terms: https://www.livescores.com/terms/.
 - **PlayerWON NHL Game Log** is disabled pending row-level provenance. PlayerWON permits commercial analysis of PlayerWON-created datasets, but its terms explicitly do not grant rights to underlying third-party materials; see https://www.playerwon.ca/data-use/. The current stored rows do not preserve enough provenance to distinguish those categories.
 - **Silasporta KHL Schedule Archive**, **TennisExplorer Results Archive**, and **Volleyball.it Results Archive** are disabled pending source-specific rights and provenance review.
-- Current registry snapshot: 19 of 89 source records mapped to 13 owner groups; 16 mapped source records remain enabled. These are source-owner mappings, not proof that any event has three-source corroboration.
+- Current Supabase registry audit: 90 source records total; 20 mapped to 13 reviewed owner groups; 82 source records enabled. Enabled status alone does not establish rights for every use or prove that any event has three-source corroboration.
 
 
 
