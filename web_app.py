@@ -50,7 +50,7 @@ async def verify_supabase_bridge():
         return
     try:
         result = _bridge_call("self_test")
-        logger.info("Supabase account database bridge self-test passed; checks=%s", result.get("checks", []))
+        logger.info("Supabase bridge CRUD and rollback checks passed; checks=%s", result.get("checks", []))
     except HTTPException as exc:
         logger.error("Supabase account database bridge check failed; status=%s", exc.status_code)
 
