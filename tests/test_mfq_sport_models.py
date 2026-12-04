@@ -17,6 +17,18 @@ class SportModelTests(unittest.TestCase):
     def test_tennis_probabilities_sum_to_one(self):
         r=sm.simulate_tennis(.64,.62,iterations=3000,seed=8)
         self.assertAlmostEqual(r["probabilities"]["player1_win"]+r["probabilities"]["player2_win"],1.0,places=5)
+    def test_tennis_equal_players_are_not_given_a_fixed_first_server(self):
+        r=sm.simulate_tennis(.64,.64,iterations=12000,seed=91)
+        self.assertAlmostEqual(r["probabilities"]["player1_win"],0.5,delta=0.035)
+
+    def test_tennis_accepts_known_first_server(self):
+        r=sm.simulate_tennis(.64,.62,iterations=100,seed=8,first_server=2)
+        self.assertEqual(r["inputs"]["first_server"],2)
+
+    def test_tennis_rejects_invalid_first_server(self):
+        with self.assertRaises(ValueError):
+            sm.simulate_tennis(.64,.62,first_server=3)
+
     def test_tennis_best_of_five(self):
         r=sm.simulate_tennis(.64,.62,best_of=5,iterations=100,seed=1)
         self.assertEqual(r["best_of"],5)
