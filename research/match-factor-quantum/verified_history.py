@@ -17,6 +17,14 @@ SUPPORTED_SPORTS = {
     "AMERICAN_FOOTBALL", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
 }
 
+# A complete count can still be stale. These are conservative operational
+# freshness warnings, separate from the strict point-in-time leakage cutoff.
+STALE_AFTER_DAYS = {
+    "NHL": 90, "NBA": 90, "KHL": 90, "FOOTBALL": 120, "TENNIS": 45,
+    "AMERICAN_FOOTBALL": 210, "NFL": 210, "NCAA_FOOTBALL": 210,
+    "VOLLEYBALL": 120, "MLB": 90,
+}
+
 
 class VerifiedHistoryError(RuntimeError):
     """Raised when verified participant history violates its data contract."""
@@ -120,16 +128,30 @@ def build_verified_participant_histories(
         )
         selected = ordered[-n:]
         count = len(selected)
+        latest_match_date = date.fromisoformat(selected[-1]["match_date"]) if selected else None
+        age_days = (cutoff - latest_match_date).days if latest_match_date else None
+        stale_after_days = STALE_AFTER_DAYS[sport]
+        history_stale = age_days is None or age_days > stale_after_days
+        warnings = []
+        if count < n:
+            warnings.append(f"Only {count} of {n} required verified pre-event matches are available.")
+        if history_stale:
+            warnings.append(
+                f"Latest verified match is {age_days if age_days is not None else 'unknown'} "
+                f"days before the target date; freshness threshold is {stale_after_days} days."
+            )
         participants[key] = {
             "sample_size": count,
             "required_sample_size": n,
             "history_complete": count >= n,
             "missing_games": max(0, n - count),
+            "latest_match_date": latest_match_date.isoformat() if latest_match_date else None,
+            "age_days": age_days,
+            "stale_after_days": stale_after_days,
+            "history_stale": history_stale,
+            "ready_for_prediction": count >= n and not history_stale,
             "last_games": selected,
-            "data_warning": (
-                f"Only {count} of {n} required verified pre-event matches are available."
-                if count < n else None
-            ),
+            "data_warning": " ".join(warnings) if warnings else None,
         }
 
     return {
@@ -137,9 +159,9 @@ def build_verified_participant_histories(
         "before_date": cutoff.isoformat(),
         "lookback": n,
         "participants": participants,
-        "source_policy": "Two independent upstream owner groups; verified Supabase view only.",
-        "leakage_guard": "Only completed verified rows strictly earlier than before_date are accepted.",
-        "model_scope": "Verified participant history only; not a calibrated prediction.",
+        "source_policy": "Two independent upstream owner groups; verified Supabase facts only.",
+        "leakage_guard": "Only completed verified rows strictly earlier than before_date and collected before the target date are accepted.",
+        "model_scope": "Verified final-score history only; lineups, xG, shots and player metrics are excluded.",
     }
 
 
