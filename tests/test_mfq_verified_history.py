@@ -88,6 +88,19 @@ class VerifiedHistoryTests(unittest.TestCase):
             )
             self.assertEqual(result["sport"], sport)
 
+    def test_loader_uses_verified_adapter_and_builds_history(self):
+        sample = row("2026-11-01")
+        with unittest.mock.patch.object(
+            history, "_load_verified_data_adapter"
+        ) as adapter_loader:
+            adapter = adapter_loader.return_value
+            adapter.load_verified_history.return_value = [sample]
+            result = history.load_verified_participant_histories(
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+            )
+        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01")
+        self.assertEqual(result["participants"]["NBA:TEAM:ALPHA"]["sample_size"], 1)
+
     def test_requires_canonical_entity_keys(self):
         with self.assertRaises(ValueError):
             history.build_verified_participant_histories(
