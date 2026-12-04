@@ -59,7 +59,7 @@ are rejected rather than silently accepted.
 The current Supabase `mfq.entity_match_history` audit found no match with two
 independent source-owner groups. Existing match groups are one-source records, except
 459 NHL matches with two source IDs from the same upstream owner group. These legacy `cross_checked` labels do
-not satisfy the new two-source rule and must not be interpreted as verified
+not satisfy the new two-owner rule and must not be interpreted as verified
 under this standard. No existing records are promoted automatically.
 
 ## Database enforcement foundation (2026-12-05)
