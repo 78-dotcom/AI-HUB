@@ -20,9 +20,12 @@ only after source permissions are resolved.
 | KHL data | Normalized CSV import only | Documented, licensed historical/live provider |
 | Football data | football-data.org adapter exists behind explicit approval gate | Confirm plan and written permission for this application and public/commercial betting use; visible attribution |
 | Tennis data | Serve-point Monte Carlo prototype and CSV import | Licensed data; NC-only datasets are not cleared for commercial/public use |
+| American football (NFL/NCAA) | No sport-specific model or source adapter verified | Licensed historical results, player/team stats and intended-use rights |
+| Volleyball | No sport-specific model or source adapter verified | Licensed historical results, rotation/set/player stats and intended-use rights |
+| MLB | No sport-specific model or source adapter verified | Licensed historical results, pitcher/batter and lineup data, intended-use rights |
 | Odds | Fair-odds and overround utilities | Timestamped bookmaker prices, including Pinnacle if contractually permitted; market-specific settlement and closing-line capture |
 | Historical data | SQLite snapshots and normalized import | Rights-cleared multi-season data with source provenance and sufficient coverage |
-| Features | Leakage-safe team form/Elo/rest prototypes | Sport-specific last-10 analysis, opponent strength, player stats, injuries, lineup confirmation, NHL goalies, surface/serve/return and schedule context |
+| Features | Leakage-safe team form/Elo/rest prototypes | Sport-specific last-20 analysis for each team, opponent strength, player stats, injuries, lineup confirmation, NHL goalies, tennis surface/serve/return, sport-specific match context and schedule context |
 | Models | Poisson, NBA normal-score and tennis point-level prototypes | Calibration, opponent-adjustment, uncertainty estimates, model comparison and walk-forward validation per sport/market |
 | Backtesting | Metrics and leakage checks implemented | Genuine archived pre-match forecasts and odds; enough out-of-sample observations; confidence intervals and benchmark comparisons |
 | Quantum | QUBO portfolio selection; exact and classical annealing baselines; optional D-Wave annealing and IBM gate-model QAOA adapters; repeated benchmark harness; derived cardinality penalty and correlation validation | Real QPU runs on both architectures, repeated benchmark, feasibility, cost/latency/quality comparison. No quantum advantage is established |
@@ -56,8 +59,9 @@ only after source permissions are resolved.
 - Rights clearance documented for every sport, provider, data field and use.
 - Complete and timestamped data ingestion with source provenance and quality
   checks; no silent substitutions or guessed values.
-- All five sports have independently calibrated models and sport-specific
-  validation sets.
+- All eight directions have independently calibrated sport-specific models and
+  validation sets. Each team's 20 most recent completed matches must be stored
+  separately; pooled league samples do not satisfy this requirement.
 - Genuine chronological walk-forward backtests and prospective paper trading
   across a sufficiently large, predeclared sample; compare against market
   closing prices and simple baselines.
@@ -79,6 +83,6 @@ only after source permissions are resolved.
 The latest checked GitHub Actions run for the current quantum-engineering head
 passed 93 tests and Python compilation. Neither the D-Wave nor IBM QAOA adapter
 has been run on hardware; both require separately configured provider accounts,
-credentials, available hardware and budget approval. No licensed
-five-sport dataset, live Pinnacle feed, or profitable walk-forward result is
-currently available in this branch.
+credentials, available hardware and budget approval. No rights-cleared eight-sport dataset meeting the 20-matches-per-team target,
+live Pinnacle feed, or profitable walk-forward result is currently verified
+in this branch.
