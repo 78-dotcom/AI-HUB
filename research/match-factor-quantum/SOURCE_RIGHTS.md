@@ -227,19 +227,39 @@ paid subscription, sales enquiry or import was made. See
 for the full feed-by-feed audit.
 ### MLB
 
-- **Retrosheet** explicitly permits any use of its downloadable information,
-  including commercial products, provided its required copyright/attribution
-  notice is displayed prominently. This makes it a strong independent
-  historical-data candidate. It does not guarantee accuracy; exact season
-  coverage and row-level game identity must be checked before import.
-  Sources: https://www.retrosheet.org/downloads/csvoverview.html and
-  https://www.retrosheet.org/gamenew.htm.
-- MLB Official Stats and Baseball Savant remain one MLB upstream-owner group.
-  MLB.com terms prohibit automated scripts collecting information and limit
-  website materials to private non-commercial use absent permission. Do not
-  treat Baseball Savant as an independent second owner for MLB Stats.
-  Source: https://www.mlb.com/official-information/terms-of-use.
+- **Retrosheet** explicitly permits desired use of its supplied information,
+  including commercial products, subject to a prominent attribution/copyright
+  statement. Its official CSV download page currently identifies game-level
+  coverage from 1897–2025; its main collection page lists AL/NL play-by-play
+  through 2025 and NL box-score coverage through 2024 (AL through 2025).
+  This is a strong historical candidate, but it does not supply a current 2026
+  season feed in the reviewed CSV coverage.
+  Sources: https://www.retrosheet.org/downloads/csvdownloads.html,
+  https://www.retrosheet.org/downloads/csvoverview.html,
+  https://www.retrosheet.org/downloads/othercsvs.html.
+- MLB Official Stats and Baseball Savant remain the same MLB upstream-owner
+  group. They cannot corroborate one another as independent owners. MLB.com
+  terms restrict automated collection and commercial reuse absent the
+  necessary permission. Source:
+  https://www.mlb.com/official-information/terms-of-use.
+- **SportsDataIO** offers MLB feeds and says commercial licences can cover
+  storage, model inputs and derived analytics. Its Discovery Lab is
+  non-commercial only; the Match-Factor use requires a commercial agreement.
+  Its public materials do not disclose sufficient feed-level upstream
+  provenance to establish independence from MLB/MLB Stats. It is a candidate,
+  not an approved second owner. Sources:
+  https://sportsdata.io/help/data-rights-and-licensing-questions,
+  https://sportsdata.io/help/historical-data-integration-guide.
+- Sports Reference's data-use policy restricts use of its material to build
+  competing databases or train/fine-tune AI and predictive models without
+  permission. It is not cleared for the current commercial pipeline.
+  Source: https://www.sports-reference.com/data_use.html.
 
+No two-owner, rights-cleared MLB match-history pair is approved. Retrosheet
+plus SportsDataIO is only a possible pairing pending a commercial agreement,
+feed-level upstream provenance and event/fact reconciliation. Retrosheet's
+historical coverage must not be silently extended into 2026. See
+[MLB_PAIR_AUDIT_2026-12-05.md](MLB_PAIR_AUDIT_2026-12-05.md).
 ### NHL
 
 - NHL.com Terms prohibit unauthorized automated scraping/harvesting and limit
