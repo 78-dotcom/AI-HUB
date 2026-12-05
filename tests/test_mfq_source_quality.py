@@ -74,6 +74,11 @@ class PrimaryControlQualityTests(unittest.TestCase):
             {"qc_match_count": 97},
             {"qc_discrepancy_count": -1},
             {"qc_unresolved_material_discrepancies": 1},
+            {"qc_threshold_policy": {"min_sample_size": 101, "max_discrepancy_rate": 0.03}},
+            {"qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": 0.01}},
+            {"qc_threshold_policy": {"min_sample_size": 100.5, "max_discrepancy_rate": 0.03}},
+            {"qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": "0.03"}},
+            {"qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": 1.2}},
         ):
             with self.subTest(changes=changes):
                 with self.assertRaises(quality.SourceQualityError):
