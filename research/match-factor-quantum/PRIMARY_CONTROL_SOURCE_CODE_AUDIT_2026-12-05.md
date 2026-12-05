@@ -66,3 +66,27 @@ The source-policy decision has been documented in `PRIMARY_CONTROL_SOURCE_POLICY
 ## Important scope boundary
 
 The new policy changes the frequency and role of corroboration; it does not waive rights review, source-owner independence for the control provider, data-quality qualification, point-in-time integrity, calibration, walk-forward backtesting or paper trading. Existing raw historical rows are not automatically promoted.
+
+
+## Implementation progress — 2026-12-05
+
+Implemented on `mfq/primary-control-source-gate` (draft PR #52):
+
+- Added `source_quality.py`: fail-closed validation of primary/control IDs, distinct upstream owners, rights decisions, QC status, audit denominator, unresolved material discrepancies, and prediction-time validity.
+- Updated `verified_data.py`, `verified_history.py`, `prediction_gate.py`, and `verified_backtest.py` so participant history, target facts, and score-only history use primary provenance plus independent QC. Participant and score-history RPC calls now require an explicit as-of timestamp.
+- Added forward-only migration `20261205243000_mfq_primary_control_source_qc_gate.sql`: source roles default to `candidate`; a private append-only QC audit ledger; separate `quality_validation` rights scope; current rights checks; as-of RPCs; and archive validation that records primary feature sources plus QC audit references.
+- Updated `mfq-archive` Edge Function to validate primary source records and unique QC audit references. Control sources are not represented as model features.
+- Added/updated tests for primary provenance, QC audit expiry, unresolved discrepancies, as-of cutoffs, rights scopes, and archive payloads.
+
+### Safety state
+
+- No source role has been promoted from `candidate`.
+- No rights review or QC audit has been inserted.
+- No provider has been contacted and no subscription/API key has been created.
+- No live Supabase migration has been applied; the live migration ledger remains unchanged.
+- No Edge Function has been deployed.
+- PR #52 is draft and unmerged.
+
+### Verification state
+
+The earlier CI run at the initial implementation checkpoint passed the focused Match-Factor, repository, and quantum simulator suites. A later run exposed two test-fixture errors after making the as-of participant-history argument mandatory; both fixture errors have been corrected in subsequent commits. The updated head still requires a fresh complete CI run and a rollback-only SQL replay before the implementation can be marked complete.
