@@ -111,7 +111,7 @@ function verifyArchiveSources(rawSources: unknown, predictionTime: number) {
   const seenAuditIds = new Set<string>();
   const normalized = rawSources.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
-    const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36);
+    const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36).toLowerCase();
     if (!UUID_RE.test(sourceId)) throw new Error(`data_sources[${index}].source_id must be a UUID`);
     const name = requiredString(raw.name, `data_sources[${index}].name`, 120);
     const captured = timestamp(raw.captured_at_utc, `data_sources[${index}].captured_at_utc`);
@@ -123,7 +123,7 @@ function verifyArchiveSources(rawSources: unknown, predictionTime: number) {
     }
     const qcAudits = raw.qc_audits.map((audit, auditIndex) => {
       if (!isRecord(audit)) throw new Error(`data_sources[${index}].qc_audits[${auditIndex}] must be an object`);
-      const auditId = requiredString(audit.audit_id, `data_sources[${index}].qc_audits[${auditIndex}].audit_id`, 36);
+      const auditId = requiredString(audit.audit_id, `data_sources[${index}].qc_audits[${auditIndex}].audit_id`, 36).toLowerCase();
       if (!UUID_RE.test(auditId)) throw new Error("QC audit IDs must be UUIDs");
       if (seenAuditIds.has(auditId.toLowerCase())) throw new Error("QC audit IDs must be unique across the archive payload");
       seenAuditIds.add(auditId.toLowerCase());
