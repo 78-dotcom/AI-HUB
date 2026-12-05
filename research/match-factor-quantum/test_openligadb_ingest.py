@@ -31,6 +31,10 @@ def sample_match(**changes):
 
 
 class OpenLigaDBIngestTests(unittest.TestCase):
+    def test_ingestion_is_blocked_without_structured_rights_approval(self):
+        with self.assertRaises(PermissionError):
+            ingest.sync_season("bl1", 2025, "unused.sqlite")
+
     def test_documented_real_response_shape_bayern_leipzig(self):
         # Shape and values published in the OpenLigaDB API example; score is
         # independently corroborated by OpenFootball and Bayern's match report.
