@@ -24,6 +24,7 @@ def valid_row(**changes):
         "qc_checked_at_utc": "2026-12-01T10:00:00Z",
         "qc_expires_at_utc": "2026-12-04T10:00:00Z",
         "qc_policy_version": "qc-v1",
+        "qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": 0.03},
         "qc_sample_size": 100,
         "qc_match_count": 98,
         "qc_discrepancy_count": 2,
