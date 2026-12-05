@@ -75,3 +75,18 @@ A control audit must record its own source, owner, scope, sample size, discrepan
 - No API key, free trial, subscription, sales enquiry or data import was initiated.
 - No live Supabase migration or source-ingestion enablement occurred.
 - All candidates remain fail-closed until rights, exact feed coverage, source lineage and QC methodology are reviewed by an authorized human.
+
+
+## Official-lineage reassessment — 2026-12-05
+
+The following clarifications supersede any reading of the candidate rows above as proof of independent final-stat QC:
+
+- **NHL:** Sportradar documents official NHL data collected by on-venue statisticians and monitored in-house. SportsDataIO says official league scorers determine final stats and its feed follows league revisions. Do not treat Sportradar vs SportsDataIO as independent final-stat QC absent field-level proof of separate correction lineage. MySportsFeeds' own initial collection is a possible early-observation audit path, but later league corrections can converge; its API rights remain unresolved.
+- **NBA:** Sportradar states its historical data is ingested from the NBA. SportsDataIO follows league corrections. Do not treat them as independent final-stat QC. MySportsFeeds may be examined for independently collected first-observed play records only, subject to API rights and revision capture.
+- **KHL:** KHL's official statistics are recorded by approved club crews and STM, and the league Statistics Commission can correct official reports using STM/video. Goalserve/Statorium lineage is unknown; neither is an approved independent control. Statorium's technical coverage and public terms do not establish sufficient rights.
+- **NFL:** NFL GSIS captures game data at stadiums; Genius is the official real-time distribution partner. MySportsFeeds and SportsDataIO remain unknown by field as to whether they independently collect or consume this official chain. Do not label either independent without source and correction maps.
+- **Volleyball:** FIVB VIS live scoring can be powered by the primary Data Volley computer used to collect serve/reception/attack/block statistics. VIS is not automatically independent from any provider sharing that scorer, scoresheet or official event feed. Its public API is not a commercial model/QC licence.
+- **Tennis:** TennisData.App current API responses do not establish arbitrary historical as-of snapshots. Sportradar ATP/TDI official data may be subject to scope-specific sharing, collation and retention restrictions; do not nominate it as a control for ATP without reviewing the exact product addendum and written QC permission.
+- **MLB:** Retrosheet remains a historical candidate only. Some play-by-play accounts are deduced from newspapers and box scores; stratify and preserve source/uncertainty metadata. It is not a universal control for every season or field.
+
+The controlling provenance reference is `OFFICIAL_COLLECTION_CORRECTION_LINEAGE_2026-12-05.md`. A candidate can be promoted only after the exact field/competition/date scope has `verified_independent` lineage and rights. Separate vendor names, API hosts, or data formats do not satisfy that gate.
