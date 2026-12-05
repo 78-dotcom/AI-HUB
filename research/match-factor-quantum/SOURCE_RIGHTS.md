@@ -52,6 +52,13 @@ The feature branch includes a follow-up migration that records explicit
 `restricted` decisions and disables three sources whose published terms do
 not cover the planned Match-Factor use:
 
+- **NBA Official Injury Report, NBA.com Game Recaps and NBA.com Stats** — NBA.com
+  Terms of Use restrict NBA Statistics to legitimate news reporting or private
+  non-commercial use and expressly prohibit use in gambling activity, commercial
+  products and regularly updated statistics databases without express consent.
+- **LiveScores Football Results Archive** — published terms restrict the service
+  to domestic/private use and prohibit commercial reuse without a licence and
+  data mining/automated extraction.
 - **football-data.co.uk** — its fair-use notice limits the free files to private
   individual personal betting or academic research and excludes commercial and
   AI data-training projects. No permission is assumed.
