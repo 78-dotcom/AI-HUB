@@ -140,12 +140,12 @@ class VerifiedDataTests(unittest.TestCase):
         for keys in ([], ["A", "B", "C", "D", "E"]):
             with self.subTest(keys=keys):
                 with self.assertRaises(ValueError):
-                    verified_data.load_verified_history("NBA", "2026-12-03", entity_keys=keys)
+                    verified_data.load_verified_history("NBA", "2026-12-03", entity_keys=keys, as_of_utc="2026-12-03T19:00:00Z")
 
     def test_missing_credentials_fails_closed(self):
         with patch.dict(os.environ, {"SUPABASE_URL": "", "SUPABASE_SERVICE_ROLE_KEY": ""}):
             with self.assertRaises(verified_data.VerifiedDataError):
-                verified_data.load_verified_history("NBA", "2026-12-03")
+                verified_data.load_verified_history("NBA", "2026-12-03", as_of_utc="2026-12-03T19:00:00Z")
 
     def test_one_primary_requires_independent_rights_cleared_passing_control(self):
         self.assertEqual(
