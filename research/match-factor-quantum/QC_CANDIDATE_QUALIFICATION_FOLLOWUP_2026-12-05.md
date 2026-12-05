@@ -129,3 +129,24 @@ The public-source discovery pass has reached diminishing returns. Further vendor
 - Remaining sports: retain existing source-specific decisions; do not relax rights or independence gates to fill the matrix.
 
 No account, key, free trial, provider contact, purchase, download, data import, migration, deployment or merge was performed in this pass.
+
+
+## Third qualification pass — Hudl/Wyscout explicit AI restriction
+
+A review of Hudl's current User Terms of Service (crawled 2026-12-05) materially changes the Wyscout disposition. The terms prohibit automated means (including bots, scrapers, crawlers or AI tools) to access, collect or extract service data, and prohibit using Hudl Content or service data to train, fine-tune or develop ML/AI models, except where the terms expressly provide otherwise or Hudl gives written permission. The current Organization EULA is even narrower for organization content: it restricts copying, downloading, derivative works and ML/AI training/development, and limits content to internal organization use in the amateur sports industry unless expressly permitted.
+
+Hudl's Wyscout FAQ says content is supplied under rights agreements with leagues, clubs and rights-holders for professional purposes and a B2B audience. That describes Hudl's distribution rights and intended customer market; it does not override the explicit customer-side AI/data-use restrictions.
+
+**Revised disposition:** Wyscout is commercial_model_use_blocked_without_explicit_written_exception, not an active technical QC candidate for Match-Factor. Reopen only if a signed order form/data licence expressly overrides the restrictions and permits: commercial predictive-model training/backtesting; betting analytics/decision support; automated API retrieval; internal raw-data retention; independent QC comparison and audit retention; and the required competition/field-specific coverage and revision history. No account or contact initiated.
+
+Evidence:
+- https://www.wyscout-apps.hudl.com/terms
+- https://www.wyscout-apps.hudl.com/eula
+- https://www.hudl.com/en_gb/products/wyscout/faq
+
+## Updated disposition and stopping rule
+
+- NHL/NBA MySportsFeeds: technically credible separate initial play-capture path, but no API commercial rights schedule or revision sample; legal gate closed.
+- Football Wyscout: explicit Hudl AI/data-use restrictions; blocked unless an express written exception is part of the signed commercial schedule.
+- KHL: no independent vendor feed demonstrated; manual video audit remains a distinct QC method only, subject to lawful video access and evidence-retention rights.
+- Do not spend further cycles searching generic vendor lists. The public evidence now supports a finite qualification checklist. Next useful work requires either (a) an already-authorized rights-cleared sample, or (b) user's explicit authorization to approach providers for written terms. Until then, no provider is promoted and no data enters the commercial corpus.
