@@ -4,7 +4,7 @@
 
 This is a public-evidence shortlist for selecting one primary provider per competition/field group. It is not a source approval, procurement decision or ingestion authorization.
 
-The project uses exactly two sources per verified record: one rights-cleared primary source and one genuinely independent control source. A provider can be a primary candidate in one sport and a control candidate in another only if its actual collection chain and rights support that role. Never infer independence from different vendor names.
+The project uses one rights-cleared primary source for routine model inputs plus one genuinely independent control resource for scoped quality-control audits. The control resource is not automatically a second model-feature feed and is not silently merged into primary records. Its audit scope, sample denominator, fields checked and uncovered fields must be explicit. A provider can be a primary candidate in one sport and a control candidate in another only if its actual collection chain and rights support that role. Never infer independence from different vendor names.
 
 ## Comparative matrix
 
