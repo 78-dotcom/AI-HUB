@@ -227,9 +227,9 @@ BEGIN
     AND (item->>'url') ~ '^https://[^/]+'
     AND (
       lower(substring(item->>'url' FROM '^https://([^/:?#]+)')) =
-        lower(regexp_replace(substring(registry.base_url FROM '^https://([^/:?#]+)'), '^www\\.', ''))
+        lower(regexp_replace(substring(registry.base_url FROM '^https://([^/:?#]+)'), '^www[.]', ''))
       OR lower(substring(item->>'url' FROM '^https://([^/:?#]+)')) LIKE
-        '%.' || lower(regexp_replace(substring(registry.base_url FROM '^https://([^/:?#]+)'), '^www\\.', ''))
+        '%.' || lower(regexp_replace(substring(registry.base_url FROM '^https://([^/:?#]+)'), '^www[.]', ''))
     );
 
   IF v_matched <> v_total OR v_owner_count < 2 THEN
