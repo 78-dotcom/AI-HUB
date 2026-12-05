@@ -49,6 +49,14 @@ The football.json repository identifies its data as CC0 and says generated JSON 
 
 The public CC0 declaration is a strong reuse basis, but CC0 itself is made only to the extent the affirmer holds the relevant rights and disclaims warranties and responsibility for clearing third-party rights. The available repository-level evidence does not establish row-level provenance for every Bundesliga result. OpenFootball therefore remains **candidate / rights review pending**, not approved.
 
+A separate GitHub file-history check for
+`2025-26/1-bundesliga.txt` returned 19 commits, all attributed in the
+repository history to the same maintainer account (`geraldb`). That history
+shows file-level maintenance, not the original contributor/source for each
+match row. It therefore does not close the row-level provenance gap. Commit
+history reviewed:
+https://api.github.com/repos/openfootball/deutschland/commits?path=2025-26/1-bundesliga.txt&per_page=100
+
 ## Independence finding
 
 OpenLigaDB states that its match data is entered by its own registered users and is not imported from third-party databases. OpenFootball describes its own Football.TXT contribution repositories as the upstream source for its generated JSON. This supports treating the two projects as distinct upstream owner groups for this candidate comparison. It does not replace event-level provenance review.
