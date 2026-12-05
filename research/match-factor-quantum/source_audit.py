@@ -47,7 +47,7 @@ def _canonical_value(value: str) -> str:
     return json.dumps(parsed, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _rights_decision(
+def check_source_rights(
     source_name: str,
     rights_registry: dict[str, dict[str, Any]] | None,
 ) -> tuple[bool, str, list[str]]:
@@ -104,7 +104,7 @@ def audit_observations(
         owner_group = source_registry[source_name].strip()
         if not owner_group:
             raise ValueError(f"Empty ownership group for source: {source_name}")
-        rights_ok, rights_reason, rights_scopes = _rights_decision(source_name, rights_registry)
+        rights_ok, rights_reason, rights_scopes = check_source_rights(source_name, rights_registry)
         item = dict(row)
         item["source_name"] = source_name
         item["owner_group"] = owner_group
