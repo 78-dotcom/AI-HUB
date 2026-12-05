@@ -95,29 +95,70 @@ References:
 - https://volleyballapi.com/documentation
 - https://volleyballapi.com/terms
 
-## SportStatsAPI KHL — new commercial candidate, rights and coverage unresolved
+## SportStatsAPI — cross-sport commercial candidate, not approved
 
-SportStatsAPI advertises KHL fixtures, results, standings, live scores and match box-score endpoints. Its public KHL page shows the current 2026/27 season and advertises commercial use on paid plans. The hockey plan is advertised from $79/month; betting odds are a separate add-on. The page says the KHL season history currently starts 5 September 2026 and asks users to enquire about older seasons.
+### Contract and rights gate
 
-The public page has a material coverage inconsistency: its match section says box scores with team and player lines are included, while the teams/players section says player stats are not included at the Full data level. Resolve this before treating it as a deep-stat feed.
+The public terms state that paid-plan customers may display data in commercial products, build predictions/statistical models/AI-assisted applications, and keep historical factual records without a fixed deletion deadline, subject to law and third-party rights. Raw API feeds/answers may not be resold or redistributed; building a substantially equivalent sports-data API/database product is prohibited.
 
-The SportStatsAPI terms page is internally date-inconsistent: it says it was published 11 November 2026, but also refers to a version dated 11 December 2026, which is future relative to this audit date. The rights analysis below is provisional and must be confirmed against the version that would apply to the intended account. The page states that paid-plan customers may use data in commercial products, build predictions/statistical models/AI-assisted applications, and keep historical factual records without a fixed deletion deadline, subject to law and third-party rights. However:
-- the provider aggregates public sources, openly licensed datasets and commercial providers;
-- commercial supplier identities and agreements are confidential;
-- the standard plan does not include supplier agreements or sublicence certificates;
-- the provider expressly grants only rights it has and does not promise every field may be kept forever;
-- results/statistics may be corrected long after first publication;
-- only the current KHL season is publicly demonstrated; older KHL history is not established.
+Material caveat: the terms page says “Published 11 November 2026” but also says that this is a “version of 11 December 2026” and that it applies to new accounts at signup. 11 December is future relative to this audit date (5 December 2026). The applicable contract version is therefore unresolved and must be confirmed before account creation or use.
 
-This matters because KHL regulations identify exclusive rights to statistical databases created during Championship games as belonging to CHL LLC, and KHL site terms prohibit automated extraction without official permission. The SportStatsAPI public terms alone do not prove that the provider has the necessary KHL sublicence for our intended storage, modeling, betting decision-support and QC use.
+More importantly, SportStatsAPI says it aggregates public sources, openly licensed datasets and commercial providers; commercial supplier identities and agreements are confidential; a standard plan does not include supplier agreements or sublicence certificates; and the provider grants only rights it actually has. Its terms do not establish that every league/field is commercially sublicensed. The API does, however, document a useful per-answer source mechanism:
+- box-score/event responses expose `source_name`;
+- `meta.sources` lists source name, licence and required attribution;
+- a `licensed_only` plan is documented to reject a box score from a source not licensed for commercial use (`403 SOURCE_NOT_LICENSED`).
+
+This is a valuable technical safeguard, but it does not replace a field-level upstream owner/collector/correction map or a written confirmation that the selected paid plan covers Match-Factor's model training, backtesting, betting decision-support and QC comparison/retention. The terms also do not clearly settle disclosure of raw records to a separate independent QC provider.
+
+### Sport-by-sport coverage from current public documentation
+
+| Match-Factor direction | Advertised technical coverage | Important limitations / point-in-time findings |
+|---|---|---|
+| NHL | Box scores with skater/goalie lines; shots, hits, blocks, faceoffs, time on ice; event/play-by-play; injury reports with change history; odds add-on. | Coverage table says NHL box scores and play-by-play since Jan 2025, while the general API describes rich NHL play events. Event snapshots are read about every 2 minutes, but revision history starts only with release of the events endpoint; no pre-release history. `supplier_change` does not say whether a change is an official correction. Injury snapshots are read twice daily, but the public docs do not establish historical as-of reconstruction before collection. |
+| NBA | Box scores, player/team stats and play-by-play; injury endpoint; historical match lists and odds add-on. | The event/revision history endpoint is documented for basketball, but only from its release; no historical pre-release snapshots. Need confirm exact NBA history depth, injury change retention and upstream feed/correction path. |
+| KHL | Match history and paid box scores are advertised. Hockey coverage table lists KHL history from 22 Aug 2016 and box scores since Apr 2026. | The same provider's KHL landing page says history begins 5 Sep 2026 and its general hockey page describes plays, while the per-league coverage table says KHL has **no play-by-play**. Treat the per-league table as the conservative specification until provider resolves the contradictions. No KHL injury feed documented. |
+| Major football | Fixtures/results, league tables, player/team season and match stats, lineups/squads, suspensions, and odds add-on across supported competitions. | Need competition-by-competition coverage and source/licence checks. Current team/squad/coach fields are refreshed feeds, not proof of historical pre-match snapshots. The public docs do not establish a universal point-in-time history for lineups/injuries. |
+| Tennis | ATP/WTA/Challenger/ITF competitions; singles/doubles scores, draws, rankings, surface; match stats and point-by-point for top matches. | The tennis matches page lists history from 2016 for ATP/WTA/Challenger/ITF, but box scores and point-by-point only since Oct 2026. Most Challenger/ITF matches have scores only; stats/PBP are for top matches. Thus not a full historical 20-match deep-stat feed for every player/tour. Some coverage pages differ on live status; Challenger live has been marked “expected, not seen live yet” in the coverage table. |
+| NFL + NCAA football | Team/player box-score statistics and play-by-play for NFL and NCAA FBS; source metadata includes nflverse (CC BY 4.0) for NFL boxes and NCAA gap fills / official league sources. | NFLverse is an explicit upstream lineage and cannot be treated as independent QC against nflverse. NCAA source/licence may vary; docs explicitly identify NCAA.com terms as non-commercial for some rankings and say `licensed_only` blocks unlicensed source records. Each competition/field must be checked via `meta.sources`. |
+| Volleyball | 373–374 leagues listed, 291 with live scores. Paid box-score stats for a subset of 27 leagues; player and team DataVolley statistics include serve, reception, attack, block, libero, coach and set-by-set court positions. | No play-by-play/rally-by-rally feed is documented. Box scores are only for listed top leagues, finished matches, generally about 3 hours after start, and appear in the coverage table only since Oct 2026. The documentation identifies federation official DataVolley statistics, so this is not automatically independent from FIVB/federation/official scorer pipelines. |
+| MLB | Box scores, batting/pitching and play-by-play; historical past-game play records from Retrosheet are explicitly identified; current licensed feed for other matches. | Retrosheet past MLB play records must be tagged as Retrosheet lineage and retain its required notice; they cannot be treated as independent QC against Retrosheet. Event revision history for those imported historical plays is absent, and first-seen time is import time, not match time. |
+
+### Point-in-time and correction model
+
+The API OpenAPI description provides unusually useful technical detail:
+- NBA, NHL, MLB and NFL/NCAA FBS event snapshots are read about every two minutes while the league has a game on.
+- Event history is ordered by change time and records inserts, revisions, removals and returns. But history starts only with the release of that endpoint; it cannot recreate pre-release snapshots.
+- Match state history records changes to status, score and period scores. `supplier_change` means the data source changed a value; it does not establish that the change was an official league correction.
+- Historical MLB 2025 plays imported from Retrosheet have import-time `first_seen_at`, not event-time snapshots, and no event revisions/state changes.
+- Odds history is available as observed price changes, with both bookmaker change time and provider observation time; after 30 days only main markets/main lines are retained. Odds are a separate add-on.
+- Volleyball box scores are collected after matches and are not a pre-match snapshot. Tennis match stats/PBP coverage is restricted to top matches and began in Oct 2026.
 
 ### Disposition
 
-**Commercial technical candidate, not approved.** Before any account or paid plan, require written confirmation of KHL-specific sublicensing and permitted model/storage/QC rights, a source/collector/correction map for KHL fields, exact history availability, player-stat completeness and correction/version behavior. Do not treat SportStatsAPI as independent from Goalserve, Statorium or official KHL feeds until upstream lineage is established. No account, key or payment initiated.
+**Advance to written provider qualification and a controlled, no-cost technical sample only if the user later authorizes account creation. Do not approve or ingest now.** For any evaluation, require:
+1. confirmation of the applicable terms version and a paid-plan schedule expressly covering commercial model training/backtesting, betting analytics/decision-support, internal historical retention, QC comparison and audit retention;
+2. a `licensed_only` plan and per-record `meta.sources` / `source_name` capture, preserving licence and attribution exactly;
+3. a source/collector/upstream-owner/correction map by sport, competition and field, including whether final values converge on official league correction feeds;
+4. written confirmation of what may be shared with an independent QC provider and whether QC results/raw comparison records may be retained;
+5. exact KHL box-score/play coverage clarification, tennis event coverage and volleyball league-by-league player-stat coverage;
+6. an observed sample test of 20 completed matches per participant, field completeness, player identity linking, missing/null semantics, revisions and timestamps before any provider is qualified.
+
+Do not treat SportStatsAPI as independent from Goalserve, Statorium, official league/federation feeds, nflverse or Retrosheet until field-level lineage is demonstrated. No account, key, trial, payment or provider contact has been initiated.
 
 References:
-- https://sportstatsapi.com/coverage/hockey/russia/khl/
 - https://sportstatsapi.com/legal/terms/
+- https://sportstatsapi.com/hockey-api/
+- https://sportstatsapi.com/docs/coverage/hockey/
+- https://sportstatsapi.com/docs/openapi.json
+- https://sportstatsapi.com/coverage/hockey/russia/khl/
+- https://sportstatsapi.com/tennis-api/
+- https://sportstatsapi.com/docs/coverage/tennis/
+- https://sportstatsapi.com/docs/api/tennis-matches/
+- https://sportstatsapi.com/docs/api/tennis-matches-id-play-by-play/
+- https://sportstatsapi.com/docs/coverage/volleyball/
+- https://sportstatsapi.com/docs/api/volleyball-matches-id-stats/
+- https://sportstatsapi.com/docs/api/volleyball-matches/
+- https://sportstatsapi.com/developers/compare-sports-data-apis/
 - https://www.khl.ru/documents/KHL_legal_regulations_2021_eng.pdf
 - https://video.khl.ru/page/agreement/
 
