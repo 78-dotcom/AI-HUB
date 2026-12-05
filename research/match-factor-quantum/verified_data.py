@@ -140,6 +140,8 @@ def _load_rpc_rows(
     if not 1 <= page_size <= 1000:
         raise ValueError("page_size must be between 1 and 1000")
     selected_keys = _normalize_entity_keys(entity_keys)
+    if rpc_name == PARTICIPANT_RPC and as_of_utc is None:
+        raise ValueError("as_of_utc is required for point-in-time participant history.")
 
     base_url, key = _credentials()
     endpoint = f"{base_url}/rest/v1/rpc/{rpc_name}"
