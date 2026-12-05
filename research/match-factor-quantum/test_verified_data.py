@@ -120,13 +120,14 @@ class VerifiedDataTests(unittest.TestCase):
             )])
         with patch.object(verified_data.urllib.request, "urlopen", fake_open):
             rows = verified_data.load_verified_score_history(
-                "FOOTBALL", "2026-12-03", entity_keys=["FOOTBALL:TEAM:A"]
+                "FOOTBALL", "2026-12-03", entity_keys=["FOOTBALL:TEAM:A"], as_of_utc="2026-12-03T19:00:00Z"
             )
         self.assertEqual(len(rows), 1)
         self.assertIn("/rpc/mfq_verified_score_history", seen["url"])
         self.assertEqual(seen["body"], {
             "p_sport": "FOOTBALL",
             "p_before_date": "2026-12-03",
+            "p_as_of_utc": "2026-12-03T19:00:00+00:00",
             "p_entity_keys": ["FOOTBALL:TEAM:A"],
         })
 
