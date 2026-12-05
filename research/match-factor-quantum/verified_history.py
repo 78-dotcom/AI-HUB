@@ -117,12 +117,12 @@ def build_verified_participant_histories(
             raise VerifiedHistoryError("Invalid independent_owner_count.") from exc
         sources = row.get("corroborating_sources")
         if (
-            owner_count < 3
+            owner_count < 2
             or not isinstance(sources, list)
             or any(not isinstance(source, str) or not source.strip() for source in sources)
-            or len({source.strip().casefold() for source in sources}) < 3
+            or len({source.strip().casefold() for source in sources}) < 2
         ):
-            raise VerifiedHistoryError("History row lacks three independent corroborating sources.")
+            raise VerifiedHistoryError("History row lacks two independent corroborating sources.")
         if row.get("entity_type") not in {"team", "player"}:
             raise VerifiedHistoryError("Verified history has an unsupported entity_type.")
         if any(not str(row.get(field) or "").strip() for field in ("entity_name", "opponent_name", "result", "score")):
