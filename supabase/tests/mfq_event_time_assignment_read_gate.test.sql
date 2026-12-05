@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(19);
+SELECT extensions.plan(22);
 
 -- Bypass assignment-validation triggers and foreign keys only for deterministic
 -- helper-predicate fixtures. The production trigger behavior is covered by the
@@ -201,6 +201,28 @@ SELECT extensions.is(
   has_table_privilege('service_role','mfq.verified_score_history_pre_assignment_gate','SELECT'),
   false,
   'renamed legacy score-history view is not directly readable by service_role'
+);
+
+SELECT extensions.is(
+  has_table_privilege('service_role','mfq.verified_entity_match_history_pre_assignment_gate','SELECT'),
+  false,
+  'renamed pre-gate participant-history view is not directly readable by service_role'
+);
+
+SELECT extensions.is(
+  has_table_privilege('service_role','mfq.verified_research_facts_pre_assignment_gate','SELECT'),
+  false,
+  'renamed pre-gate event-facts view is not directly readable by service_role'
+);
+
+SELECT extensions.ok(
+  EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'mfq.predictions'::regclass
+      AND tgname = 'trg_mfq_archive_assigned_primary_qc'
+      AND NOT tgisinternal
+  ),
+  'archive insert trigger enforces Primary and independent Control assignments'
 );
 
 SELECT extensions.ok(
