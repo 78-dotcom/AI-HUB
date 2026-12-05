@@ -52,7 +52,7 @@ JOIN LATERAL (
     AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
     AND a.unresolved_material_discrepancies = 0
     AND a.checked_at_utc <= clock_timestamp()
-    AND a.expires_at_utc > clock_timestamp()
+    -- expiry is checked after selecting the latest applicable audit
   ORDER BY a.checked_at_utc DESC
   LIMIT 1
 ) q ON true
@@ -60,7 +60,8 @@ WHERE NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(h.canonical_entity_key), '') IS NOT NULL
   AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,h.sport,h.competition,'participant_history','primary',h.match_date::timestamp AT TIME ZONE 'UTC')
   AND q.status = 'pass'
-  AND q.unresolved_material_discrepancies = 0;
+  AND q.unresolved_material_discrepancies = 0
+  AND q.expires_at_utc > clock_timestamp();
 
 CREATE OR REPLACE VIEW mfq.verified_research_facts
 WITH (security_invoker = true)
@@ -113,7 +114,7 @@ JOIN LATERAL (
     -- status is checked after selecting the latest applicable audit
     AND a.unresolved_material_discrepancies = 0
     AND a.checked_at_utc <= clock_timestamp()
-    AND a.expires_at_utc > clock_timestamp()
+    -- expiry is checked after selecting the latest applicable audit
   ORDER BY a.checked_at_utc DESC
   LIMIT 1
 ) q ON true
@@ -193,7 +194,7 @@ JOIN LATERAL (
     AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
     AND a.unresolved_material_discrepancies = 0
     AND a.checked_at_utc <= clock_timestamp()
-    AND a.expires_at_utc > clock_timestamp()
+    -- expiry is checked after selecting the latest applicable audit
   ORDER BY a.checked_at_utc DESC
   LIMIT 1
 ) q ON true
@@ -202,6 +203,7 @@ WHERE NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
   AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,o.sport,o.competition,'event_facts','primary',o.observed_at_utc)
   AND q.status = 'pass'
   AND q.unresolved_material_discrepancies = 0
+  AND q.expires_at_utc > clock_timestamp()
   AND NOT EXISTS (
     SELECT 1
     FROM mfq.research_observations other_o
@@ -289,7 +291,7 @@ BEGIN
       AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
       AND a.unresolved_material_discrepancies = 0
       AND a.checked_at_utc <= p_as_of_utc
-      AND a.expires_at_utc > p_as_of_utc
+      -- expiry is checked after selecting the latest applicable audit
     ORDER BY a.checked_at_utc DESC
     LIMIT 1
   ) q ON true
@@ -297,6 +299,7 @@ BEGIN
     AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,h.sport,h.competition,'participant_history','primary',h.match_date::timestamp AT TIME ZONE 'UTC')
     AND q.status = 'pass'
     AND q.unresolved_material_discrepancies = 0
+    AND q.expires_at_utc > p_as_of_utc
     AND h.match_date < p_before_date
     AND h.collected_at_utc < (p_before_date::timestamp AT TIME ZONE 'UTC')
     AND NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
@@ -381,7 +384,7 @@ BEGIN
       AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
       AND a.unresolved_material_discrepancies = 0
       AND a.checked_at_utc <= p_before_utc
-      AND a.expires_at_utc > p_before_utc
+      -- expiry is checked after selecting the latest applicable audit
     ORDER BY a.checked_at_utc DESC
     LIMIT 1
   ) q ON true
@@ -389,6 +392,7 @@ BEGIN
     AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,o.sport,o.competition,'event_facts','primary',o.observed_at_utc)
     AND q.status = 'pass'
     AND q.unresolved_material_discrepancies = 0
+    AND q.expires_at_utc > p_before_utc
     AND o.canonical_event_key = p_canonical_event_key
     AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
     AND o.observed_at_utc < p_before_utc
