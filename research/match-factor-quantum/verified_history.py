@@ -93,8 +93,11 @@ def build_verified_participant_histories(
             "sport", "competition", "match_date", "match_id", "entity_type", "entity_name",
             "opponent_name", "result", "score", "stats", "lineup_context",
             "latest_collected_at_utc", "canonical_event_key",
-            "canonical_entity_key", "independent_owner_count",
-            "corroborating_sources",
+            "canonical_entity_key", "primary_source_id", "primary_upstream_owner_id",
+            "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
+            "control_rights_approved", "qc_audit_id", "qc_status", "qc_checked_at_utc",
+            "qc_expires_at_utc", "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count",
+            "qc_discrepancy_count",
         }
         missing = required_fields - set(row)
         if missing:
@@ -112,17 +115,11 @@ def build_verified_participant_histories(
         if not entity_key or not event_key:
             raise VerifiedHistoryError("Canonical event/entity keys are mandatory.")
         try:
-            owner_count = int(row.get("independent_owner_count", 0))
-        except (TypeError, ValueError) as exc:
-            raise VerifiedHistoryError("Invalid independent_owner_count.") from exc
-        sources = row.get("corroborating_sources")
-        if (
-            owner_count < 2
-            or not isinstance(sources, list)
-            or any(not isinstance(source, str) or not source.strip() for source in sources)
-            or len({source.strip().casefold() for source in sources}) < 2
-        ):
-            raise VerifiedHistoryError("History row lacks two independent corroborating sources.")
+            _load_verified_data_adapter()._validate_primary_control(row)
+        except Exception as exc:
+            raise VerifiedHistoryError(
+                "History row lacks rights-cleared primary provenance or valid independent QC."
+            ) from exc
         if row.get("entity_type") not in {"team", "player"}:
             raise VerifiedHistoryError("Verified history has an unsupported entity_type.")
         if any(not str(row.get(field) or "").strip() for field in ("entity_name", "opponent_name", "result", "score")):
@@ -219,9 +216,9 @@ def build_verified_participant_histories(
         "before_date": cutoff.isoformat(),
         "lookback": n,
         "participants": participants,
-        "source_policy": "At least two genuinely independent upstream owner groups; verified Supabase facts only.",
+        "source_policy": "Rights-approved primary-source facts with current independent QC; verified Supabase facts only.",
         "leakage_guard": "Only completed verified rows strictly earlier than before_date and collected before the target date are accepted.",
-        "model_scope": "Two-owner detailed participant rows only; prediction readiness additionally requires 20 fresh matches with sport-specific normalized statistics. Score-only rows are never substituted.",
+        "model_scope": "Primary-source detailed participant rows with current independent QC only; prediction readiness additionally requires 20 fresh matches with sport-specific normalized statistics. Score-only rows are never substituted.",
     }
 
 
@@ -243,11 +240,14 @@ def load_verified_participant_histories(
     entity_keys: Iterable[str],
     *,
     n: int = 20,
+    as_of_utc: str | None = None,
 ) -> dict[str, Any]:
-    """Load verified Supabase rows and build independent participant samples."""
+    """Load primary-source rows with an as-of QC audit and build participant samples."""
+    if as_of_utc is None:
+        raise ValueError("as_of_utc is required for point-in-time participant histories.")
     selected_keys = list(dict.fromkeys(str(key).strip() for key in entity_keys))
     if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
         raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
     adapter = _load_verified_data_adapter()
-    rows = adapter.load_verified_history(sport, before_date, entity_keys=selected_keys)
+    rows = adapter.load_verified_history(sport, before_date, entity_keys=selected_keys, as_of_utc=as_of_utc)
     return build_verified_participant_histories(rows, sport, before_date, selected_keys, n=n)

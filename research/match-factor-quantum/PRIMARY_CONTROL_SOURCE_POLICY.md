@@ -1,0 +1,84 @@
+# Match-Factor — primary source + control source policy
+
+Status: implementation contract for the isolated branch `mfq/primary-control-source-gate`.
+This document does not change production code, apply Supabase migrations, or authorize data collection.
+
+## Decision
+
+Match-Factor uses one approved **primary source** for routine ingestion and one genuinely independent **control source** for quality assurance. The control source is not a second mandatory feed for every historical row. It is used for scheduled representative checks, targeted rechecks of material fields, and discrepancy resolution. Mirrors, resellers, and feeds with the same upstream owner do not qualify as independent controls.
+
+This replaces the previous rule that every individual fact, match-history row, target-event fact, and archived prediction must be supported by two independent upstream owners.
+
+## Roles and evidence
+
+### Primary source
+
+A primary source may supply routine model inputs only when an authorized human rights review explicitly approves the actual collection method and all required uses: collection, storage, model training, prediction generation, public output, and commercial use. Approval must cover the exact fields, competitions, historical/live coverage, retention, and product context.
+
+Every ingested row must retain its primary `source_id`, upstream owner, provider event/entity identifiers, canonical keys, observation time, collection time, and immutable raw-payload reference or hash where storage is permitted. A single primary observation is provenance-traceable; it must not be labelled "independently corroborated".
+
+### Control source
+
+The control source must have a different, genuinely independent upstream owner from the primary source. Its rights review must explicitly cover the planned collection and quality-validation use. Do not persist its raw payload unless storage is separately approved.
+
+Control checks record metadata rather than silently merging values into the primary feed:
+- primary source and control source IDs / upstream owner IDs;
+- sport, competition, field group, canonical event/entity key and sample window;
+- checked timestamp and policy version;
+- number checked, number matched, discrepancy count/rate;
+- outcome: `pass`, `warning`, `fail`, or `expired`;
+- discrepancy references and resolution status.
+
+A failed or expired control check blocks the affected primary source, sport/competition, field group, or time window according to the configured scope. It must not rewrite the original primary observation. Material disagreements are quarantined for review.
+
+## Prediction eligibility
+
+A primary record is eligible only if:
+1. its primary source is rights-approved for every use required by the prediction pipeline;
+2. its provenance, canonical identity, timestamps, schema, and sport-specific field validation pass;
+3. the relevant primary-source quality-control status is current and passing;
+4. no unresolved material discrepancy affects the record or required field;
+5. all event-specific pre-match requirements are satisfied before kickoff.
+
+A control source is evidence for the quality of the primary feed; it is not automatically a model feature source. If a control observation is needed as a direct model input, that source must separately be approved as a primary/feature source for the corresponding uses.
+
+Critical event facts (for example, confirmed NHL starting goalie, NBA starting lineup, tennis player status) retain their own event-specific confirmation rules. A general source-quality audit does not replace a required pre-event confirmation.
+
+## Audit cadence
+
+The cadence and sample size must be configurable by sport, competition, field criticality, and source volatility. At minimum:
+- run an initial qualification sample before enabling a primary source;
+- run recurring representative checks;
+- run targeted checks after provider schema changes, unusual values, sharp feed changes, or material source discrepancies;
+- expire control status when the configured review window elapses;
+- increase checking or suspend the affected scope when discrepancies exceed its predeclared tolerance.
+
+Do not invent a universal pass-rate threshold. Set and document thresholds per field group after a measured pilot. Keep the raw audit denominators so rates are reproducible.
+
+## Required implementation changes
+
+1. Introduce explicit primary/control roles in the source registry; reject a control source whose upstream owner matches the primary source owner.
+2. Add an append-only quality-control audit ledger and a rights scope for control/quality validation. Human rights review remains mandatory; migrations must never create approvals.
+3. Change verified views/RPCs to expose the primary observation and its current quality-control state. Remove per-row `independent_owner_count >= 2` as the universal eligibility predicate.
+4. Update `verified_data.py`, `verified_history.py`, and `prediction_gate.py` to validate primary provenance plus current passing control status, rather than requiring two corroborating owners on every row.
+5. Keep strict point-in-time rules, canonical identity checks, complete last-20 samples, sport-specific statistics, and event-specific pre-kickoff checks unchanged.
+6. Update the archive contract so a prediction snapshot records the actual primary data sources and the relevant control-audit IDs/policy version. Do not require two sources in every prediction payload merely to satisfy the old rule.
+7. Rewrite tests to prove: one approved primary plus current passing independent control can pass; same-owner/mirror controls fail; missing, stale, failed, or rights-unapproved control blocks; primary rights failure blocks; post-kickoff data blocks; raw/unverified fallback remains impossible.
+8. Preserve the old records and migrations for auditability. Implement through new forward-only migrations; do not edit already-applied migration history or apply changes to live Supabase during code work.
+
+## Rollout gates
+
+- No source is enabled until an authorized reviewer records the required rights decisions.
+- No primary/control pair is accepted until upstream-owner independence is evidenced.
+- No source is promoted based on a passing unit test alone; a real sample audit and documented quality report are required.
+- Run all repository tests and CI on the isolated branch.
+- Keep PR draft and live betting disabled until source rights, real data coverage, calibration, walk-forward backtesting, and paper-trading gates pass.
+
+
+## QC pass criteria recorded in the audit ledger
+
+Each audit policy version must declare two scope-specific values:
+- `min_sample_size`: the minimum number of records required for that sport, competition, field group, and source scope;
+- `max_discrepancy_rate`: the maximum permitted discrepancy fraction for that same scope.
+
+A QC audit may be marked `pass` only when the observed sample meets the configured minimum, its discrepancy rate is at or below the configured maximum, and unresolved material discrepancies equal zero. The database and Python prediction gate both enforce these conditions. Threshold values are not hard-coded globally; they must be justified by the measured pilot and retained with the immutable audit record.

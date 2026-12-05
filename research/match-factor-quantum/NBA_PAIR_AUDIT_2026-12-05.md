@@ -102,3 +102,14 @@ Do not infer missing values as zero. Distinguish DNP, inactive, suspended, injur
 ## Final status
 
 **NBA: no approved pair. No data admitted. No imports run. No rights decision entered.** This is a research assessment of published materials, not legal advice or a formal rights approval.
+
+
+## Architecture update — primary source plus independent QC control
+
+This audit was originally written under the earlier rule requiring two independent owners for every verified fact. Match-Factor's current proposed architecture is now **one rights-approved primary source plus a separate independent control source used for scoped QC audits**. Accordingly, the earlier pair tables and "no pair admitted" conclusions are historical candidate assessments, not the current ingestion contract.
+
+Do not infer that any provider in this audit is now approved. Re-evaluate each candidate for its role:
+- primary feed: exact rights for collection, storage, model training, prediction generation, derived commercial outputs and retention;
+- control feed: independent upstream provenance for the audited fields, plus rights to perform QC comparison and retain audit evidence.
+
+Use `INDEPENDENT_QC_CONTROL_CANDIDATES_2026-12-05.md` and `SPORTSDATAIO_PROVIDER_QUALIFICATION_2026-12-05.md` for the current candidate assessment. All sources remain fail-closed pending written rights review, field-level provenance, feed-depth validation and human approval.

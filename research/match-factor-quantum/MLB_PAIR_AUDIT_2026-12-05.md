@@ -69,3 +69,14 @@ Status: **not eligible for the current commercial Match-Factor training/backtest
 - No raw MLB facts may enter verified features, backtests or forecasts until two independent owners are cleared and agree on the same event/fact.
 - Retrosheet's published historical data is not to be silently extended into the 2026 season; missing coverage remains missing.
 - MLB's 1,528 existing raw history rows with no canonical event keys remain quarantined from the verified path pending doubleheader-safe identity reconciliation.
+
+
+## Architecture update — primary source plus independent QC control
+
+This audit was originally written under the earlier rule requiring two independent owners for every verified fact. Match-Factor's current proposed architecture is now **one rights-approved primary source plus a separate independent control source used for scoped QC audits**. Accordingly, the earlier pair tables and "no pair admitted" conclusions are historical candidate assessments, not the current ingestion contract.
+
+Do not infer that any provider in this audit is now approved. Re-evaluate each candidate for its role:
+- primary feed: exact rights for collection, storage, model training, prediction generation, derived commercial outputs and retention;
+- control feed: independent upstream provenance for the audited fields, plus rights to perform QC comparison and retain audit evidence.
+
+Use `INDEPENDENT_QC_CONTROL_CANDIDATES_2026-12-05.md` and `SPORTSDATAIO_PROVIDER_QUALIFICATION_2026-12-05.md` for the current candidate assessment. All sources remain fail-closed pending written rights review, field-level provenance, feed-depth validation and human approval.

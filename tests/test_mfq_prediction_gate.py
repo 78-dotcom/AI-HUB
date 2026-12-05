@@ -19,8 +19,22 @@ def ready_history(keys):
                 "ready_for_prediction": True,
                 "missing_model_stats": [],
                 "last_games": [
-                    {"canonical_entity_key": key, "independent_owner_count": 2,
-                     "corroborating_sources": ["feed-a", "feed-b"]}
+                    {"canonical_entity_key": key, "primary_source_id": "primary-uuid",
+                     "primary_upstream_owner_id": "owner-primary",
+                     "primary_rights_approved": True,
+                     "control_source_id": "control-uuid",
+                     "control_upstream_owner_id": "owner-control",
+                     "control_rights_approved": True,
+                     "qc_audit_id": "audit-uuid",
+                     "qc_status": "pass",
+                     "qc_checked_at_utc": "2026-12-10T12:00:00Z",
+                     "qc_expires_at_utc": "2026-12-11T12:00:00Z",
+                     "qc_policy_version": "qc-v1",
+        "qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": 0.03},
+                     "qc_sample_size": 100,
+                     "qc_match_count": 98,
+                     "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,}
                     for _ in range(20)
                 ],
             }
@@ -38,9 +52,22 @@ def ready_target_facts(fact_types=None, **changes):
             "canonical_event_key": "NBA:2026-12-10:ALPHA:BETA",
             "fact_type": fact_type,
             "fact_value": {"status": "verified"},
-            "independent_owner_count": 2,
-            "corroborating_sources": ["provider-a", "provider-b"],
-            "corroborating_source_ids": ["source-a", "source-b"],
+            "primary_source_id": "primary-uuid",
+                     "primary_upstream_owner_id": "owner-primary",
+                     "primary_rights_approved": True,
+                     "control_source_id": "control-uuid",
+                     "control_upstream_owner_id": "owner-control",
+                     "control_rights_approved": True,
+                     "qc_audit_id": "audit-uuid",
+                     "qc_status": "pass",
+                     "qc_checked_at_utc": "2026-12-10T12:00:00Z",
+                     "qc_expires_at_utc": "2026-12-11T12:00:00Z",
+                     "qc_policy_version": "qc-v1",
+        "qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": 0.03},
+                     "qc_sample_size": 100,
+                     "qc_match_count": 98,
+                     "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
             "latest_observed_at_utc": "2026-12-10T17:00:00Z",
         }
         row.update(changes)
@@ -54,7 +81,7 @@ class PredictionGateTests(unittest.TestCase):
         self.engine = Mock(return_value={"probability": 0.61})
 
     def call_gate(self, **changes):
-        history_loader = changes.pop("history_loader", lambda sport, before, keys: ready_history(keys))
+        history_loader = changes.pop("history_loader", lambda sport, before, keys, as_of: ready_history(keys))
         facts_loader = changes.pop("facts_loader", lambda sport, event, before, types: ready_target_facts(types))
         args = {
             "sport": "NBA",
@@ -84,11 +111,11 @@ class PredictionGateTests(unittest.TestCase):
         self.assertEqual(result["status"], "blocked")
         self.assertIn("starting_lineup", result["missing_target_facts"])
 
-    def test_single_owner_or_post_kickoff_target_fact_blocks_engine(self):
-        def one_owner(sport, event, before, types):
-            return ready_target_facts(types, independent_owner_count=1)
+    def test_same_owner_control_or_post_kickoff_fact_blocks_engine(self):
+        def same_owner(sport, event, before, types):
+            return ready_target_facts(types, control_upstream_owner_id="owner-primary")
         with self.assertRaises(gate.PredictionBlocked):
-            self.call_gate(facts_loader=one_owner)
+            self.call_gate(facts_loader=same_owner)
         self.engine.assert_not_called()
 
         def late_fact(sport, event, before, types):
@@ -97,15 +124,15 @@ class PredictionGateTests(unittest.TestCase):
             self.call_gate(facts_loader=late_fact)
         self.engine.assert_not_called()
 
-    def test_missing_target_source_ids_blocks_engine(self):
-        def no_source_ids(sport, event, before, types):
-            return ready_target_facts(types, corroborating_source_ids=["source-a"])
+    def test_missing_qc_audit_blocks_engine(self):
+        def no_audit(sport, event, before, types):
+            return ready_target_facts(types, qc_audit_id="")
         with self.assertRaises(gate.PredictionBlocked):
-            self.call_gate(facts_loader=no_source_ids)
+            self.call_gate(facts_loader=no_audit)
         self.engine.assert_not_called()
 
     def test_incomplete_participant_sample_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             value = ready_history(keys)
             value["participants"][keys[1]]["sample_size"] = 19
             return value
@@ -115,7 +142,7 @@ class PredictionGateTests(unittest.TestCase):
                       result["blocked_participants"][self.keys[1]])
 
     def test_missing_sport_specific_stats_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             value = ready_history(keys)
             value["participants"][keys[0]]["model_ready"] = False
             value["participants"][keys[0]]["ready_for_prediction"] = False
@@ -127,7 +154,7 @@ class PredictionGateTests(unittest.TestCase):
                       result["blocked_participants"][self.keys[0]])
 
     def test_stale_history_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             value = ready_history(keys)
             value["participants"][keys[0]]["history_stale"] = True
             return value
@@ -143,7 +170,7 @@ class PredictionGateTests(unittest.TestCase):
         self.engine.assert_not_called()
 
     def test_missing_participant_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             return {"participants": {keys[0]: ready_history([keys[0]])["participants"][keys[0]]}}
         result = self.call_gate(history_loader=loader)
         self.engine.assert_not_called()
