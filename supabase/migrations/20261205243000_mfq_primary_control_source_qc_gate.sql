@@ -989,9 +989,3 @@ DROP TRIGGER IF EXISTS trg_mfq_archive_primary_qc_sources ON mfq.predictions;
 CREATE TRIGGER trg_mfq_archive_primary_qc_sources
 BEFORE INSERT ON mfq.predictions
 FOR EACH ROW EXECUTE FUNCTION mfq.validate_prediction_archive_sources();
-
-    AND (threshold_policy->>'min_sample_size')::numeric <= 2147483647
-    AND threshold_policy ? 'max_discrepancy_rate'
-    AND jsonb_typeof(threshold_policy->'max_discrepancy_rate') = 'number'
-    AND (threshold_policy->>'max_discrepancy_rate')::numeric BETWEEN 0 AND 1
-  ),
