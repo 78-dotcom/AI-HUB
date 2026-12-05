@@ -95,13 +95,14 @@ def validate_primary_control_provenance(
     threshold_policy = row["qc_threshold_policy"]
     if not isinstance(threshold_policy, dict):
         raise SourceQualityError("QC threshold policy must be an object.")
-    try:
-        minimum_sample = int(threshold_policy["min_sample_size"])
-        maximum_discrepancy_rate = float(threshold_policy["max_discrepancy_rate"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise SourceQualityError("QC threshold policy requires min_sample_size and max_discrepancy_rate.") from exc
-    if isinstance(threshold_policy.get("min_sample_size"), bool) or minimum_sample <= 0:
+    raw_minimum_sample = threshold_policy.get("min_sample_size")
+    raw_maximum_rate = threshold_policy.get("max_discrepancy_rate")
+    if isinstance(raw_minimum_sample, bool) or not isinstance(raw_minimum_sample, int) or raw_minimum_sample <= 0:
         raise SourceQualityError("QC minimum sample size must be a positive integer.")
+    if isinstance(raw_maximum_rate, bool) or not isinstance(raw_maximum_rate, (int, float)):
+        raise SourceQualityError("QC maximum discrepancy rate must be numeric.")
+    minimum_sample = raw_minimum_sample
+    maximum_discrepancy_rate = float(raw_maximum_rate)
     if not 0 <= maximum_discrepancy_rate <= 1:
         raise SourceQualityError("QC maximum discrepancy rate must be between zero and one.")
 
