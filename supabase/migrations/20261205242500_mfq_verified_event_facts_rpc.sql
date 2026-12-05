@@ -16,10 +16,10 @@ SELECT
   min(o.fact_value::text)::jsonb AS fact_value,
   count(DISTINCT s.upstream_owner_id) AS independent_owner_count,
   array_agg(DISTINCT s.source_name ORDER BY s.source_name) AS corroborating_sources,
-  array_agg(DISTINCT s.source_id ORDER BY s.source_id) AS corroborating_source_ids,
   max(o.observed_at_utc) AS latest_observed_at_utc,
   min(o.canonical_event_key) AS canonical_event_key,
-  min(o.canonical_fact_key) AS canonical_fact_key
+  min(o.canonical_fact_key) AS canonical_fact_key,
+  array_agg(DISTINCT s.source_id ORDER BY s.source_id) AS corroborating_source_ids
 FROM mfq.research_observations o
 JOIN mfq.prediction_eligible_sources s ON s.source_id = o.source_id
 WHERE s.enabled IS TRUE
