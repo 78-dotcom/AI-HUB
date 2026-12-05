@@ -1,0 +1,52 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = ROOT / "supabase" / "migrations" / "20261205244000_mfq_scoped_source_role_assignments.sql"
+
+
+class ScopedSourceRoleAssignmentTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
+
+    def test_assignment_registry_is_append_only_and_private(self):
+        self.assertIn("create table if not exists mfq.source_role_assignments", self.sql)
+        self.assertIn("before update or delete on mfq.source_role_assignments", self.sql)
+        self.assertIn("enable row level security", self.sql)
+        self.assertIn("revoke all on table mfq.source_role_assignments from public, anon, authenticated", self.sql)
+
+    def test_only_one_primary_or_control_can_occupy_overlapping_scope(self):
+        self.assertIn("pg_advisory_xact_lock", self.sql)
+        self.assertIn("tstzrange(a.valid_from_utc, a.valid_to_utc, '[)')", self.sql)
+        self.assertIn("only one primary and one control are allowed per scope", self.sql)
+        self.assertIn("a.competition_scope = '*'", self.sql)
+
+    def test_primary_and_control_require_separate_upstream_owners_and_rights(self):
+        self.assertIn("a.upstream_owner_id = new.upstream_owner_id", self.sql)
+        self.assertIn("a.assignment_role <> new.assignment_role", self.sql)
+        self.assertIn("full prediction-use rights", self.sql)
+        self.assertIn("quality-validation rights", self.sql)
+
+    def test_feature_ingestion_is_limited_to_assigned_primary(self):
+        self.assertIn("mfq.assert_assigned_primary_source()", self.sql)
+        self.assertIn("before insert on mfq.entity_match_history", self.sql)
+        self.assertIn("before insert on mfq.research_observations", self.sql)
+        self.assertIn("feature ingestion blocked", self.sql)
+
+    def test_qc_audit_requires_both_assignments_for_entire_scope(self):
+        self.assertIn("mfq.assert_assigned_sources_for_qc_audit()", self.sql)
+        self.assertIn("before insert on mfq.source_quality_audits", self.sql)
+        self.assertIn("complete audit scope", self.sql)
+        self.assertIn("assignment_role = 'primary'", self.sql)
+        self.assertIn("assignment_role = 'control'", self.sql)
+
+    def test_no_source_is_promoted_or_approved_by_migration(self):
+        self.assertNotIn("update mfq.research_sources", self.sql)
+        self.assertNotIn("insert into mfq.source_rights_reviews", self.sql)
+        self.assertNotIn("insert into mfq.source_role_assignments", self.sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
