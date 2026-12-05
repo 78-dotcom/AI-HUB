@@ -1,7 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 MODULE = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum" / "prediction_gate.py"
 SPEC = importlib.util.spec_from_file_location("mfq_prediction_gate", MODULE)
@@ -38,6 +38,7 @@ class PredictionGateTests(unittest.TestCase):
         self.engine = Mock(return_value={"probability": 0.61})
 
     def call_gate(self, **changes):
+        loader = changes.pop("history_loader", lambda sport, before, keys: ready_history(keys))
         args = {
             "sport": "NBA",
             "market": "moneyline",
@@ -45,10 +46,10 @@ class PredictionGateTests(unittest.TestCase):
             "entity_keys": self.keys,
             "pre_event_checks": self.checks,
             "engine": self.engine,
-            "history_loader": lambda sport, before, keys, n: ready_history(keys),
         }
         args.update(changes)
-        return gate.run_verified_prediction(**args)
+        with patch.object(gate, "_load_verified_histories", side_effect=loader):
+            return gate.run_verified_prediction(**args)
 
     def test_calls_engine_only_after_every_gate_passes(self):
         result = self.call_gate()
@@ -83,7 +84,7 @@ class PredictionGateTests(unittest.TestCase):
         self.assertIn("injuries", result["missing_pre_event_checks"])
 
     def test_incomplete_participant_sample_blocks_engine(self):
-        def loader(sport, before, keys, n):
+        def loader(sport, before, keys):
             value = ready_history(keys)
             value["participants"][keys[1]]["sample_size"] = 19
             return value
