@@ -60,12 +60,13 @@ A control audit must record its own source, owner, scope, sample size, discrepan
 
 ## Priority order for next qualification work
 
-1. **SportsDataIO** — request the exact per-competition feed matrix and field-level upstream map. Deep feeds are documented for NHL/NBA/MLB and selected NFL/CFB/football/tennis products, but KHL and volleyball depth is not established; CFB has no lineup/depth-chart feed. Confirm commercial model/betting/retention rights in the actual order form.
-2. **CFBD** — map NCAA football feed lineage and determine whether its event facts are independent from the proposed SportsDataIO NCAA feed.
-3. **Retrosheet** — define the exact MLB historical event fields and attribution implementation for a possible historical QC sample.
-4. **MySportsFeeds** — obtain the API data licence and feed-level collection/provenance schedule for NHL/NBA/NFL/MLB.
-5. **Statorium** — obtain written model/betting/retention rights and exact KHL/volleyball/football competition coverage.
-6. **Tennis** — obtain event/field provenance and rights schedules for SportsDataIO, Sportradar and TennisData.App; separate ATP, WTA, Challenger, WTA 125 and ITF coverage.
+1. **Goalserve** — newly elevated broad-coverage primary candidate. Public matrices list NHL, NBA, KHL, major football, tennis, NFL/NCAA and MLB; dedicated volleyball product confirms fixtures, scores, odds and standings. Its own FAQ says sourcing includes stadium/TV reporting, collection and data exchange, so field-level upstream maps are mandatory. The public 2020 terms do not establish Match-Factor's full model/betting/retention/QC rights. See `GOALSERVE_PROVIDER_QUALIFICATION_2026-12-05.md`.
+2. **SportsDataIO** — strong commercial primary candidate where deep feeds are documented (NHL/NBA/MLB and selected NFL/CFB/football/tennis products). KHL and volleyball depth remain unproven in its detailed feed docs; CFB has no lineup/depth-chart feed. Confirm exact feeds, field-level upstream and post-termination retention in the order form.
+3. **CFBD** — map NCAA football feed lineage and determine whether its event facts are independent from the proposed SportsDataIO/Goalserve NCAA feed. Its current terms are commercially useful but do not guarantee field-level provenance or completeness.
+4. **Retrosheet** — define exact MLB historical event fields and attribution implementation for a possible historical QC sample; not a current/live feed.
+5. **MySportsFeeds** — obtain the API data licence and field-level collection/provenance schedule for NHL/NBA/NFL/MLB. Its own-collection claim is promising but does not settle API rights.
+6. **Statorium** — obtain written model/betting/retention rights and exact KHL/volleyball/football competition coverage.
+7. **Tennis** — obtain event/field provenance and rights schedules for SportsDataIO, Sportradar and TennisData.App; separate ATP, WTA, Challenger, WTA 125 and ITF coverage. Sportradar's current tier matrix documents ATP Challenger at Tier 2, while ITF point-by-point is explicitly only through 2024 and WTA 125 is lower-depth Tier 6.
 
 ## Safety / decision record
 
