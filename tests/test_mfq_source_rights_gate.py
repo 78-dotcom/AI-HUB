@@ -57,6 +57,10 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
             "football-data.co.uk historical results and odds",
             "tennismylife match database",
             "volleyball api free results feed",
+            "livescores football results archive",
+            "nba official injury report",
+            "nba.com game recaps",
+            "nba.com stats",
         ):
             with self.subTest(source=source):
                 self.assertIn(source, self.restrictions_sql)
