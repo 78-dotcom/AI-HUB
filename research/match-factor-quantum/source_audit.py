@@ -46,8 +46,8 @@ def audit_observations(
     minimum_sources: int = MIN_INDEPENDENT_SOURCES,
 ) -> list[dict[str, Any]]:
     """Audit each (event_key, fact_key); registry values are ownership groups."""
-    if minimum_sources < 2:
-        raise ValueError("minimum_sources cannot be lower than 2")
+    if minimum_sources != 2:
+        raise ValueError("Match-Factor verification threshold is fixed at exactly 2 independent owners")
     grouped: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
 
     for row in observations:
