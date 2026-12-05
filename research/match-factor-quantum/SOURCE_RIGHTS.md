@@ -46,6 +46,36 @@ method, do not approve the source. Seek written permission or use another
 provider. Do not infer permission from free access, robots.txt, API availability,
 a CC0 label on unrelated material, or an upstream aggregator's claims.
 
+## Current source triage
+
+The feature branch includes a follow-up migration that records explicit
+`restricted` decisions and disables three sources whose published terms do
+not cover the planned Match-Factor use:
+
+- **football-data.co.uk** — its fair-use notice limits the free files to private
+  individual personal betting or academic research and excludes commercial and
+  AI data-training projects. No permission is assumed.
+- **TennisMyLife Match Database** — its public terms restrict use to personal,
+  educational and non-commercial research; commercial model training,
+  validation and monetized predictions require prior written permission.
+- **Volleyball API Free Results Feed** — its terms prohibit bulk downloads to
+  rebuild its database or build a competing product. That does not fit the
+  current persistent-history/model-training pipeline.
+
+These sources are disabled and their restricted decisions are recorded in the
+append-only review log when the pending migration chain is applied. They remain
+audit/reference only.
+
+**OpenFootball is not yet approved merely because its repository advertises
+CC0-1.0.** The repository describes generated JSON as built from upstream
+Football.TXT datasets, and the CC0 text disclaims responsibility for clearing
+third-party rights. The exact upstream provenance for each imported dataset
+must be checked before approval. OpenLigaDB's ODbL attribution/share-alike and
+API fair-use obligations also need a documented implementation review. KHL.ru
+and KHL Webcaster map to the same owner and no unrestricted bulk-reuse licence
+has been confirmed. These sources therefore remain unapproved until their
+specific use scopes are reviewed.
+
 ## Database enforcement
 
 Migration
