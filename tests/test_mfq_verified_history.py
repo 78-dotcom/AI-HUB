@@ -41,6 +41,61 @@ class VerifiedHistoryTests(unittest.TestCase):
         self.assertFalse(beta["history_complete"])
         self.assertEqual(alpha["last_games"][0]["match_date"], "2026-11-06")
 
+    def test_score_only_twenty_match_history_is_not_prediction_ready(self):
+        rows = [row(f"2026-11-{day:02d}") for day in range(1, 21)]
+        result = history.build_verified_participant_histories(
+            rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+        )
+        participant = result["participants"]["NBA:TEAM:ALPHA"]
+        self.assertTrue(participant["history_complete"])
+        self.assertTrue(participant["history_ready"])
+        self.assertFalse(participant["model_ready"])
+        self.assertFalse(participant["ready_for_prediction"])
+        self.assertIn("pace", participant["missing_model_stats"])
+
+    def test_prediction_ready_requires_all_sport_fields_in_all_twenty_rows(self):
+        required = history.MODEL_REQUIRED_STATS["NBA"]
+        rows = [
+            row(
+                f"2026-11-{day:02d}",
+                stats={field: 1.0 for field in required},
+            )
+            for day in range(1, 21)
+        ]
+        result = history.build_verified_participant_histories(
+            rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+        )
+        participant = result["participants"]["NBA:TEAM:ALPHA"]
+        self.assertTrue(participant["history_ready"])
+        self.assertTrue(participant["model_ready"])
+        self.assertTrue(participant["ready_for_prediction"])
+        self.assertEqual(participant["missing_model_stats"], [])
+
+        rows[7]["stats"].pop("pace")
+        blocked = history.build_verified_participant_histories(
+            rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+        )["participants"]["NBA:TEAM:ALPHA"]
+        self.assertFalse(blocked["model_ready"])
+        self.assertFalse(blocked["ready_for_prediction"])
+        self.assertIn("pace", blocked["missing_model_stats"])
+
+    def test_shorter_research_lookback_never_marks_prediction_ready(self):
+        required = history.MODEL_REQUIRED_STATS["NBA"]
+        rows = [
+            row(
+                f"2026-11-{day:02d}",
+                stats={field: 1.0 for field in required},
+            )
+            for day in range(1, 11)
+        ]
+        participant = history.build_verified_participant_histories(
+            rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"], n=10
+        )["participants"]["NBA:TEAM:ALPHA"]
+        self.assertTrue(participant["history_complete"])
+        self.assertFalse(participant["prediction_sample_complete"])
+        self.assertFalse(participant["ready_for_prediction"])
+        self.assertEqual(participant["missing_games"], 10)
+
     def test_stale_but_full_history_is_not_prediction_ready(self):
         rows = [
             row(
