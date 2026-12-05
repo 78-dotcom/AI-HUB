@@ -1,0 +1,136 @@
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+
+SELECT extensions.plan(7);
+
+-- Bypass assignment-validation triggers and foreign keys only for deterministic
+-- helper-predicate fixtures. The production trigger behavior is covered by the
+-- migration contract tests; this file exercises the real SQL predicate.
+SET LOCAL session_replication_role = replica;
+
+INSERT INTO mfq.source_role_assignments (
+  assignment_id, sport, competition_scope, field_group, assignment_role,
+  source_id, upstream_owner_id, rights_review_id,
+  valid_from_utc, valid_to_utc, created_at_utc
+) VALUES
+(
+  '10000000-0000-0000-0000-000000000001', 'NHL', 'NHL',
+  'participant_history', 'primary',
+  '20000000-0000-0000-0000-000000000001',
+  '30000000-0000-0000-0000-000000000001', 1,
+  '2026-01-01 00:00:00+00', NULL, '2026-01-01 00:00:00+00'
+),
+(
+  '10000000-0000-0000-0000-000000000002', 'NBA', '*',
+  'participant_history', 'primary',
+  '20000000-0000-0000-0000-000000000002',
+  '30000000-0000-0000-0000-000000000002', 2,
+  '2026-01-01 00:00:00+00', NULL, '2026-02-10 00:00:00+00'
+),
+(
+  '10000000-0000-0000-0000-000000000003', 'KHL', 'KHL',
+  'participant_history', 'primary',
+  '20000000-0000-0000-0000-000000000003',
+  '30000000-0000-0000-0000-000000000003', 3,
+  '2026-01-01 00:00:00+00', '2026-02-01 00:00:00+00',
+  '2025-12-01 00:00:00+00'
+),
+(
+  '10000000-0000-0000-0000-000000000004', 'TENNIS', '*',
+  'participant_history', 'control',
+  '20000000-0000-0000-0000-000000000004',
+  '30000000-0000-0000-0000-000000000004', 4,
+  '2026-01-01 00:00:00+00', NULL, '2025-12-01 00:00:00+00'
+);
+
+INSERT INTO mfq.source_role_assignment_closures (
+  closure_id, assignment_id, closed_at_utc, reason, created_at_utc
+) VALUES (
+  '40000000-0000-0000-0000-000000000001',
+  '10000000-0000-0000-0000-000000000003',
+  '2026-01-31 00:00:00+00',
+  'test closure boundary',
+  '2026-01-31 00:00:00+00'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'NHL','NHL','participant_history',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001',
+    'primary','2026-01-15 00:00:00+00','2026-03-01 00:00:00+00'
+  ),
+  true,
+  'historical assignment is usable for a present-day as-of cutoff'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'NBA','NBA','participant_history',
+    '20000000-0000-0000-0000-000000000002',
+    '30000000-0000-0000-0000-000000000002',
+    'primary','2026-01-15 00:00:00+00','2026-01-31 00:00:00+00'
+  ),
+  false,
+  'assignment created after a historical cutoff cannot leak backward'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'NBA','NBA','participant_history',
+    '20000000-0000-0000-0000-000000000002',
+    '30000000-0000-0000-0000-000000000002',
+    'primary','2026-01-15 00:00:00+00','2026-02-20 00:00:00+00'
+  ),
+  true,
+  'backfilled historical interval becomes usable only after assignment creation'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'KHL','KHL','participant_history',
+    '20000000-0000-0000-0000-000000000003',
+    '30000000-0000-0000-0000-000000000003',
+    'primary','2026-01-30 23:59:59+00','2026-03-01 00:00:00+00'
+  ),
+  true,
+  'assignment is valid immediately before its exclusive end'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'KHL','KHL','participant_history',
+    '20000000-0000-0000-0000-000000000003',
+    '30000000-0000-0000-0000-000000000003',
+    'primary','2026-02-01 00:00:00+00','2026-03-01 00:00:00+00'
+  ),
+  false,
+  'assignment is invalid at its exclusive end and after closure'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'TENNIS','WTA','participant_history',
+    '20000000-0000-0000-0000-000000000004',
+    '30000000-0000-0000-0000-000000000004',
+    'control','2026-01-15 00:00:00+00','2026-03-01 00:00:00+00'
+  ),
+  true,
+  'independent Control role assignment is recognized for wildcard competition scope'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'TENNIS','WTA','participant_history',
+    '20000000-0000-0000-0000-000000000004',
+    '30000000-0000-0000-0000-000000000004',
+    'primary','2026-01-15 00:00:00+00','2026-03-01 00:00:00+00'
+  ),
+  false,
+  'Control assignment cannot satisfy a Primary-role read check'
+);
+
+SELECT * FROM extensions.finish();
+
+ROLLBACK;
