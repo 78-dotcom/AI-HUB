@@ -178,7 +178,7 @@ async def verified_history(
     entity_keys: list[str] = Query(...),
     last: int = Query(default=20, ge=1, le=20),
 ) -> dict[str, Any]:
-    """Authenticated, fail-closed access to three-owner verified participant history."""
+    """Authenticated, fail-closed access to two-owner verified participant history."""
     _require_session(request)
     if not 1 <= len(entity_keys) <= 4 or any(not key.strip() for key in entity_keys):
         raise HTTPException(status_code=400, detail="Provide between one and four non-empty canonical entity keys.")
