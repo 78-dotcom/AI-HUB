@@ -77,9 +77,11 @@ def normalize_football_match(match, captured):
       'source':'football-data.org v4', 'source_event_id':str(mid), 'captured_at_utc':captured, 'raw':match}
 
 def save_batch(db_path, source, request_url, payload, normalized, http_status=200, *, rights_registry=None):
-    eligible, reason, _ = check_source_rights(source, rights_registry)
-    if not eligible:
-        raise PermissionError(f'Persistence blocked for source {source}: {reason}')
+    source_names = sorted({str(item.get('source') or source).strip() for item in normalized}) or [source]
+    for source_name in source_names:
+        eligible, reason, _ = check_source_rights(source_name, rights_registry)
+        if not eligible:
+            raise PermissionError(f'Persistence blocked for source {source_name}: {reason}')
     captured, payload_text = utc_now(), canonical_json(payload)
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db_path) as con:
