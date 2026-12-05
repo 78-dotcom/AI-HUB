@@ -88,11 +88,11 @@ from malformed or under-penalized portfolio inputs.
 ## Last-20 history research prototype (not production)
 
 The generic `team_history.py` command is a local research utility. It does
-not read the verified Supabase views and does not enforce the three-owner
+not read the verified Supabase views and does not enforce the two-owner
 provenance gate. It may be used for development experiments only; it must not
 feed model predictions, backtests or published picks. The approved history
 path is `verified_history.py` through the authenticated API below. Until that
-path returns 20 complete, pre-event, three-owner matches for each participant,
+path returns 20 complete, pre-event, two-owner matches for each participant,
 the decision is NO BET.
 
 ## Supabase verified-history reader (integration foundation)
@@ -111,12 +111,12 @@ distinct score-only RPC. Both RPCs use `SECURITY INVOKER`, an empty `search_path
 `current_user = service_role` guard, and EXECUTE granted only to `service_role`;
 it does not bypass row-level security or expose the private `mfq` schema. `verified_history.py` builds a separate
 last-20 sample for each requested canonical participant key from those verified
-rows only, checks the three-owner evidence again, rejects conflicting duplicate
+rows only, checks the two-owner evidence again, rejects conflicting duplicate
 events and post-cutoff rows, and reports exact sample shortfalls. The authenticated
 `GET /api/match-factor/verified-history` route exposes this reader to signed-in
 AI HUB sessions; it accepts `sport`, `before_date`, repeated `entity_keys`, and
 an optional `last` value up to 20. The service-role key remains server-side. It never falls
-back to SQLite or raw tables. The participant adapter calls only the two-argument participant RPC and independently checks the three-owner
+back to SQLite or raw tables. The participant adapter calls only the two-argument participant RPC and independently checks the two-owner
 threshold, distinct corroborating source names, canonical keys, required
 payload shapes, and both event-date and collection-time cutoffs on every row.
 
