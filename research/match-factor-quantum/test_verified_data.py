@@ -202,7 +202,7 @@ class VerifiedDataTests(unittest.TestCase):
             raise HTTPError("https://example.supabase.co", 404, "RPC unavailable", {}, None)
         with patch.object(verified_data.urllib.request, "urlopen", fail):
             with self.assertRaises(verified_data.VerifiedDataError):
-                verified_data.load_verified_history("NBA", "2026-12-03")
+                verified_data.load_verified_history("NBA", "2026-12-03", as_of_utc="2026-12-03T19:00:00Z")
 
 
 if __name__ == "__main__":
