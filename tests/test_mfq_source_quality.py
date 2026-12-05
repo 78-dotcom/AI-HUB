@@ -95,6 +95,28 @@ class PrimaryControlQualityTests(unittest.TestCase):
                 with self.assertRaisesRegex(quality.SourceQualityError, "must be integers"):
                     quality.validate_primary_control_provenance(valid_row(**{field: value}))
 
+    def test_sql_readers_revalidate_current_upstream_owner_bindings(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        migration = (
+            repo_root / "supabase" / "migrations"
+            / "20261205243000_mfq_primary_control_source_qc_gate.sql"
+        ).read_text(encoding="utf-8")
+        self.assertEqual(
+            migration.count("primary_rights.upstream_owner_id = s.upstream_owner_id"), 4
+        )
+        self.assertEqual(
+            migration.count("primary_rights.upstream_owner_id = source.upstream_owner_id"), 1
+        )
+        self.assertEqual(
+            migration.count("control_rights.upstream_owner_id = a.control_upstream_owner_id"), 4
+        )
+        self.assertEqual(
+            migration.count("a.primary_upstream_owner_id = s.upstream_owner_id"), 4
+        )
+        self.assertEqual(
+            migration.count("a.control_upstream_owner_id <> s.upstream_owner_id"), 4
+        )
+
     def test_requires_explicit_audit_provenance_and_timezone(self):
         for changes in (
             {"qc_policy_version": ""},
