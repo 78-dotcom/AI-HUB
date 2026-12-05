@@ -140,7 +140,7 @@ class PredictionGateTests(unittest.TestCase):
                       result["blocked_participants"][self.keys[1]])
 
     def test_missing_sport_specific_stats_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             value = ready_history(keys)
             value["participants"][keys[0]]["model_ready"] = False
             value["participants"][keys[0]]["ready_for_prediction"] = False
