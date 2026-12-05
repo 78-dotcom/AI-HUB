@@ -129,7 +129,7 @@ payload shapes, and both event-date and collection-time cutoffs on every row.
 
 `verified_backtest.py` runs chronological fixtures through the production
 prediction gate and scores only outputs whose history and target-event checks
-passed. Actual outcomes must themselves carry two independent owner-group IDs and a settlement timestamp at or after kickoff. It never loads SQLite/raw match history, never passes the actual result
+passed. Actual outcomes must themselves carry two independent owner-group IDs, two distinct source IDs and a settlement timestamp at or after kickoff. It never loads SQLite/raw match history, never passes the actual result
 to the engine, and reports blocked fixtures separately so low data coverage
 cannot be hidden. It reports multiclass Brier score, log loss and accuracy;
 it deliberately does not report ROI/EV/CLV without archived bookmaker prices
