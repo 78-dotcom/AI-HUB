@@ -91,10 +91,12 @@ send a meaningful User-Agent, and keep live polling to at most one request every
 currently states 60 requests/minute/IP, but that ceiling is not a target rate.
 OpenLigaDB says results are user-entered, not imported from third-party
 databases, with no editorial review, no accuracy warranty and no public
-immutable change history. Our importer already stores raw payloads and capture
-timestamps and does not fetch logos; its User-Agent/contact and future
-incremental-polling/backoff behavior must be completed before collection is
-enabled. Sources: [ODbL license](https://www.openligadb.de/en/license),
+immutable change history. Our importer stores raw payloads and capture timestamps, does not fetch logos,
+now sends a contact-bearing User-Agent and retries 429/5xx responses with
+exponential backoff. It remains a one-off historical-season importer, not a
+scheduled live poll. Any future recurring/incremental sync must use
+`getlastchangedate`, cache responses and maintain per-league request pacing.
+Collection remains blocked until the six-scope rights review is recorded. Sources: [ODbL license](https://www.openligadb.de/en/license),
 [API terms](https://www.openligadb.de/en/terms-of-use),
 [API Swagger](https://api.openligadb.de/index.html).
 
