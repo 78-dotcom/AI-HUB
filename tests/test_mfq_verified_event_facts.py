@@ -40,7 +40,7 @@ def valid_row(**changes):
         "qc_audit_id": "audit-uuid",
         "qc_status": "pass",
         "qc_checked_at_utc": "2026-12-10T12:00:00Z",
-        "qc_expires_at_utc": "2026-12-10T18:00:00Z",
+        "qc_expires_at_utc": "2026-12-11T18:00:00Z",
         "qc_policy_version": "qc-v1",
         "qc_sample_size": 100,
         "qc_match_count": 98,
