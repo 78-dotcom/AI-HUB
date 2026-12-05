@@ -519,3 +519,132 @@ COMMENT ON TABLE mfq.source_quality_audits IS
 'Append-only independent QC evidence for rights-approved primary feeds. Does not grant rights or promote sources.';
 COMMENT ON VIEW mfq.quality_control_eligible_sources IS
 'Control sources approved only for collection and quality_validation; not automatically eligible as model features.';
+
+
+-- Score-only football history remains a separate, non-feature dataset. It uses
+-- the same primary/QC provenance and as-of cutoff, but never supplies missing
+-- sport-specific model statistics.
+DROP FUNCTION IF EXISTS public.mfq_verified_score_history(text, date, text[]);
+CREATE FUNCTION public.mfq_verified_score_history(
+  p_sport text,
+  p_before_date date,
+  p_as_of_utc timestamptz,
+  p_entity_keys text[] DEFAULT NULL
+)
+RETURNS TABLE (
+  sport text, competition text, season text, match_id text, match_date date,
+  entity_type text, entity_name text, opponent_name text, result text, score text,
+  stats jsonb, lineup_context jsonb,
+  independent_owner_count bigint, corroborating_sources text[],
+  latest_collected_at_utc timestamptz, canonical_event_key text, canonical_entity_key text,
+  primary_source_id uuid, primary_upstream_owner_id uuid, primary_rights_approved boolean,
+  control_source_id uuid, control_upstream_owner_id uuid, control_rights_approved boolean,
+  qc_audit_id uuid, qc_status text, qc_checked_at_utc timestamptz,
+  qc_expires_at_utc timestamptz, qc_policy_version text,
+  qc_sample_size integer, qc_match_count integer, qc_discrepancy_count integer,
+  qc_unresolved_material_discrepancies integer
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+BEGIN
+  IF current_user <> 'service_role' THEN
+    RAISE EXCEPTION 'service_role is required to read verified Match-Factor score history'
+      USING ERRCODE = '42501';
+  END IF;
+  IF p_sport IS NULL OR p_before_date IS NULL OR p_as_of_utc IS NULL THEN
+    RAISE EXCEPTION 'sport, before date and as-of timestamp are required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_entity_keys IS NOT NULL AND cardinality(p_entity_keys) = 0 THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    h.sport, h.competition, h.season, h.match_id, h.match_date,
+    h.entity_type, h.entity_name, h.opponent_name,
+    CASE
+      WHEN mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
+        THEN CASE
+          WHEN (f.fact_value ->> 'home_score')::integer > (f.fact_value ->> 'away_score')::integer THEN 'W'
+          WHEN (f.fact_value ->> 'home_score')::integer = (f.fact_value ->> 'away_score')::integer THEN 'D'
+          ELSE 'L'
+        END
+      ELSE CASE
+        WHEN (f.fact_value ->> 'away_score')::integer > (f.fact_value ->> 'home_score')::integer THEN 'W'
+        WHEN (f.fact_value ->> 'away_score')::integer = (f.fact_value ->> 'home_score')::integer THEN 'D'
+        ELSE 'L'
+      END
+    END,
+    CASE
+      WHEN mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
+        THEN (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
+      ELSE (f.fact_value ->> 'away_score') || '-' || (f.fact_value ->> 'home_score')
+    END,
+    jsonb_build_object(
+      'data_scope', 'verified_final_score_only',
+      'xg_available', false,
+      'shots_available', false,
+      'player_metrics_available', false
+    ),
+    jsonb_build_object(
+      'home_away', CASE
+        WHEN mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
+          THEN 'home' ELSE 'away' END,
+      'lineups_verified', false
+    ),
+    NULL::bigint, ARRAY[]::text[],
+    f.latest_observed_at_utc, h.canonical_event_key, h.canonical_entity_key,
+    f.primary_source_id, f.primary_upstream_owner_id, f.primary_rights_approved,
+    f.control_source_id, f.control_upstream_owner_id, f.control_rights_approved,
+    f.qc_audit_id, f.qc_status, f.qc_checked_at_utc, f.qc_expires_at_utc,
+    f.qc_policy_version, f.qc_sample_size, f.qc_match_count,
+    f.qc_discrepancy_count, f.qc_unresolved_material_discrepancies
+  FROM mfq.entity_match_history h
+  JOIN mfq.research_sources source
+    ON source.source_id = h.source_id
+   AND source.source_name = 'OpenFootball Public Domain Results and Fixtures'
+   AND source.enabled IS TRUE
+   AND source.source_role IN ('primary', 'both')
+  JOIN mfq.prediction_eligible_sources primary_rights
+    ON primary_rights.source_id = source.source_id
+  CROSS JOIN LATERAL public.mfq_verified_event_facts(
+    upper(btrim(p_sport)), h.canonical_event_key, p_as_of_utc, NULL,
+    ARRAY['final_score_after_90']::text[]
+  ) f
+  CROSS JOIN LATERAL (
+    SELECT substring(h.canonical_event_key, '^mfq:v1:event:(.*)$')::jsonb AS parts
+  ) event_parts
+  WHERE h.sport = upper(btrim(p_sport))
+    AND h.sport = 'FOOTBALL'
+    AND h.entity_type = 'team'
+    AND h.match_date < p_before_date
+    AND h.collected_at_utc < (p_before_date::timestamp AT TIME ZONE 'UTC')
+    AND f.canonical_event_key = h.canonical_event_key
+    AND f.fact_type = 'final_score_after_90'
+    AND f.primary_source_id = h.source_id
+    AND (p_entity_keys IS NULL OR h.canonical_entity_key = ANY(p_entity_keys))
+    AND (
+      (
+        mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
+        AND mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts ->> 4)
+      )
+      OR
+      (
+        mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 4)
+        AND mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
+      )
+    )
+  ORDER BY h.match_date ASC, h.canonical_event_key ASC, h.canonical_entity_key ASC;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.mfq_verified_score_history(text, date, timestamptz, text[])
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.mfq_verified_score_history(text, date, timestamptz, text[])
+  TO service_role;
+COMMENT ON FUNCTION public.mfq_verified_score_history(text, date, timestamptz, text[]) IS
+'Server-only score-only history reader using one rights-approved primary source, independent QC valid at the requested as-of timestamp, and no raw-data fallback. Score-only rows never satisfy detailed model-statistics requirements.';
