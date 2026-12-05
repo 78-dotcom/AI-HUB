@@ -40,6 +40,9 @@ non-commercial or scraping restrictions. See
 [SOURCE_RIGHTS.md](SOURCE_RIGHTS.md). No source is auto-approved and no
 database ingestion or live permission change is authorized by this audit.
 
+
+Additional checks narrowed the candidates further: Retrosheet is a commercially reusable MLB historical source only through its published 2025 coverage (not a current 2026 20-game/team feed); CFBD has clear commercial/model-use terms but needs row-level upstream provenance; nflverse licensing is feed-specific; Hoops Nightly and Puck Nightly license only their own derived metrics, not raw NBA/NHL feeds; Valuebetennis offers CC BY 4.0 2021–2026 results/odds but its input lineage must be resolved before independent-owner counting; Tennis Data Innovations prohibits commercial scraping/model use without a licence. See SOURCE_RIGHTS.md.
+
 ## Mandatory fact verification
 
 Every fact used by a feature, model, backtest or published pick must be corroborated by at least **two genuinely independent upstream owner groups**. A third source is not required and should not be sought merely to satisfy the former threshold. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement, ambiguous provenance or fewer than two independent confirmations blocks the fact from model use. See [TWO_SOURCE_VERIFICATION.md](TWO_SOURCE_VERIFICATION.md).
