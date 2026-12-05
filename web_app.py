@@ -21,6 +21,7 @@ from sqlalchemy import text
 from accounts import _bridge_call, _bridge_configured, _database_url, _engine, account_user, revoke_account_session, router as accounts_router
 from conversations import persist_chat, router as conversations_router
 from web.match_factor_api import router as match_factor_router
+from web.tavily_search_api import router as tavily_search_router
 
 load_dotenv()
 
@@ -40,6 +41,7 @@ logger.setLevel(logging.INFO)
 app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(match_factor_router)
+app.include_router(tavily_search_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
