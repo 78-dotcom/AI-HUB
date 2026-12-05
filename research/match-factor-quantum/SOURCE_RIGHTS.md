@@ -83,7 +83,7 @@ internal storage alone does not trigger share-alike and that models, parameters
 and forecasts calculated from the data are the application's own work. The
 license does not cover club logos, crests or externally hosted icons. The English
 license page is a courtesy translation; the German version is authoritative.
-The separate API terms currently allow free, unauthenticated access, but require
+The separate API terms currently allow free, unauthenticated access (the API Swagger states no API key or registration and a 60-requests/minute/IP ceiling, which is not a target rate), but require
 conservative retrieval: use `getlastchangedate` for cheap polling, fetch full
 data only after changes, cache responses, use exponential backoff for 429/5xx,
 send a meaningful User-Agent, and keep live polling to at most one request every
