@@ -48,37 +48,46 @@ a CC0 label on unrelated material, or an upstream aggregator's claims.
 
 ## Current source triage
 
-The feature branch includes a follow-up migration that records explicit
-`restricted` decisions and disables three sources whose published terms do
-not cover the planned Match-Factor use:
+The feature branch includes an operational-hold migration for nine
+sources whose published terms raise material questions about the planned
+Match-Factor collection, storage, model-training, prediction and commercial
+use. The migration disables ingestion for these sources and preserves the
+preliminary terms-risk note and evidence URL in the source limitations field.
+**It does not insert an `approved`, `restricted` or `rejected` rights-review
+record.** Those are formal decisions and may be entered only by an authorized
+human reviewer after reviewing the exact provider terms, dataset, fields,
+collection method and intended uses.
+
+Sources placed on operational hold pending that review:
 
 - **NBA Official Injury Report, NBA.com Game Recaps and NBA.com Stats** — NBA.com
-  Terms of Use restrict NBA Statistics to legitimate news reporting or private
-  non-commercial use and expressly prohibit use in gambling activity, commercial
-  products and regularly updated statistics databases without express consent.
-- **LiveScores Football Results Archive** — published terms restrict the service
-  to domestic/private use and prohibit commercial reuse without a licence and
-  data mining/automated extraction.
-- **football-data.co.uk** — its fair-use notice limits the free files to private
-  individual personal betting or academic research and excludes commercial and
-  AI data-training projects. No permission is assumed.
-- **TennisMyLife Match Database** — its public terms restrict use to personal,
-  educational and non-commercial research; commercial model training,
-  validation and monetized predictions require prior written permission.
-- **Volleyball API Free Results Feed** — its terms prohibit bulk downloads to
-  rebuild its database or build a competing product. That does not fit the
-  current persistent-history/model-training pipeline.
+  Terms of Use contain specific restrictions on NBA Statistics, gambling-related
+  use, commercial products and regularly updated databases absent express
+  consent.
+- **LiveScores Football Results Archive** — published terms raise concerns
+  about commercial reuse, data mining and automated extraction.
+- **football-data.co.uk** — its fair-use notice appears to limit free files to
+  private individual personal betting or academic research and exclude
+  commercial and AI data-training projects.
+- **TennisMyLife Match Database** — its public terms appear to limit use to
+  personal, educational and non-commercial research; commercial model training
+  and monetized predictions may require prior written permission.
+- **Volleyball API Free Results Feed** — its terms appear to restrict bulk
+  downloads used to rebuild a database or build a competing product.
+- **Flashscore / Livesport** — its official Terms of Use raise restrictions on
+  commercial use, automated requests, scraping, aggregation/recreation and
+  substantial database extraction without express consent. Source:
+  https://www.flashscore.com/terms-of-use/.
+- **UEFA.com** — its official terms raise restrictions on systematic database
+  collection, automated scraping and use of content to develop or train
+  software, models, algorithms or AI tools. Source:
+  https://www.uefa.com/termsconditions/.
 
-Additional explicit restrictions verified in this pass:
-
-- **Flashscore / Livesport** — its official Terms of Use limit the site to personal use, prohibit commercial use, automated requests, scraping, aggregation/recreation, and substantial database extraction without express consent. It is not an ingestion or model-training source for Match-Factor. Source: https://www.flashscore.com/terms-of-use/.
-- **UEFA.com** — its official terms allow only private non-commercial access/viewing, prohibit systematic collection into databases, automated scraping, and use of content to develop or train software, models, algorithms or AI tools. It is not eligible for the automated commercial pipeline. Source: https://www.uefa.com/termsconditions/.
-
-These sources are disabled and their restricted decisions are recorded in the
-append-only review log when the pending migration chain is applied. The reviewer
-field explicitly marks these as conservative AI-assisted triage with human
-sign-off pending; they are precautionary blocks, not a legal opinion. They remain
-audit/reference only until an authorized reviewer resolves the restrictions.
+These are conservative operational holds, not legal determinations and not
+formal rights-review decisions. The rights status remains `unreviewed` until
+an authorized human reviewer records a decision in the append-only review log.
+The default rights gate excludes every unreviewed source from prediction
+eligibility, regardless of its operational `enabled` flag.
 
 **OpenLigaDB — strong approval candidate, but not yet approved in the project registry.**
 Its official data-license page states ODbL 1.0 and explicitly permits commercial
