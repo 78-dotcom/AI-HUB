@@ -136,10 +136,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Audit Match-Factor facts against two independent sources")
     parser.add_argument("--csv", required=True, help="Observation CSV")
     parser.add_argument("--registry", required=True, help="Reviewed source-name to owner-group JSON")
-    parser.add_argument("--minimum-sources", type=int, default=MIN_INDEPENDENT_SOURCES)
     parser.add_argument("--output", help="Optional JSON report path")
     args = parser.parse_args()
-    report = audit_observations(load_observations(args.csv), load_registry(args.registry), args.minimum_sources)
+    report = audit_observations(load_observations(args.csv), load_registry(args.registry))
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.output:
         Path(args.output).write_text(rendered + "\n", encoding="utf-8")
