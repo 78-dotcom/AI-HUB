@@ -83,7 +83,7 @@ or evidence of profitability.
 
 ## What is actually verified now
 
-- All four required CI workflows passed on the prior three-owner code head `95ac567ee76d6c904433584d482acf805aeea7f4`. The current two-owner code and test updates are undergoing a fresh four-workflow run; do not treat the current head as green until all four pass. CI success validates code paths; it does not establish data coverage, calibration or forecast accuracy.
+- All four required CI workflows passed on two-owner code/migration head `226ceea7131a1b4b9abfc9da7d148a1eebbdf9bd`: Match-Factor history tests, Python checks, repository Tests and MFQ quantum simulator tests. Any subsequent commit is documentation-only. CI success validates code paths; it does not establish data coverage, calibration or forecast accuracy.
 - Supabase `mfq.entity_match_history` contains 32,778 rows. Canonical entity keys are populated for 32,769 rows and canonical event keys for 31,250 rows. Nine NHL rows remain without a safe entity key; all 87 KHL player rows now have event keys copied from their exact, unique team-event mapping; all 1,528 MLB rows remain without event keys pending doubleheader-safe reconciliation. Ambiguous identities are not guessed.
 - The canonical-key trigger and rollback-only key-generation/conflicting-player-ID tests were completed in the earlier verified work. Keys identify records; they do not prove source independence.
 - KHL player-event backfill is recorded in migration `20261205054158_mfq_sync_player_event_keys_from_team_rows`. It copies a key only when source, competition, season, match ID and date match exactly and the team rows resolve to one unique event key. A database trigger handles either team-first or player-first insert order; MLB remains deliberately blocked.
