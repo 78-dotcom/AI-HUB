@@ -71,6 +71,7 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("'participant_history','primary'", gate)
         self.assertIn("'event_facts','primary'", gate)
         self.assertIn("'control'", gate)
+        self.assertIn("source_role_assignment_is_active(other_s.source_id", gate)
 
     def test_no_source_is_promoted_or_approved_by_migration(self):
         self.assertNotIn("update mfq.research_sources", self.sql)
