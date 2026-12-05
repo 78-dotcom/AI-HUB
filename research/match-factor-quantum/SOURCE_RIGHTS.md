@@ -75,15 +75,55 @@ field explicitly marks these as conservative AI-assisted triage with human
 sign-off pending; they are precautionary blocks, not a legal opinion. They remain
 audit/reference only until an authorized reviewer resolves the restrictions.
 
-**OpenFootball is not yet approved merely because its repository advertises
-CC0-1.0.** The repository describes generated JSON as built from upstream
-Football.TXT datasets, and the CC0 text disclaims responsibility for clearing
-third-party rights. The exact upstream provenance for each imported dataset
-must be checked before approval. OpenLigaDB's ODbL attribution/share-alike and
-API fair-use obligations also need a documented implementation review. KHL.ru
-and KHL Webcaster map to the same owner and no unrestricted bulk-reuse licence
-has been confirmed. These sources therefore remain unapproved until their
-specific use scopes are reviewed.
+**OpenLigaDB — strong approval candidate, but not yet approved in the project registry.**
+Its official data-license page states ODbL 1.0 and explicitly permits commercial
+use, including paid products. Public attribution is required. Share-alike applies
+if a modified database is publicly redistributed; the provider's FAQ says
+internal storage alone does not trigger share-alike and that models, parameters
+and forecasts calculated from the data are the application's own work. The
+license does not cover club logos, crests or externally hosted icons. The English
+license page is a courtesy translation; the German version is authoritative.
+The separate API terms currently allow free, unauthenticated access, but require
+conservative retrieval: use `getlastchangedate` for cheap polling, fetch full
+data only after changes, cache responses, use exponential backoff for 429/5xx,
+send a meaningful User-Agent, and keep live polling to at most one request every
+30–60 seconds per league (much less often outside live matches). The API Swagger
+currently states 60 requests/minute/IP, but that ceiling is not a target rate.
+OpenLigaDB says results are user-entered, not imported from third-party
+databases, with no editorial review, no accuracy warranty and no public
+immutable change history. Our importer already stores raw payloads and capture
+timestamps and does not fetch logos; its User-Agent/contact and future
+incremental-polling/backoff behavior must be completed before collection is
+enabled. Sources: [ODbL license](https://www.openligadb.de/en/license),
+[API terms](https://www.openligadb.de/en/terms-of-use),
+[API Swagger](https://api.openligadb.de/index.html).
+
+**OpenFootball — CC0 candidate, but row-level provenance remains to be reviewed.**
+The official repositories state that their data and scripts are dedicated to
+the public domain under CC0-1.0. The `football.json` README says its generated
+JSON is built from upstream Football.TXT datasets in the country repositories;
+those generated JSON files and their Football.TXT source repositories are one
+OpenFootball owner group, not independent sources. CC0 permits commercial use
+to the extent the affirmer holds the relevant rights; the exact provenance of
+individual Bundesliga records still needs review. Sources:
+[football.json README](https://github.com/openfootball/football.json),
+[Germany dataset](https://github.com/openfootball/deutschland),
+[CC0 license](https://github.com/openfootball/football.json/blob/master/LICENSE.md).
+
+**Football pair and owner independence.** OpenLigaDB states that its match data
+is entered by its own registered users and that it imports nothing from
+third-party databases. OpenFootball maintains its own Football.TXT contribution
+repositories. This supports treating OpenLigaDB and OpenFootball as distinct
+upstream owner groups, while still requiring exact event matching and
+row-level provenance checks; it does not make two OpenFootball mirrors or
+generated files separate owners. The existing 294 exact 2025/26 score overlaps
+and 33 exact 2026/27 overlaps remain candidate-only until the individual source
+rights reviews and event-identity checks are completed. Do not seed an
+`approved` review automatically: an authorized human reviewer must record the
+six scopes and attribution/rate-limit implementation decision.
+
+KHL.ru and KHL Webcaster map to the same owner and no unrestricted bulk-reuse
+licence has been confirmed. They remain unapproved.
 
 ## Rights-review queue by sport
 
