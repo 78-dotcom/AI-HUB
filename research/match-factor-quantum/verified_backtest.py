@@ -61,13 +61,15 @@ def evaluate_verified_walk_forward(
     for fixture in ordered:
         if not isinstance(fixture, dict):
             raise ValueError("Every walk-forward fixture must be an object.")
-        required = {"sport", "market", "kickoff_utc", "entity_keys", "pre_event_checks", "actual"}
+        required = {"event_id", "sport", "market", "kickoff_utc", "entity_keys", "pre_event_checks", "actual", "actual_evidence"}
         missing = required - set(fixture)
         if missing:
             raise ValueError(f"Fixture is missing required fields: {sorted(missing)}")
         kickoff = _utc(fixture["kickoff_utc"])
-        event_key = (str(fixture["sport"]).upper(), str(fixture["market"]), kickoff.isoformat(),
-                     tuple(fixture["entity_keys"]))
+        if not isinstance(fixture["event_id"], str) or not fixture["event_id"].strip():
+            raise ValueError("event_id must be a non-empty canonical event identifier.")
+        event_key = (fixture["event_id"], str(fixture["sport"]).upper(),
+                     str(fixture["market"]), kickoff.isoformat(), tuple(fixture["entity_keys"]))
         if event_key in seen:
             raise ValueError("Duplicate walk-forward fixture identity.")
         seen.add(event_key)
@@ -77,6 +79,44 @@ def evaluate_verified_walk_forward(
     scored = []
     blocked = []
     for kickoff, fixture in normalized:
+        evidence = fixture["actual_evidence"]
+        if not isinstance(evidence, dict) or evidence.get("verified") is not True:
+            blocked.append({
+                "event_id": fixture["event_id"],
+                "kickoff_utc": kickoff.isoformat(),
+                "sport": fixture["sport"],
+                "market": fixture["market"],
+                "reason": "Actual result lacks verified settlement evidence.",
+            })
+            continue
+        owners = evidence.get("independent_owner_ids")
+        if (
+            not isinstance(owners, list)
+            or len({str(owner).strip() for owner in owners if str(owner).strip()}) < 2
+            or evidence.get("value") != fixture["actual"]
+        ):
+            blocked.append({
+                "event_id": fixture["event_id"],
+                "kickoff_utc": kickoff.isoformat(),
+                "sport": fixture["sport"],
+                "market": fixture["market"],
+                "reason": "Actual result lacks two-owner agreement or does not match settlement evidence.",
+            })
+            continue
+        try:
+            settled_at = _utc(evidence.get("checked_at_utc", ""))
+        except (TypeError, ValueError):
+            settled_at = None
+        if settled_at is None or settled_at < kickoff:
+            blocked.append({
+                "event_id": fixture["event_id"],
+                "kickoff_utc": kickoff.isoformat(),
+                "sport": fixture["sport"],
+                "market": fixture["market"],
+                "reason": "Settlement evidence must be timestamped at or after kickoff.",
+            })
+            continue
+
         try:
             gated = run_verified_prediction(
                 sport=fixture["sport"],
@@ -118,6 +158,8 @@ def evaluate_verified_walk_forward(
         )
         log_loss = -math.log(max(1e-15, probabilities[actual]))
         scored.append({
+            "event_id": fixture["event_id"],
+            "event_id": fixture["event_id"],
             "kickoff_utc": kickoff.isoformat(),
             "sport": fixture["sport"],
             "market": fixture["market"],
