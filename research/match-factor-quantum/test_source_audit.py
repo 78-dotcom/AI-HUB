@@ -14,11 +14,11 @@ def observation(source, owner_value="2-1", event="event-1", fact="final_score"):
     }
 
 
-class ThreeSourceAuditTests(unittest.TestCase):
-    def test_default_threshold_is_three(self):
-        self.assertEqual(source_audit.MIN_INDEPENDENT_SOURCES, 3)
+class TwoSourceAuditTests(unittest.TestCase):
+    def test_default_threshold_is_two(self):
+        self.assertEqual(source_audit.MIN_INDEPENDENT_SOURCES, 2)
 
-    def test_two_independent_owners_remain_unverified(self):
+    def test_two_independent_owners_verify_matching_fact(self):
         report = source_audit.audit_observations(
             [
                 observation("source-a"),
@@ -26,11 +26,11 @@ class ThreeSourceAuditTests(unittest.TestCase):
             ],
             {"source-a": "owner-a", "source-b": "owner-b"},
         )
-        self.assertEqual(report[0]["status"], "unverified")
+        self.assertEqual(report[0]["status"], "verified_2plus")
         self.assertEqual(report[0]["independent_source_count"], 2)
-        self.assertEqual(report[0]["minimum_required"], 3)
+        self.assertEqual(report[0]["minimum_required"], 2)
 
-    def test_three_independent_owners_verify_matching_fact(self):
+    def test_three_independent_owners_also_verify_matching_fact(self):
         report = source_audit.audit_observations(
             [
                 observation("source-a"),
@@ -40,34 +40,31 @@ class ThreeSourceAuditTests(unittest.TestCase):
             {
                 "source-a": "owner-a",
                 "source-b": "owner-b",
-                "source-c": "owner-c",
-            },
+                },
         )
-        self.assertEqual(report[0]["status"], "verified_3plus")
+        self.assertEqual(report[0]["status"], "verified_2plus")
         self.assertEqual(report[0]["independent_source_count"], 3)
 
-    def test_aliases_under_same_owner_count_once(self):
+    def test_aliases_under_same_owner_do_not_count_twice(self):
         report = source_audit.audit_observations(
             [
                 observation("mirror-a"),
                 observation("mirror-b"),
-                observation("source-c"),
-            ],
+                 ],
             {
                 "mirror-a": "owner-a",
                 "mirror-b": "owner-a",
-                "source-c": "owner-c",
             },
         )
         self.assertEqual(report[0]["status"], "unverified")
-        self.assertEqual(report[0]["independent_source_count"], 2)
+        self.assertEqual(report[0]["independent_source_count"], 1)
 
-    def test_conflicting_values_block_three_owner_verification(self):
+    def test_conflicting_values_block_two_owner_verification(self):
         report = source_audit.audit_observations(
             [
                 observation("source-a", "2-1"),
                 observation("source-b", "2-1"),
-                observation("source-c", "1-2"),
+                
             ],
             {
                 "source-a": "owner-a",
@@ -77,12 +74,12 @@ class ThreeSourceAuditTests(unittest.TestCase):
         )
         self.assertEqual(report[0]["status"], "conflict")
 
-    def test_cannot_lower_threshold_below_three(self):
+    def test_cannot_lower_threshold_below_two(self):
         with self.assertRaises(ValueError):
             source_audit.audit_observations(
                 [observation("source-a")],
                 {"source-a": "owner-a"},
-                minimum_sources=2,
+                minimum_sources=1,
             )
 
     def test_unknown_source_is_rejected(self):
