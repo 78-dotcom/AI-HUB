@@ -85,10 +85,15 @@ or conflicting reverse entries. These checks protect the hardware formulation
 from malformed or under-penalized portfolio inputs.
 
 
-## Last-20 history foundation
+## Last-20 history research prototype (not production)
 
-Run `python research/match-factor-quantum/team_history.py --db data/match_factor.sqlite --sport NBA --event-id NBA:provider:EVENT_ID --last 20`. The builder returns a separate history for each participant, reports exact shortfalls rather than imputing missing matches, and excludes unfinished or post-kickoff events. For tennis, the participant fields represent the two players. Score averages are intentionally named generically and must be interpreted using the relevant sport's own model. The output is descriptive history only; no probabilities or betting recommendations are generated.
-
+The generic `team_history.py` command is a local research utility. It does
+not read the verified Supabase views and does not enforce the three-owner
+provenance gate. It may be used for development experiments only; it must not
+feed model predictions, backtests or published picks. The approved history
+path is `verified_history.py` through the authenticated API below. Until that
+path returns 20 complete, pre-event, three-owner matches for each participant,
+the decision is NO BET.
 
 ## Supabase verified-history reader (integration foundation)
 
