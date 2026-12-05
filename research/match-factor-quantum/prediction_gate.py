@@ -1,8 +1,7 @@
 """Fail-closed orchestration gate between verified history and sport engines.
 
 This module is deliberately not a predictor. It ensures a market engine is
-never called unless every requested participant has 20 fresh, two-owner,
-pre-event verified matches with the complete sport-specific statistics and
+never called unless every requested participant has 20 fresh, primary-provenance verified matches with current independent QC with the complete sport-specific statistics and
 all required target-event checks have been independently confirmed.
 """
 from __future__ import annotations
@@ -44,22 +43,27 @@ def _validate_target_kickoff(value: str) -> datetime:
 
 
 
-def _game_has_verified_provenance(game: Any, entity_key: str) -> bool:
-    if not isinstance(game, dict) or game.get("canonical_entity_key") != entity_key:
+def _validate_primary_control(row: Any, as_of_utc: str) -> bool:
+    from pathlib import Path
+    import importlib.util
+    module_path = Path(__file__).resolve().with_name("source_quality.py")
+    spec = importlib.util.spec_from_file_location("mfq_source_quality_gate", module_path)
+    if spec is None or spec.loader is None:
         return False
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
     try:
-        owner_count = int(game.get("independent_owner_count", 0))
-    except (TypeError, ValueError):
+        module.validate_primary_control_provenance(row, as_of_utc=as_of_utc)
+        return True
+    except (module.SourceQualityError, TypeError, ValueError):
         return False
-    sources = game.get("corroborating_sources")
+
+
+def _game_has_verified_provenance(game: Any, entity_key: str, as_of_utc: str) -> bool:
     return (
-        owner_count >= 2
-        and isinstance(sources, list)
-        and len({
-            str(source).strip().casefold()
-            for source in sources
-            if str(source).strip()
-        }) >= 2
+        isinstance(game, dict)
+        and game.get("canonical_entity_key") == entity_key
+        and _validate_primary_control(game, as_of_utc)
     )
 
 def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str]) -> dict[str, Any]:
@@ -79,7 +83,7 @@ def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str
 def _load_verified_target_facts(
     sport: str, canonical_event_key: str, before_utc: str, fact_types: list[str]
 ) -> list[dict[str, Any]]:
-    """Production-only loader for two-owner, rights-cleared event facts."""
+    """Production-only loader for rights-cleared primary facts with independent QC."""
     from pathlib import Path
     import importlib.util
     module_path = Path(__file__).resolve().with_name("verified_data.py")
@@ -139,20 +143,8 @@ def run_verified_prediction(
             raise PredictionBlocked("Verified target-event facts contain a non-object row.")
         if fact.get("canonical_event_key") != event_key or str(fact.get("sport", "")).upper() != normalized_sport:
             raise PredictionBlocked("Verified target-event facts contain another sport or event.")
-        try:
-            owner_count = int(fact.get("independent_owner_count", 0))
-        except (TypeError, ValueError):
-            owner_count = 0
-        sources = fact.get("corroborating_sources")
-        source_ids = fact.get("corroborating_source_ids")
-        if (
-            owner_count < 2
-            or not isinstance(sources, list)
-            or len({str(item).strip().casefold() for item in sources if str(item).strip()}) < 2
-            or not isinstance(source_ids, list)
-            or len({str(item).strip() for item in source_ids if str(item).strip()}) < 2
-        ):
-            raise PredictionBlocked("A target-event fact lacks two independent source owners.")
+        if not _validate_primary_control(fact, kickoff.isoformat()):
+            raise PredictionBlocked("A target-event fact lacks a current, rights-cleared independent QC audit.")
         try:
             observed = _validate_target_kickoff(fact.get("latest_observed_at_utc", ""))
         except ValueError as exc:
@@ -171,7 +163,7 @@ def run_verified_prediction(
             "sport": normalized_sport,
             "market": market.strip(),
             "target_kickoff_utc": kickoff.isoformat(),
-            "reason": "Target-event facts are not verified by two independent, rights-cleared owners.",
+            "reason": "Target-event facts lack current primary-source provenance and independent rights-cleared QC.",
             "missing_target_facts": missing_fact_types,
             "engine_called": False,
         }
@@ -194,8 +186,8 @@ def run_verified_prediction(
                 or len(games) != 20
             ):
                 reasons.append("fewer than 20 verified pre-event matches")
-            elif any(not _game_has_verified_provenance(game, key) for game in games):
-                reasons.append("one or more historical matches lack two-owner verified provenance")
+            elif any(not _game_has_verified_provenance(game, key, kickoff.isoformat()) for game in games):
+                reasons.append("one or more historical matches lack current primary-source provenance and independent QC")
             if participant.get("history_stale") is not False:
                 reasons.append("history is stale or freshness is unknown")
             if participant.get("model_ready") is not True:
@@ -234,5 +226,5 @@ def run_verified_prediction(
         "target_kickoff_utc": kickoff.isoformat(),
         "engine_called": True,
         "result": result,
-        "input_contract": "20 fresh, two-owner verified pre-event matches per participant; sport-specific required statistics; target-event facts read from the rights-filtered Supabase view with two independent owners and observed strictly before kickoff.",
+        "input_contract": "20 fresh pre-event matches per participant from rights-approved primary sources with current passing independent QC; sport-specific required statistics; target-event facts are rights-filtered and observed strictly before kickoff. Control feeds are QC evidence, not automatic model features.",
     }
