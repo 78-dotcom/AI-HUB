@@ -84,6 +84,17 @@ class PrimaryControlQualityTests(unittest.TestCase):
                 with self.assertRaises(quality.SourceQualityError):
                     quality.validate_primary_control_provenance(valid_row(**changes))
 
+    def test_rejects_non_integer_audit_counts(self):
+        for field, value in (
+            ("qc_sample_size", 100.5),
+            ("qc_match_count", "98"),
+            ("qc_discrepancy_count", True),
+            ("qc_unresolved_material_discrepancies", 0.0),
+        ):
+            with self.subTest(field=field, value=value):
+                with self.assertRaisesRegex(quality.SourceQualityError, "must be integers"):
+                    quality.validate_primary_control_provenance(valid_row(**{field: value}))
+
     def test_requires_explicit_audit_provenance_and_timezone(self):
         for changes in (
             {"qc_policy_version": ""},
