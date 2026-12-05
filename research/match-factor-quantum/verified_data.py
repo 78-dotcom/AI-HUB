@@ -224,3 +224,139 @@ def load_verified_score_history(
         entity_keys=entity_keys,
         filter_entity_keys_locally=False,
     )
+
+
+
+def load_verified_event_facts(
+    sport: str,
+    canonical_event_key: str,
+    before_utc: str,
+    *,
+    after_utc: str | None = None,
+    fact_types: list[str] | None = None,
+    page_size: int = PAGE_SIZE,
+) -> list[dict]:
+    """Fetch rights-cleared two-owner facts for one canonical event via server-only RPC."""
+    normalized_sport = sport.upper().strip()
+    if normalized_sport not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
+    event_key = str(canonical_event_key or "").strip()
+    if not event_key:
+        raise ValueError("canonical_event_key is required.")
+    try:
+        before = datetime.fromisoformat(before_utc.replace("Z", "+00:00"))
+        after = (
+            datetime.fromisoformat(after_utc.replace("Z", "+00:00"))
+            if after_utc is not None else None
+        )
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("Event-fact timestamps must be valid ISO-8601 values.") from exc
+    if before.tzinfo is None or (after is not None and after.tzinfo is None):
+        raise ValueError("Event-fact timestamps must include a timezone.")
+    before = before.astimezone(timezone.utc)
+    after = after.astimezone(timezone.utc) if after is not None else None
+    if after is not None and after >= before:
+        raise ValueError("after_utc must be earlier than before_utc.")
+    if not 1 <= page_size <= 1000:
+        raise ValueError("page_size must be between 1 and 1000.")
+    selected_types = None
+    if fact_types is not None:
+        selected_types = list(dict.fromkeys(str(item or "").strip() for item in fact_types))
+        if not selected_types or any(not item for item in selected_types):
+            raise ValueError("fact_types must contain non-empty fact type names.")
+
+    base_url, key = _credentials()
+    endpoint = f"{base_url}/rest/v1/rpc/mfq_verified_event_facts"
+    body_payload = {
+        "p_sport": normalized_sport,
+        "p_canonical_event_key": event_key,
+        "p_before_utc": before.isoformat(),
+        "p_after_utc": after.isoformat() if after is not None else None,
+        "p_fact_types": selected_types,
+    }
+    body = json.dumps(body_payload).encode("utf-8")
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "Range-Unit": "items",
+    }
+
+    output: list[dict] = []
+    offset = 0
+    while True:
+        request = urllib.request.Request(
+            endpoint,
+            data=body,
+            headers={**headers, "Range": f"{offset}-{offset + page_size - 1}"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=25) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read(500).decode("utf-8", errors="replace")
+            raise VerifiedDataError(
+                f"Verified event-facts RPC failed (HTTP {exc.code}); "
+                f"check that migration 20261205242500 is applied. Details: {detail}"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise VerifiedDataError("Verified Supabase event-facts RPC is unreachable.") from exc
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise VerifiedDataError("Verified event-facts RPC returned invalid JSON.") from exc
+
+        if not isinstance(payload, list):
+            raise VerifiedDataError("Verified event-facts RPC did not return a JSON array.")
+        for row in payload:
+            if not isinstance(row, dict):
+                raise VerifiedDataError("Verified event-facts RPC returned a non-object row.")
+            required = {
+                "fact_key", "sport", "competition", "event_name", "subject",
+                "fact_type", "fact_value", "independent_owner_count",
+                "corroborating_sources", "corroborating_source_ids",
+                "latest_observed_at_utc", "canonical_event_key", "canonical_fact_key",
+            }
+            missing = required - set(row)
+            if missing:
+                raise VerifiedDataError(f"Verified event fact is missing fields: {sorted(missing)}")
+            if str(row["sport"]).upper() != normalized_sport:
+                raise VerifiedDataError("Verified event-facts RPC returned another sport.")
+            if row["canonical_event_key"] != event_key:
+                raise VerifiedDataError("Verified event-facts RPC returned another event.")
+            try:
+                owner_count = int(row["independent_owner_count"])
+            except (TypeError, ValueError) as exc:
+                raise VerifiedDataError("Invalid event-fact independent_owner_count.") from exc
+            sources = row["corroborating_sources"]
+            source_ids = row["corroborating_source_ids"]
+            if (
+                owner_count < 2
+                or not isinstance(sources, list)
+                or len({str(item).strip().casefold() for item in sources if str(item).strip()}) < 2
+                or not isinstance(source_ids, list)
+                or len({str(item).strip() for item in source_ids if str(item).strip()}) < 2
+            ):
+                raise VerifiedDataError("Event fact lacks two distinct sources and owner groups.")
+            if row["fact_value"] is None or not str(row["fact_type"] or "").strip():
+                raise VerifiedDataError("Verified event fact has no value or fact type.")
+            try:
+                observed = datetime.fromisoformat(
+                    str(row["latest_observed_at_utc"]).replace("Z", "+00:00")
+                )
+            except (TypeError, ValueError) as exc:
+                raise VerifiedDataError("Event fact has an invalid observation timestamp.") from exc
+            if observed.tzinfo is None:
+                raise VerifiedDataError("Event-fact observation timestamps require a timezone.")
+            observed = observed.astimezone(timezone.utc)
+            if observed >= before or (after is not None and observed < after):
+                raise VerifiedDataError("Event fact falls outside the requested point-in-time window.")
+            if selected_types is not None and row["fact_type"] not in selected_types:
+                raise VerifiedDataError("Event-facts RPC returned an unrequested fact type.")
+            output.append(row)
+
+        if len(payload) < page_size:
+            break
+        offset += page_size
+
+    return output
