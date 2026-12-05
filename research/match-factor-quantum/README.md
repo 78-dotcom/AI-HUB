@@ -125,6 +125,17 @@ back to SQLite or raw tables. The participant adapter calls only the two-argumen
 threshold, distinct corroborating source names, canonical keys, required
 payload shapes, and both event-date and collection-time cutoffs on every row.
 
+## Verified walk-forward backtest
+
+`verified_backtest.py` runs chronological fixtures through the production
+prediction gate and scores only outputs whose history and target-event checks
+passed. It never loads SQLite/raw match history, never passes the actual result
+to the engine, and reports blocked fixtures separately so low data coverage
+cannot be hidden. It reports multiclass Brier score, log loss and accuracy;
+it deliberately does not report ROI/EV/CLV without archived bookmaker prices
+and explicit settlement rules. The evaluator is an orchestration/evaluation
+layer, not a source of predictions or evidence of model quality.
+
 ## Verified prediction gate (integration seam)
 
 `prediction_gate.py` is the single fail-closed orchestration seam between the
