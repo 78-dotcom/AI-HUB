@@ -16,7 +16,7 @@ The operating rule remains:
 
 | Direction | Candidate | What it offers | Initial disposition |
 |---|---|---|---|
-| NHL | SportsDataverse / MoneyPuck / public NHL datasets | Game logs, box scores, play-by-play, skater/goalie and shot/xG-oriented datasets; some historical coverage reaches 2007/2008 or earlier depending on dataset. | **Candidate for technical prototype.** Verify each dataset's own license, upstream source and correction path. MoneyPuck and SportsDataverse must not be treated as independent controls without lineage proof. |
+| NHL | SportsDataverse / MoneyPuck / public NHL datasets | Game logs, box scores, play-by-play, skater/goalie and shot/xG-oriented datasets; MoneyPuck shot data spans 2007–2026. | **No commercial ingestion approval.** MoneyPuck explicitly limits its downloadable data to non-commercial use unless separately approved; NHL site terms limit NHL content to personal, non-commercial use and restrict database ingestion absent written permission. SportsDataverse wrappers/releases require per-feed rights review. |
 | NBA | SportsDataverse (hoopR / nba packages), NBA Stats endpoints via nba_api | Schedules, rosters, box scores, play-by-play and player/team stats. | **Candidate for prototype.** nba_api is an unofficial wrapper; its MIT license covers the code, not automatically NBA data. Check endpoint terms, rate limits and data lineage. |
 | KHL | SportsDataverse KHL loaders using KHL REST and KHL Webcaster endpoints | Schedule/results and selected KHL game/player/team facts through public site endpoints. | **Technical candidate only / legal review required.** The package documentation flags Russian operators and potential sanctions/legal issues for published mirrors or redistribution. Do not scrape, mirror or ingest until owner/terms review. |
 | Major football | OpenFootball repositories | Public-domain/CC0 fixtures and results across many countries and competitions. | **Good low-risk baseline for match identity, schedule and final result**, subject to repository-specific license confirmation. Not enough by itself for lineups, player statistics, shots, corners, cards or odds. |
@@ -27,6 +27,13 @@ The operating rule remains:
 | Volleyball | FIVB VIS public web service; VolleyballAPI | Public match metadata and selected official match fields; VolleyballAPI advertises set scores and archive seasons. | **No ready free deep-history source established.** FIVB public endpoints do not themselves grant commercial model/QC rights. VolleyballAPI free key is limited to today/yesterday; archive since 2001 is on paid Archive/Complete plans. Do not build around a paid tier without approval. |
 
 ## Important evidence and exclusions
+
+### NHL and MoneyPuck restriction
+MoneyPuck's public download page states that its data is free for non-commercial purposes and journalists' ad-hoc use; other uses require contacting the publisher for approval. Its shot dataset is technically rich (over two million shots from 2007–2026), but the public grant does not clear a commercial Match-Factor corpus. NHL.com terms likewise limit NHL content to personal, non-commercial use and prohibit copying or entering NHL content into a database absent express written permission or another legal basis. Therefore neither MoneyPuck downloads nor direct NHL site/API extraction is admitted to the commercial corpus under the reviewed public terms. A separately licensed provider or a written permission is required.
+
+References:
+- https://www.moneypuck.com/data.htm
+- https://www.nhl.com/info/terms-of-service
 
 ### SportsDataverse
 The SportsDataverse describes a family of open-source packages and versioned season data releases, with play-by-play and stats across CFB, MBB, WBB, NFL, NBA, WNBA, NHL, PWHL, MLB and more. Its Python documentation maps KHL to KHL REST and KHL Webcaster endpoints; MLB loaders include MLB Stats API, Baseball Savant, ESPN and other sources; soccer loaders include ESPN, FotMob, UEFA, FIFA, Football-Data.co.uk, OpenLigaDB and other sources.
