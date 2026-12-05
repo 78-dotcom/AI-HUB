@@ -112,6 +112,48 @@ REVOKE ALL ON TABLE mfq.prediction_eligible_sources FROM PUBLIC, anon, authentic
 GRANT SELECT ON TABLE mfq.source_rights_current TO service_role;
 GRANT SELECT ON TABLE mfq.prediction_eligible_sources TO service_role;
 
+-- Enforce the same rights gate at the raw-data persistence boundary. This
+-- prevents service-role ingestion from bypassing the verified views.
+CREATE OR REPLACE FUNCTION mfq.require_prediction_source_rights()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $function$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM mfq.prediction_eligible_sources eligible
+    WHERE eligible.source_id = NEW.source_id
+  ) THEN
+    RAISE EXCEPTION
+      'Source % is not approved for Match-Factor collection, storage, model training, prediction generation, public output and commercial use',
+      NEW.source_id
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION mfq.require_prediction_source_rights() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_mfq_require_prediction_source_rights
+  ON mfq.research_observations;
+CREATE TRIGGER trg_mfq_require_prediction_source_rights
+BEFORE INSERT OR UPDATE ON mfq.research_observations
+FOR EACH ROW EXECUTE FUNCTION mfq.require_prediction_source_rights();
+
+DROP TRIGGER IF EXISTS trg_mfq_require_prediction_source_rights
+  ON mfq.entity_match_history;
+CREATE TRIGGER trg_mfq_require_prediction_source_rights
+BEFORE INSERT OR UPDATE ON mfq.entity_match_history
+FOR EACH ROW EXECUTE FUNCTION mfq.require_prediction_source_rights();
+
+DROP TRIGGER IF EXISTS trg_mfq_require_prediction_source_rights
+  ON mfq.openligadb_match_staging;
+CREATE TRIGGER trg_mfq_require_prediction_source_rights
+BEFORE INSERT OR UPDATE ON mfq.openligadb_match_staging
+FOR EACH ROW EXECUTE FUNCTION mfq.require_prediction_source_rights();
+
 -- Reassert Match-Factor's current two-independent-owner corroboration gate.
 -- Two genuinely independent upstream owners are sufficient; aliases and mirrors count once.
 
