@@ -73,3 +73,12 @@ Do not invent a universal pass-rate threshold. Set and document thresholds per f
 - No source is promoted based on a passing unit test alone; a real sample audit and documented quality report are required.
 - Run all repository tests and CI on the isolated branch.
 - Keep PR draft and live betting disabled until source rights, real data coverage, calibration, walk-forward backtesting, and paper-trading gates pass.
+
+
+## QC pass criteria recorded in the audit ledger
+
+Each audit policy version must declare two scope-specific values:
+- `min_sample_size`: the minimum number of records required for that sport, competition, field group, and source scope;
+- `max_discrepancy_rate`: the maximum permitted discrepancy fraction for that same scope.
+
+A QC audit may be marked `pass` only when the observed sample meets the configured minimum, its discrepancy rate is at or below the configured maximum, and unresolved material discrepancies equal zero. The database and Python prediction gate both enforce these conditions. Threshold values are not hard-coded globally; they must be justified by the measured pilot and retained with the immutable audit record.
