@@ -968,6 +968,8 @@ BEGIN
         AND audit.competition_scope IN (v_audit->>'competition', '*')
         AND audit.field_group = v_audit->>'field_group'
         AND audit.policy_version = v_audit->>'policy_version'
+        AND audit.scope_start_utc <= v_captured_at
+        AND audit.scope_end_utc >= v_captured_at
         AND audit.status = 'pass'
         AND audit.unresolved_material_discrepancies = 0
         AND audit.checked_at_utc <= NEW.prediction_time_utc
