@@ -108,3 +108,8 @@ Assignment records are immutable. A one-way append-only closure event ends an as
 ## Final terminology (user-approved)
 
 Match-Factor uses **one data source plus one control check** for each scoped stream. The Primary is the sole source of feature records. The Control is an independent quality-control check only: it audits accuracy, completeness, provenance and material discrepancies, and is never ingested as a second feature feed or counted as a second model-data source. A failed, expired or materially discrepant control audit blocks the affected scope until a passing replacement audit is recorded.
+
+
+## Quarantine and latest-audit rule
+
+A QC failure, warning or unresolved material discrepancy opens an append-only quarantine event for the affected Primary/Control scope. A later passing QC audit with zero unresolved material discrepancies appends a resolution event; the original event is never edited or deleted. Verified views and as-of RPCs select the latest applicable audit first and only then test status, expiry, rights and active assignments. They must never fall back to an older passing audit when a newer warning, failure, expired audit or invalid Control supersedes it. Archive validation applies the same latest-audit rule at the prediction cutoff.
