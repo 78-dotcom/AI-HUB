@@ -76,3 +76,56 @@ StatsBomb Open Data provides match events, lineups and selected 360 files for re
 - No Supabase migration, production ingest, deployment or merge.
 - PR #52 remains Draft.
 - Previous commit 4b57548a89b71ba8505ea710ea743ffd7667e776 passed CI (run 47524298229). This follow-up document requires its own CI result.
+
+
+## Second qualification pass — API rights, revision windows and KHL fallback
+
+### MySportsFeeds — independence strengthened; commercial API rights still not established
+
+The current FAQ gives unusually specific provenance evidence: MSF describes itself as its own data source, combining subscriber-submitted play reports (reviewed by moderators) with its own staff's live play entry and reconciliation. It says statistics are derived from those plays. This is stronger evidence of a distinct initial capture path than a generic aggregator claim.
+
+The same FAQ says discrepancies often arise from league changes made overnight or days after a game. The QC protocol must therefore preserve the first MSF-observed version separately from subsequent MSF edits and league-driven corrections. Final settled values alone cannot establish independent capture.
+
+The public commercial pricing page confirms NHL/NBA availability and separate CORE, STATS and DETAILS feed tiers. CORE alone is not enough for Match-Factor's game-level player/team histories; the relevant STATS and DETAILS feeds must be priced and qualified separately. The public website Terms of Use expressly govern use of the website and its content, not a sufficiently detailed commercial API data licence. The public material reviewed does not expressly grant Match-Factor's required model training/backtesting, betting decision-support, QC sharing or audit-retention rights.
+
+**Disposition remains:** technical_candidate_legal_blocked. Do not register, trial, download or ingest. If this provider is ever advanced, require its API agreement and field-level rights schedule before any sample data is retained.
+
+Evidence: https://www.mysportsfeeds.com/faq/ ; https://www.mysportsfeeds.com/data-feeds ; https://www.mysportsfeeds.com/feed-pricing/ ; https://www.mysportsfeeds.com/terms-use/
+
+### Wyscout — technical depth is real; API licence and durable point-in-time history remain blockers
+
+The current Wyscout API reference documents match events with event types, timestamps, locations and possession context; match- and player-level advanced statistics; fixtures and historical season match lists. This is technically relevant to football QC and model features.
+
+However, the API's updated-objects endpoint only allows polling back up to 168 hours (one week). That is an update-discovery window, not a durable immutable revision archive or arbitrary as-of-time reconstruction. It is not sufficient by itself to recreate what the API showed before a historical kickoff.
+
+The public individual Platform Terms (last version 21 Aug 2023) make the applicable commercial offer part of the contract and state that offer prevails over general terms. They do not expressly grant the requested Match-Factor rights to retain raw API records for model training/backtesting, betting decision support, independent QC comparisons and post-termination audit retention. They also prohibit transfer/sublicensing of service access. Hudl's current Data API marketing describes Database, Stats, Events and Physical Data packs, but marketing is not a licence schedule.
+
+**Disposition:** retain Wyscout as a high-value football technical candidate only. No rights clearance, no reliable historical point-in-time proof, and no independent-control approval until a signed API/commercial schedule resolves those items by competition and field.
+
+Evidence: https://apidocs.wyscout.com/ ; https://p-cms-1.hudl.com/products/wyscout/data-api ; https://static.hudl.com/craft/legal/Wyscout-Platform-Individual-Terms-and-Conditions_2023-08-21.pdf
+
+### KHL — define a manual video audit instead of pretending another feed is independent
+
+The 2025 KHL Sports Regulations identify the official statistics chain: KHL Statistics and Analytics Department, approved club statistics crews and STM. The Statistics Commission can correct official reports using STM data and/or competition video, with corrections published by KHL. The league's 2026/27 seminar confirms that match actions are captured live by club crews both manually and with automated counting.
+
+This means a second vendor that republishes KHL's official report is not an independent control. Until an independently collected and rights-cleared KHL feed is demonstrated, the defensible fallback is a separately labelled manual_video_audit, not a second API source:
+1. Draw a reproducible random sample of completed matches and stratify by season, home/away club and stat category.
+2. Use a lawfully accessible video source whose licence permits internal analysis and evidence retention; do not copy KHL API/stat records into the audit input.
+3. Two reviewers independently code only directly observable fields (for example goals, timing, credited participants where visible, and selected shots); retain reviewer, video source/timecode, observation timestamp and disagreement record.
+4. Adjudicate disagreements with a third reviewer and preserve both original observations plus adjudication.
+5. Mark unobservable/ambiguous fields not_auditable; do not force a pass. Do not treat video as a reliable independent measure for every hit, faceoff, blocked shot or on-ice shift.
+6. Compare the resulting audit against the primary record only after the independent coding is locked. Track field-specific agreement and error rates.
+
+This closes part of the QC-method gap without falsely claiming a second data vendor. It does not create historical data rights or authorize production ingestion.
+
+Evidence: https://www.khl.ru/documents/KHL_sports_regulations_2025_eng.pdf ; https://www.khl.ru/news/2026/08/24/564336.html
+
+## Revised next gate — stop vendor browsing and qualify actual samples only after authorization
+
+The public-source discovery pass has reached diminishing returns. Further vendor-name searches are not a substitute for signed rights schedules or observed sample records. The remaining blockers are now concrete:
+- NHL/NBA: MSF commercial API agreement + first-observed/revision sample.
+- KHL: manual video-audit protocol and lawful video source, unless an independently collected provider proves lineage.
+- Major football: Wyscout API commercial schedule + competition/field lineage + revision/PIT sample; keep FIFA/Opta alignment exclusions.
+- Remaining sports: retain existing source-specific decisions; do not relax rights or independence gates to fill the matrix.
+
+No account, key, free trial, provider contact, purchase, download, data import, migration, deployment or merge was performed in this pass.
