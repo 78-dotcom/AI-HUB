@@ -33,6 +33,7 @@ def evidence(value="confirmed", checked="2026-12-01T10:00:00Z"):
 
 def fixture(day, actual="home", checks=None):
     return {
+        "event_id": f"NBA:2026-12-{day:02d}:ALPHA:BETA",
         "sport": "NBA", "market": "moneyline",
         "kickoff_utc": f"2026-12-{day:02d}T19:00:00Z",
         "entity_keys": ["NBA:TEAM:ALPHA", "NBA:TEAM:BETA"],
@@ -40,6 +41,12 @@ def fixture(day, actual="home", checks=None):
             "starting_lineups": evidence(), "injuries": evidence("clear")
         },
         "actual": actual,
+        "actual_evidence": {
+            "verified": True,
+            "value": actual,
+            "checked_at_utc": f"2026-12-{day:02d}T23:00:00Z",
+            "independent_owner_ids": ["official-owner-a", "official-owner-b"],
+        },
     }
 
 
@@ -77,6 +84,21 @@ class VerifiedBacktestTests(unittest.TestCase):
         self.assertEqual(result["fixtures_blocked"], 1)
         self.assertEqual(self.calls, [])
         self.assertEqual(result["coverage"], 0.0)
+
+    def test_single_owner_or_pre_kickoff_settlement_is_not_scored(self):
+        item = fixture(10)
+        item["actual_evidence"]["independent_owner_ids"] = ["official-owner-a", "official-owner-a"]
+        result = backtest.evaluate_verified_walk_forward([item], engine=self.engine)
+        self.assertEqual(result["fixtures_scored"], 0)
+        self.assertEqual(result["fixtures_blocked"], 1)
+        self.assertEqual(self.calls, [])
+
+        item = fixture(10)
+        item["actual_evidence"]["checked_at_utc"] = "2026-12-10T18:59:59Z"
+        result = backtest.evaluate_verified_walk_forward([item], engine=self.engine)
+        self.assertEqual(result["fixtures_scored"], 0)
+        self.assertEqual(result["fixtures_blocked"], 1)
+        self.assertEqual(self.calls, [])
 
     def test_short_verified_history_is_reported_as_blocked(self):
         def loader(sport, before, keys):
