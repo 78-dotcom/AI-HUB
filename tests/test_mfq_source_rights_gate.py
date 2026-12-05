@@ -1,0 +1,50 @@
+from pathlib import Path
+import unittest
+
+MIGRATION = (
+    Path(__file__).resolve().parents[1]
+    / "supabase"
+    / "migrations"
+    / "20261205241000_mfq_enforce_structured_source_rights_gate.sql"
+)
+
+
+class StructuredSourceRightsGateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
+
+    def test_rights_reviews_are_append_only(self):
+        self.assertIn("before update or delete on mfq.source_rights_reviews", self.sql)
+        self.assertIn("source rights review history is append-only", self.sql)
+
+    def test_rights_table_is_private_and_rls_enabled(self):
+        self.assertIn("alter table mfq.source_rights_reviews enable row level security", self.sql)
+        self.assertIn("revoke all on table mfq.source_rights_reviews from public, anon, authenticated", self.sql)
+        self.assertIn("grant select, insert on table mfq.source_rights_reviews to service_role", self.sql)
+
+    def test_no_source_is_auto_approved(self):
+        self.assertNotIn("insert into mfq.source_rights_reviews", self.sql)
+        self.assertIn("coalesce(r.review_status, 'unreviewed')", self.sql)
+
+    def test_prediction_eligibility_requires_all_scopes(self):
+        required = (
+            "collection", "storage", "model_training",
+            "prediction_generation", "public_output", "commercial_use",
+        )
+        for scope in required:
+            with self.subTest(scope=scope):
+                self.assertIn(f"'{scope}'", self.sql)
+        self.assertIn("rights_review_status = 'approved'", self.sql)
+
+    def test_all_verified_views_use_prediction_eligible_sources(self):
+        self.assertEqual(self.sql.count("join mfq.prediction_eligible_sources"), 3)
+        self.assertNotIn("join mfq.research_sources", self.sql)
+
+    def test_two_owner_threshold_is_preserved(self):
+        self.assertGreaterEqual(self.sql.count("count(distinct"), 2)
+        self.assertIn("having count(distinct s.upstream_owner_id) >= 2", self.sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
