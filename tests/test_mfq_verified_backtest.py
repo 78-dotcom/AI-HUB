@@ -28,7 +28,8 @@ def history(keys):
 
 def evidence(value="confirmed", checked="2026-12-01T10:00:00Z"):
     return {"verified": True, "value": value, "checked_at_utc": checked,
-            "independent_owner_ids": ["owner-a", "owner-b"]}
+            "independent_owner_ids": ["owner-a", "owner-b"],
+            "source_ids": ["source-a", "source-b"]}
 
 
 def fixture(day, actual="home", checks=None):
