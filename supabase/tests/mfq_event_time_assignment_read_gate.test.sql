@@ -80,6 +80,17 @@ SELECT extensions.is(
 
 SELECT extensions.is(
   mfq.source_assignment_valid_at(
+    'NHL','NHL','participant_history',
+    '20000000-0000-0000-0000-000000000001',
+    '30000000-0000-0000-0000-000000000001',
+    'primary','2026-01-01 00:00:00+00','2026-03-01 00:00:00+00'
+  ),
+  true,
+  'assignment is valid at its inclusive start boundary'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
     'NBA','NBA','participant_history',
     '20000000-0000-0000-0000-000000000002',
     '30000000-0000-0000-0000-000000000002',
