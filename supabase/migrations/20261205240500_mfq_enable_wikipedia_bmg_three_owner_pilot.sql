@@ -1,5 +1,6 @@
+-- Keep this source disabled: Wikipedia rows cite Kicker reports, so distinct upstream ownership is not established.
 update mfq.research_sources
-set enabled=true, reviewed_at_utc=now()
+set enabled=false, reviewed_at_utc=now()
 where source_name='Wikipedia 2025-26 Borussia Mönchengladbach Season Match Details'
   and upstream_owner_id=(
     select upstream_owner_id from mfq.source_owner_registry
@@ -64,7 +65,6 @@ exact_overlap as (
 source as (
   select source_id from mfq.research_sources
   where source_name='Wikipedia 2025-26 Borussia Mönchengladbach Season Match Details'
-    and enabled is true
 ),
 ins as (
   insert into mfq.research_observations
@@ -81,7 +81,7 @@ ins as (
     s.source_id,
     'https://en.wikipedia.org/w/index.php?title=2025%E2%80%9326_Borussia_M%C3%B6nchengladbach_season&oldid=1360431319',
     now(),
-    'Third-owner pilot. Wikipedia community-maintained match details table, revision 1360431319, CC BY-SA 4.0; row-level citations point to Kicker match reports. Only factual date/team/score extracted; attribution and share-alike apply. Exact score matched the existing OpenFootball and OpenLigaDB observations. Five of the 34 Wikipedia matches have no OpenFootball canonical event and were not promoted. Collected 2026-12-05; not usable for backtests with target dates before collection.',
+    'Candidate-only audit evidence from the Wikipedia community-maintained match details table, revision 1360431319, CC BY-SA 4.0. The match rows cite Kicker reports; Wikipedia is not accepted as a distinct upstream owner for the three-owner gate until row-level provenance and rights review establishes independence. The source remains disabled, so these observations must not enter verified views, participant histories, predictions or backtests. Only factual date/team/score extracted; attribution and share-alike apply. Exact scores matched existing OpenFootball and OpenLigaDB observations. Five of the 34 Wikipedia matches have no OpenFootball canonical event and were not promoted. Collected 2026-12-05; not usable for backtests with target dates before collection.',
     m.canonical_event_key,
     m.canonical_fact_key
   from exact_overlap m cross join source s
