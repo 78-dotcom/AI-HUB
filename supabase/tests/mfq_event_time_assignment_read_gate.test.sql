@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(7);
+SELECT extensions.plan(9);
 
 -- Bypass assignment-validation triggers and foreign keys only for deterministic
 -- helper-predicate fixtures. The production trigger behavior is covered by the
@@ -42,6 +42,13 @@ INSERT INTO mfq.source_role_assignments (
   '20000000-0000-0000-0000-000000000004',
   '30000000-0000-0000-0000-000000000004', 4,
   '2026-01-01 00:00:00+00', NULL, '2025-12-01 00:00:00+00'
+),
+(
+  '10000000-0000-0000-0000-000000000005', 'KHL', 'KHL',
+  'participant_history', 'primary',
+  '20000000-0000-0000-0000-000000000005',
+  '30000000-0000-0000-0000-000000000005', 5,
+  '2026-01-01 00:00:00+00', NULL, '2025-12-01 00:00:00+00'
 );
 
 INSERT INTO mfq.source_role_assignment_closures (
@@ -51,6 +58,12 @@ INSERT INTO mfq.source_role_assignment_closures (
   '10000000-0000-0000-0000-000000000003',
   '2026-01-31 00:00:00+00',
   'test closure boundary',
+  '2026-01-31 00:00:00+00'
+), (
+  '40000000-0000-0000-0000-000000000002',
+  '10000000-0000-0000-0000-000000000005',
+  '2026-01-31 00:00:00+00',
+  'closure-only boundary',
   '2026-01-31 00:00:00+00'
 );
 
@@ -129,6 +142,17 @@ SELECT extensions.is(
   ),
   false,
   'Control assignment cannot satisfy a Primary-role read check'
+);
+
+SELECT extensions.is(
+  mfq.source_assignment_valid_at(
+    'KHL','KHL','participant_history',
+    '20000000-0000-0000-0000-000000000005',
+    '30000000-0000-0000-0000-000000000005',
+    'primary','2026-02-01 00:00:00+00','2026-03-01 00:00:00+00'
+  ),
+  false,
+  'a closure event independently ends assignment eligibility at its timestamp'
 );
 
 SELECT * FROM extensions.finish();
