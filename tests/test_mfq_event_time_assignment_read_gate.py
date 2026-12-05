@@ -28,6 +28,20 @@ class EventTimeAssignmentReadGateTests(unittest.TestCase):
         self.assertIn("a.valid_to_utc > p_effective_at", self.sql)
         self.assertIn("c.closed_at_utc <= p_effective_at", self.sql)
 
+    def test_legacy_score_view_is_retired_as_a_direct_read_path(self):
+        self.assertIn(
+            "alter view mfq.verified_score_history",
+            self.sql,
+        )
+        self.assertIn(
+            "rename to verified_score_history_pre_assignment_gate",
+            self.sql,
+        )
+        self.assertRegex(
+            self.sql,
+            r"revoke all on table mfq\.verified_score_history_pre_assignment_gate[\\s\\S]{0,140}from public, anon, authenticated, service_role",
+        )
+
     def test_both_primary_and_control_are_required_on_every_verified_read(self):
         expected = {
             "verified_entity_match_history": ("primary", "control"),
