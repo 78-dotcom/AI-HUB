@@ -4,7 +4,7 @@
 
 This matrix follows the new Primary Source + Independent Control architecture. A control provider is used for scoped, periodic QC audits, not automatically as a model feature source. It must still be genuinely independent of the primary feed's upstream for the audited fields, and its own terms must permit the QC comparison and retention of audit evidence.
 
-No provider in this matrix is approved. Candidate status is not permission to collect data.
+No provider in this matrix is approved. Candidate status is not permission to collect data. The separate SportsDataIO qualification memo records its feed-depth gaps; do not treat it as a complete eight-sport deep-feed provider.
 
 ## Candidate matrix
 
@@ -60,7 +60,7 @@ A control audit must record its own source, owner, scope, sample size, discrepan
 
 ## Priority order for next qualification work
 
-1. **SportsDataIO** — request the exact per-competition feed matrix and field-level upstream map across all eight directions; confirm commercial model/betting/retention rights in the actual order form.
+1. **SportsDataIO** — request the exact per-competition feed matrix and field-level upstream map. Deep feeds are documented for NHL/NBA/MLB and selected NFL/CFB/football/tennis products, but KHL and volleyball depth is not established; CFB has no lineup/depth-chart feed. Confirm commercial model/betting/retention rights in the actual order form.
 2. **CFBD** — map NCAA football feed lineage and determine whether its event facts are independent from the proposed SportsDataIO NCAA feed.
 3. **Retrosheet** — define the exact MLB historical event fields and attribution implementation for a possible historical QC sample.
 4. **MySportsFeeds** — obtain the API data licence and feed-level collection/provenance schedule for NHL/NBA/NFL/MLB.
