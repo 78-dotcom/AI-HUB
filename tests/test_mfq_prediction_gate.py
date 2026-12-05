@@ -37,6 +37,7 @@ class PredictionGateTests(unittest.TestCase):
             "value": value,
             "checked_at_utc": "2026-12-10T17:00:00Z",
             "independent_owner_ids": ["official-owner-a", "official-owner-b"],
+            "source_ids": ["source-a", "source-b"],
         }
         self.checks = {"starting_lineups": evidence("confirmed"), "injuries": evidence("checked")}
         self.engine = Mock(return_value={"probability": 0.61})
