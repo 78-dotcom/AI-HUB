@@ -24,7 +24,8 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("mfq.source_role_assignment_closures", self.sql)
         self.assertIn("prediction_eligible_sources", self.sql)
         self.assertIn("r.review_id = a.rights_review_id", self.sql)
-        self.assertIn("tstzrange(a.valid_from_utc, a.valid_to_utc, '[)')", self.sql)
+        self.assertIn("coalesce((select c.closed_at_utc", self.sql)
+        self.assertIn("tstzrange(new.valid_from_utc, new.valid_to_utc, '[)')", self.sql)
         self.assertIn("only one primary and one control are allowed per scope", self.sql)
         self.assertIn("a.competition_scope = '*'", self.sql)
 
@@ -44,7 +45,7 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("mfq.assert_assigned_sources_for_qc_audit()", self.sql)
         self.assertIn("before insert on mfq.source_quality_audits", self.sql)
         self.assertIn("complete audit scope", self.sql)
-        self.assertIn("closed_at_utc < new.scope_end_utc", self.sql)
+        self.assertEqual(self.sql.count("closed_at_utc < new.scope_end_utc"), 2)
         self.assertIn("assignment_role = 'primary'", self.sql)
         self.assertIn("assignment_role = 'control'", self.sql)
 
