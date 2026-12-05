@@ -15,17 +15,17 @@ SUPPORTED_SPORTS = {
     "AMERICAN_FOOTBALL", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
 }
 
-REQUIRED_PRE_EVENT_CHECKS = {
-    "NHL": ("confirmed_goalies", "lineups", "injuries"),
-    "NBA": ("starting_lineups", "injuries"),
-    "KHL": ("confirmed_goalies", "lineups", "injuries"),
-    "FOOTBALL": ("lineups", "injuries", "suspensions"),
+REQUIRED_PRE_EVENT_FACTS = {
+    "NHL": ("confirmed_goalie", "lineup", "injury_status"),
+    "NBA": ("starting_lineup", "injury_status"),
+    "KHL": ("confirmed_goalie", "lineup", "injury_status"),
+    "FOOTBALL": ("lineup", "injury_status", "suspension_status"),
     "TENNIS": ("player_status", "surface"),
-    "AMERICAN_FOOTBALL": ("starting_quarterbacks", "injuries", "inactive_players"),
-    "NFL": ("starting_quarterbacks", "injuries", "inactive_players"),
-    "NCAA_FOOTBALL": ("starting_quarterbacks", "injuries", "inactive_players"),
-    "VOLLEYBALL": ("starting_lineups", "injuries"),
-    "MLB": ("starting_pitchers", "batting_orders", "bullpen_status"),
+    "AMERICAN_FOOTBALL": ("starting_quarterback", "injury_status", "inactive_list"),
+    "NFL": ("starting_quarterback", "injury_status", "inactive_list"),
+    "NCAA_FOOTBALL": ("starting_quarterback", "injury_status", "inactive_list"),
+    "VOLLEYBALL": ("starting_lineup", "injury_status"),
+    "MLB": ("starting_pitcher", "batting_order", "bullpen_availability"),
 }
 
 
@@ -75,13 +75,31 @@ def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str
     return module.load_verified_participant_histories(sport, cutoff_date, entity_keys, n=20)
 
 
+
+def _load_verified_target_facts(
+    sport: str, canonical_event_key: str, before_utc: str, fact_types: list[str]
+) -> list[dict[str, Any]]:
+    """Production-only loader for two-owner, rights-cleared event facts."""
+    from pathlib import Path
+    import importlib.util
+    module_path = Path(__file__).resolve().with_name("verified_data.py")
+    spec = importlib.util.spec_from_file_location("mfq_verified_event_facts_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise PredictionBlocked("Verified event-facts adapter is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load_verified_event_facts(
+        sport, canonical_event_key, before_utc, fact_types=fact_types
+    )
+
+
 def run_verified_prediction(
     *,
     sport: str,
     market: str,
     target_kickoff_utc: str,
     entity_keys: Iterable[str],
-    pre_event_checks: dict[str, Any],
+    canonical_event_key: str,
     engine: Callable[..., Any],
 ) -> dict[str, Any]:
     """Run an injected market engine only after every fail-closed gate passes."""
@@ -99,50 +117,64 @@ def run_verified_prediction(
     if not 2 <= len(selected) <= 4 or any(not key for key in selected):
         raise ValueError("Provide two to four non-empty canonical participant keys.")
 
-    required_checks = REQUIRED_PRE_EVENT_CHECKS[normalized_sport]
-    if not isinstance(pre_event_checks, dict):
-        pre_event_checks = {}
-    missing_checks = []
-    for check in required_checks:
-        evidence = pre_event_checks.get(check)
-        if not isinstance(evidence, dict) or evidence.get("verified") is not True:
-            missing_checks.append(check)
-            continue
-        owners = evidence.get("independent_owner_ids")
-        source_ids = evidence.get("source_ids")
-        if (
-            not isinstance(owners, list)
-            or len({str(owner).strip() for owner in owners if str(owner).strip()}) < 2
-            or not isinstance(source_ids, list)
-            or len({str(source).strip() for source in source_ids if str(source).strip()}) < 2
-        ):
-            missing_checks.append(check)
-            continue
-        try:
-            checked_at = _validate_target_kickoff(evidence.get("checked_at_utc", ""))
-        except ValueError:
-            missing_checks.append(check)
-            continue
-        if checked_at >= kickoff or "value" not in evidence or evidence.get("value") is None:
-            missing_checks.append(check)
+    event_key = str(canonical_event_key or "").strip()
+    if not event_key:
+        raise ValueError("A canonical_event_key is required.")
 
-    if missing_checks:
+    required_fact_types = list(REQUIRED_PRE_EVENT_FACTS[normalized_sport])
+
+    try:
+        histories = _load_verified_histories(normalized_sport, cutoff_date, selected)
+        target_facts = _load_verified_target_facts(
+            normalized_sport, event_key, kickoff.isoformat(), required_fact_types
+        )
+    except Exception as exc:
+        raise PredictionBlocked(
+            "Verified Supabase participant history or target-event facts are unavailable; no raw-data fallback was used."
+        ) from exc
+
+    facts_by_type: dict[str, list[dict[str, Any]]] = {}
+    for fact in target_facts:
+        if not isinstance(fact, dict):
+            raise PredictionBlocked("Verified target-event facts contain a non-object row.")
+        if fact.get("canonical_event_key") != event_key or str(fact.get("sport", "")).upper() != normalized_sport:
+            raise PredictionBlocked("Verified target-event facts contain another sport or event.")
+        try:
+            owner_count = int(fact.get("independent_owner_count", 0))
+        except (TypeError, ValueError):
+            owner_count = 0
+        sources = fact.get("corroborating_sources")
+        source_ids = fact.get("corroborating_source_ids")
+        if (
+            owner_count < 2
+            or not isinstance(sources, list)
+            or len({str(item).strip().casefold() for item in sources if str(item).strip()}) < 2
+            or not isinstance(source_ids, list)
+            or len({str(item).strip() for item in source_ids if str(item).strip()}) < 2
+        ):
+            raise PredictionBlocked("A target-event fact lacks two independent source owners.")
+        try:
+            observed = _validate_target_kickoff(fact.get("latest_observed_at_utc", ""))
+        except ValueError as exc:
+            raise PredictionBlocked("A target-event fact has an invalid observation timestamp.") from exc
+        if observed >= kickoff:
+            raise PredictionBlocked("A target-event fact was observed at/after kickoff.")
+        fact_type = str(fact.get("fact_type") or "").strip()
+        if fact_type not in required_fact_types or fact.get("fact_value") is None:
+            raise PredictionBlocked("A target-event fact has an unsupported type or empty value.")
+        facts_by_type.setdefault(fact_type, []).append(fact)
+
+    missing_fact_types = [fact_type for fact_type in required_fact_types if not facts_by_type.get(fact_type)]
+    if missing_fact_types:
         return {
             "status": "blocked",
             "sport": normalized_sport,
             "market": market.strip(),
             "target_kickoff_utc": kickoff.isoformat(),
-            "reason": "Target-event checks lack two-owner evidence or were collected at/after kickoff.",
-            "missing_pre_event_checks": missing_checks,
+            "reason": "Target-event facts are not verified by two independent, rights-cleared owners.",
+            "missing_target_facts": missing_fact_types,
             "engine_called": False,
         }
-
-    try:
-        histories = _load_verified_histories(normalized_sport, cutoff_date, selected)
-    except Exception as exc:
-        raise PredictionBlocked(
-            "Verified Supabase history is unavailable or invalid; no raw-data fallback was used."
-        ) from exc
 
     participants = histories.get("participants") if isinstance(histories, dict) else None
     if not isinstance(participants, dict):
@@ -193,6 +225,7 @@ def run_verified_prediction(
         market=market.strip(),
         target_kickoff_utc=kickoff.isoformat(),
         participants={key: participants[key] for key in selected},
+        target_facts=facts_by_type,
     )
     return {
         "status": "engine_completed",
@@ -201,5 +234,5 @@ def run_verified_prediction(
         "target_kickoff_utc": kickoff.isoformat(),
         "engine_called": True,
         "result": result,
-        "input_contract": "20 fresh, two-owner verified pre-event matches per participant; sport-specific required statistics; target-event checks passed.",
+        "input_contract": "20 fresh, two-owner verified pre-event matches per participant; sport-specific required statistics; target-event facts read from the rights-filtered Supabase view with two independent owners and observed strictly before kickoff.",
     }
