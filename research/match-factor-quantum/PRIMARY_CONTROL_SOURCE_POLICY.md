@@ -31,6 +31,8 @@ Control checks record metadata rather than silently merging values into the prim
 
 A failed or expired control check blocks the affected primary source, sport/competition, field group, or time window according to the configured scope. It must not rewrite the original primary observation. Material disagreements are quarantined for review.
 
+The QC audit's availability timestamp is assigned by the database when the append-only audit row is inserted. Caller-supplied check/creation timestamps are overwritten with the same server timestamp. This prevents backdated or future-dated audit metadata from making a control check appear available at an earlier prediction cutoff. A QC audit recorded after a historical kickoff cannot qualify that historical prediction.
+
 ## Prediction eligibility
 
 A primary record is eligible only if:
