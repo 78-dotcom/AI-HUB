@@ -19,6 +19,72 @@ CREATE TABLE IF NOT EXISTS mfq.source_role_assignments (
   )
 );
 
+-- Assignment rows remain immutable. A one-way, server-timestamped closure
+-- event ends an assignment without rewriting its history and permits a later
+-- non-overlapping assignment.
+CREATE TABLE IF NOT EXISTS mfq.source_role_assignment_closures (
+  closure_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  assignment_id uuid NOT NULL UNIQUE
+    REFERENCES mfq.source_role_assignments(assignment_id) ON DELETE RESTRICT,
+  closed_at_utc timestamptz NOT NULL,
+  reason text NOT NULL CHECK (length(btrim(reason)) > 0),
+  created_at_utc timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE OR REPLACE FUNCTION mfq.validate_source_role_assignment_closure()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_valid_from timestamptz;
+  v_valid_to timestamptz;
+BEGIN
+  NEW.closed_at_utc := clock_timestamp();
+  NEW.created_at_utc := NEW.closed_at_utc;
+
+  SELECT valid_from_utc, valid_to_utc
+    INTO v_valid_from, v_valid_to
+  FROM mfq.source_role_assignments
+  WHERE assignment_id = NEW.assignment_id;
+
+  IF NOT FOUND OR NEW.closed_at_utc <= v_valid_from
+     OR (v_valid_to IS NOT NULL AND NEW.closed_at_utc >= v_valid_to) THEN
+    RAISE EXCEPTION 'assignment closure must fall inside an active assignment period'
+      USING ERRCODE = '22023';
+  END IF;
+
+  RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION mfq.reject_source_role_assignment_closure_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+BEGIN
+  RAISE EXCEPTION 'assignment closure history is append-only'
+    USING ERRCODE = '55000';
+END;
+$function$;
+
+CREATE TRIGGER trg_mfq_validate_source_role_assignment_closure
+BEFORE INSERT ON mfq.source_role_assignment_closures
+FOR EACH ROW EXECUTE FUNCTION mfq.validate_source_role_assignment_closure();
+
+CREATE TRIGGER trg_mfq_source_role_assignment_closures_append_only
+BEFORE UPDATE OR DELETE ON mfq.source_role_assignment_closures
+FOR EACH ROW EXECUTE FUNCTION mfq.reject_source_role_assignment_closure_mutation();
+
+ALTER TABLE mfq.source_role_assignment_closures ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE mfq.source_role_assignment_closures FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON TABLE mfq.source_role_assignment_closures TO service_role;
+REVOKE ALL ON FUNCTION mfq.validate_source_role_assignment_closure() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION mfq.reject_source_role_assignment_closure_mutation() FROM PUBLIC, anon, authenticated;
+
 CREATE INDEX IF NOT EXISTS source_role_assignments_scope_lookup_idx
   ON mfq.source_role_assignments
     (sport, competition_scope, field_group, assignment_role, valid_from_utc DESC);
@@ -37,8 +103,9 @@ DECLARE
   v_status text;
   v_scopes text[];
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtext(concat_ws('|',
-    NEW.sport, NEW.competition_scope, NEW.field_group, NEW.assignment_role)));
+  -- Serialize all role changes for this sport/field group. This also closes
+  -- wildcard-vs-specific and Primary-vs-Control concurrent assignment races.
+  PERFORM pg_advisory_xact_lock(hashtext(concat_ws('|', NEW.sport, NEW.field_group)));
 
   SELECT s.upstream_owner_id, s.source_role, s.enabled,
          r.review_id, r.rights_review_status, r.permitted_use_scopes
@@ -83,8 +150,12 @@ BEGIN
       AND (a.competition_scope = NEW.competition_scope
            OR a.competition_scope = '*'
            OR NEW.competition_scope = '*')
-      AND tstzrange(a.valid_from_utc, a.valid_to_utc, '[)')
-          && tstzrange(NEW.valid_from_utc, NEW.valid_to_utc, '[)')
+      AND tstzrange(
+            a.valid_from_utc,
+            coalesce((SELECT c.closed_at_utc FROM mfq.source_role_assignment_closures c
+                      WHERE c.assignment_id = a.assignment_id), a.valid_to_utc),
+            '[)'
+          ) && tstzrange(NEW.valid_from_utc, NEW.valid_to_utc, '[)')
   ) THEN
     RAISE EXCEPTION 'overlapping source-role assignment: only one primary and one control are allowed per scope'
       USING ERRCODE = '23505';
@@ -177,6 +248,18 @@ BEGIN
       AND a.field_group = v_field_group
       AND a.valid_from_utc <= v_effective_at
       AND (a.valid_to_utc IS NULL OR a.valid_to_utc > v_effective_at)
+      AND NOT EXISTS (
+        SELECT 1 FROM mfq.source_role_assignment_closures c
+        WHERE c.assignment_id = a.assignment_id AND c.closed_at_utc <= v_effective_at
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM mfq.prediction_eligible_sources p
+        JOIN mfq.source_rights_current r ON r.source_id = p.source_id
+        WHERE p.source_id = a.source_id
+          AND p.upstream_owner_id = a.upstream_owner_id
+          AND r.review_id = a.rights_review_id
+      )
   ) THEN
     RAISE EXCEPTION 'feature ingestion blocked: source is not the assigned primary for this sport, competition, field group and time'
       USING ERRCODE = '42501';
@@ -216,6 +299,10 @@ BEGIN
       AND a.field_group = NEW.field_group
       AND a.valid_from_utc <= NEW.scope_start_utc
       AND (a.valid_to_utc IS NULL OR a.valid_to_utc >= NEW.scope_end_utc)
+      AND NOT EXISTS (
+        SELECT 1 FROM mfq.source_role_assignment_closures c
+        WHERE c.assignment_id = a.assignment_id AND c.closed_at_utc < NEW.scope_end_utc
+      )
   ) THEN
     RAISE EXCEPTION 'QC audit primary is not assigned for the complete audit scope'
       USING ERRCODE = '42501';
