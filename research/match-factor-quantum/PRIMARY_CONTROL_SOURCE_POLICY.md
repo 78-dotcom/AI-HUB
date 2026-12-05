@@ -96,3 +96,10 @@ Each audit policy version must declare two scope-specific values:
 - `max_discrepancy_rate`: the maximum permitted discrepancy fraction for that same scope.
 
 A QC audit may be marked `pass` only when the observed sample meets the configured minimum, its discrepancy rate is at or below the configured maximum, and unresolved material discrepancies equal zero. The database and Python prediction gate both enforce these conditions. Threshold values are not hard-coded globally; they must be justified by the measured pilot and retained with the immutable audit record.
+
+
+## Scoped source-role assignments
+
+The source registry's descriptive `source_role` flag is not, by itself, sufficient to establish which provider is active for a given data stream. A separate `mfq.source_role_assignments` ledger binds the role to sport, competition scope, field group and validity interval. Overlapping assignments are rejected, including wildcard-versus-specific competition overlap. This enforces at most one active Primary and one active Control for each scoped stream, while allowing different sports, competitions and field groups to use different providers.
+
+Assignment records are immutable. A one-way append-only closure event ends an assignment so a replacement can begin without rewriting history. Assignment creation rechecks the current rights decision and upstream owner. New participant-history and event-fact feature rows are accepted only from the currently assigned Primary with the same current rights-review record. QC audit creation requires both assigned sources to cover the full audit scope. No migration inserts an assignment, changes a source role, or grants rights.
