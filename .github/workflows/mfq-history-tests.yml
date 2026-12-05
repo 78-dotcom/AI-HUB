@@ -16,13 +16,13 @@ jobs:
           python-version: "3.12"
       - name: Test sport-neutral last-20 history
         run: python -m unittest discover -s tests -p "test_mfq_team_history.py" -v
-      - name: Test three-owner verified participant history
+      - name: Test two-owner verified participant history
         run: python -m unittest discover -s tests -p "test_mfq_verified_history.py" -v
       - name: Test sport-specific feature guards
         run: python -m unittest discover -s tests -p "test_mfq_features.py" -v
       - name: Test eight-sport ingestion registry and permissions
         run: python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
-      - name: Test three-independent-source verification
+      - name: Test two-independent-source verification
         run: python -m unittest discover -s tests -p "test_mfq_source_audit.py" -v
       - name: Test NBA and tennis models
         run: python -m unittest discover -s tests -p "test_mfq_sport_models.py" -v
