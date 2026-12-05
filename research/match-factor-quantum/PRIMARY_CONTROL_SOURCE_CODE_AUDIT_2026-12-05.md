@@ -98,3 +98,12 @@ The earlier CI run at the initial implementation checkpoint passed the focused M
 - SQL replay completed without an error.
 - Post-rollback verification: migration ledger still ends at `20261205071914` (41 applied migrations); `mfq.source_rights_reviews`, `mfq.source_quality_audits`, and `mfq.quality_control_eligible_sources` remain absent. No live schema change persisted.
 - The latest full repository CI attempt before the last assertion correction had 9 failures, all from a case-sensitive sport-code assertion in the new archive contract test; that assertion has been corrected. The focused Match-Factor tests passed on that run. A fresh full CI result on the corrected head is still pending.
+
+
+### Final checkpoint for this implementation pass
+
+- Added per-sport/per-field threshold enforcement: every QC policy must declare `min_sample_size` and `max_discrepancy_rate`; a `pass` audit is rejected unless both thresholds are met and unresolved material discrepancies are zero. No universal numeric threshold is hard-coded.
+- The migration now exposes the threshold policy through participant history, target-event facts, and score-only history RPCs; the Python gate independently rechecks it.
+- Cleaned the migration to one definition of each object after reviewing the generated SQL text.
+- Full GitHub Actions run `47502780208` completed successfully: focused Match-Factor tests, all repository tests, quantum simulator tests, and compile checks all passed.
+- A fresh rollback-only SQL replay of the prerequisite rights migrations plus `20261205243000` completed successfully. Post-rollback checks again confirmed the live ledger remains at `20261205071914` with 41 migrations and no QC/rights tables or control view persisted.
