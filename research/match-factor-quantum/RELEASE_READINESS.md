@@ -109,3 +109,8 @@ or evidence of profitability.
 - No sport currently has the required 20 completed, pre-event matches per team/player backed by two independent, rights-cleared owners. The live views still reflect the prior three-owner threshold until the pending migration chain is applied. No calibrated eight-sport prediction pipeline, verified walk-forward backtest, profitable result, live odds archive or hardware-proven quantum advantage is established.
 
 - Live `mfq.openligadb_match_staging` currently has RLS disabled. A live privilege check found no `mfq` schema USAGE or table SELECT/INSERT grants for `anon` or `authenticated`, so those roles cannot access it through PostgREST; however, `service_role` still has UPDATE/DELETE until the pending append-only migration is applied. Enabling RLS remains a separate hardening decision; do not apply it without selecting the intended access policy.
+
+
+## Independent-source rights audit checkpoint — 2026-12-05
+
+The expanded review is documented in `SOURCE_RIGHTS.md`. It identified a commercially usable historical candidate for MLB (Retrosheet), a commercially usable American-football API candidate (CollegeFootballData), feed-specific CC BY data from nflverse, and CC BY 4.0 NHL-derived analytics from Puck Nightly. These do not yet create complete two-owner verified match-history pairs. Raw NHL, NBA, KHL and volleyball facts remain blocked or lack a second independent cleared owner; tennis remains pending exact dataset provenance and official-source rights. No rights approvals or imports were performed. The source pair for football remains a candidate only pending row-level provenance and review of the OpenLigaDB accuracy-risk clause.
