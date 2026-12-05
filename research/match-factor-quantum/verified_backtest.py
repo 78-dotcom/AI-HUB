@@ -10,7 +10,10 @@ import math
 from datetime import datetime
 from typing import Any, Callable, Iterable
 
-from prediction_gate import PredictionBlocked, run_verified_prediction
+try:
+    from prediction_gate import PredictionBlocked, run_verified_prediction
+except ImportError:  # package-style import
+    from .prediction_gate import PredictionBlocked, run_verified_prediction
 
 
 def _utc(value: str) -> datetime:
