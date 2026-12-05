@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,18 +34,31 @@ TERMS_URL = "https://www.openligadb.de/en/terms-of-use"
 
 def _request_json(url: str) -> tuple[Any, int]:
     request = urllib.request.Request(
-        url, headers={"User-Agent": "Match-Factor-Research/0.1", "Accept": "application/json"}
+        url, headers={"User-Agent": "Match-Factor-Research/0.1 (+https://github.com/78-dotcom/AI-HUB/issues)", "Accept": "application/json"}
     )
-    try:
-        with urllib.request.urlopen(request, timeout=25) as response:
-            return json.loads(response.read().decode("utf-8")), response.status
-    except urllib.error.HTTPError as exc:
-        detail = exc.read(500).decode("utf-8", errors="replace")
-        if exc.code == 429 or exc.code >= 500:
-            raise RuntimeError(f"OpenLigaDB temporary HTTP {exc.code}: {detail}") from exc
-        raise RuntimeError(f"OpenLigaDB HTTP {exc.code}: {detail}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise RuntimeError(f"OpenLigaDB network error: {exc}") from exc
+    max_attempts = 4
+    for attempt in range(max_attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=25) as response:
+                return json.loads(response.read().decode("utf-8")), response.status
+        except urllib.error.HTTPError as exc:
+            detail = exc.read(500).decode("utf-8", errors="replace")
+            if exc.code == 429 or exc.code >= 500:
+                if attempt == max_attempts - 1:
+                    raise RuntimeError(f"OpenLigaDB temporary HTTP {exc.code} after {max_attempts} attempts: {detail}") from exc
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    delay = float(retry_after) if retry_after is not None else float(2 ** attempt)
+                except (TypeError, ValueError):
+                    delay = float(2 ** attempt)
+                time.sleep(max(1.0, min(delay, 60.0)))
+                continue
+            raise RuntimeError(f"OpenLigaDB HTTP {exc.code}: {detail}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt == max_attempts - 1:
+                raise RuntimeError(f"OpenLigaDB network error after {max_attempts} attempts: {exc}") from exc
+            time.sleep(float(min(2 ** attempt, 30)))
+    raise RuntimeError("OpenLigaDB request exhausted retries")
 
 
 def _full_time_result(match: dict[str, Any]) -> tuple[int | None, int | None]:
