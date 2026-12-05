@@ -19,8 +19,10 @@ from typing import Any
 
 try:
     from data_ingest import save_batch, utc_now, parse_utc
+    from source_audit import check_source_rights, load_rights_registry
 except ImportError:  # package-style test/import
     from .data_ingest import save_batch, utc_now, parse_utc
+    from .source_audit import check_source_rights, load_rights_registry
 
 BASE_URL = "https://api.openligadb.de"
 SOURCE = "OpenLigaDB Community Match Results"
@@ -132,7 +134,16 @@ def normalize_season(payload: Any, captured_at_utc: str | None = None) -> list[d
     return rows
 
 
-def sync_season(league_shortcut: str, season: int, db_path: str | Path) -> int:
+def sync_season(
+    league_shortcut: str,
+    season: int,
+    db_path: str | Path,
+    *,
+    rights_registry: dict[str, dict[str, Any]] | None = None,
+) -> int:
+    eligible, reason, _ = check_source_rights(SOURCE, rights_registry)
+    if not eligible:
+        raise PermissionError(f'OpenLigaDB ingestion is blocked by the structured source-rights gate: {reason}')
     shortcut = league_shortcut.strip().lower()
     if not shortcut or not shortcut.replace("-", "").isalnum():
         raise ValueError("Invalid league shortcut")
