@@ -93,17 +93,19 @@ Run `python research/match-factor-quantum/team_history.py --db data/match_factor
 ## Supabase verified-history reader (integration foundation)
 
 `verified_data.py` is a fail-closed, read-only adapter for
-`mfq.verified_entity_match_history`, accessed through the server-only
-`public.mfq_verified_history` RPC. The RPC uses `SECURITY INVOKER`, an empty `search_path`, an explicit
+`mfq.verified_entity_match_history`, accessed through the two-argument
+server-only `public.mfq_verified_history` RPC. Final-score-only rows use a
+separate `public.mfq_verified_score_history` RPC and are never substituted for
+participant statistics. Both RPCs use `SECURITY INVOKER`, an empty `search_path`, an explicit
 `current_user = service_role` guard, and EXECUTE granted only to `service_role`;
 it does not bypass row-level security or expose the private `mfq` schema. `verified_history.py` builds a separate
 last-20 sample for each requested canonical participant key from those verified
-rows only, checks the two-owner evidence again, rejects conflicting duplicate
+rows only, checks the three-owner evidence again, rejects conflicting duplicate
 events and post-cutoff rows, and reports exact sample shortfalls. The authenticated
 `GET /api/match-factor/verified-history` route exposes this reader to signed-in
 AI HUB sessions; it accepts `sport`, `before_date`, repeated `entity_keys`, and
 an optional `last` value up to 20. The service-role key remains server-side. It never falls
-back to SQLite or raw tables. The adapter calls the public RPC and independently checks the two-owner
+back to SQLite or raw tables. The participant adapter calls only the two-argument participant RPC and independently checks the three-owner
 threshold, distinct corroborating source names, canonical keys, required
 payload shapes, and both event-date and collection-time cutoffs on every row.
 HTTP errors, missing credentials, malformed responses, and invalid rows stop
@@ -124,7 +126,4 @@ rows = load_verified_history("NBA", "2026-12-03")
 This remains a verified-history integration foundation, not a complete
 production switch. The authenticated API route is now available, but existing
 prediction and backtest entry points still need to consume this fail-closed
-history before the project can claim end-to-end enforcement. The current two-owner score view exposes 588 verified team-event rows from the
-OpenLigaDB/OpenFootball exact-score overlap. These are final-score-only rows;
-the separate general participant-history view still returns zero rows until
-its own multi-source participant records are populated. Do not enable live predictions from legacy SQLite data.
+history before the project can claim end-to-end enforcement. The score-only view currently exposes zero rows: the OpenLigaDB/OpenFootball overlap has only two owner groups, and the provisional Wikipedia candidate is disabled pending provenance and rights review. The detailed participant-history view also currently returns zero rows. The participant-history API never falls back to score-only data. Do not enable live predictions from the local research prototype.
