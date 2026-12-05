@@ -177,7 +177,7 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.ok(
-  pg_get_functiondef('public.mfq_verified_history(text,date)'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  pg_get_functiondef('public.mfq_verified_history(text,date,timestamptz)'::regprocedure) ILIKE '%source_assignment_valid_at%',
   'participant-history RPC applies the event-time assignment gate'
 );
 
@@ -187,7 +187,7 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.ok(
-  pg_get_functiondef('public.mfq_verified_score_history(text,date,text[])'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  pg_get_functiondef('public.mfq_verified_score_history(text,date,timestamptz,text[])'::regprocedure) ILIKE '%source_assignment_valid_at%',
   'score-history RPC applies the event-time assignment gate'
 );
 
