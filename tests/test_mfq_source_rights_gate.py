@@ -37,6 +37,10 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
                 self.assertIn(f"'{scope}'", self.sql)
         self.assertIn("rights_review_status = 'approved'", self.sql)
 
+    def test_eligibility_view_exposes_source_enabled_flag(self):
+        eligibility = self.sql.split("create or replace view mfq.prediction_eligible_sources", 1)[1].split(";", 1)[0]
+        self.assertIn("  enabled,", eligibility)
+
     def test_all_verified_views_use_prediction_eligible_sources(self):
         self.assertEqual(self.sql.count("join mfq.prediction_eligible_sources"), 3)
         self.assertNotIn("join mfq.research_sources", self.sql)
