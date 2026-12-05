@@ -66,7 +66,7 @@ def _game_has_verified_provenance(game: Any, entity_key: str, as_of_utc: str) ->
         and _validate_primary_control(game, as_of_utc)
     )
 
-def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str]) -> dict[str, Any]:
+def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str], as_of_utc: str) -> dict[str, Any]:
     """Production-only loader: always use the server-side verified Supabase adapter."""
     from pathlib import Path
     import importlib.util
@@ -76,7 +76,7 @@ def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str
         raise PredictionBlocked("Verified history loader is unavailable; no fallback is permitted.")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.load_verified_participant_histories(sport, cutoff_date, entity_keys, n=20)
+    return module.load_verified_participant_histories(sport, cutoff_date, entity_keys, n=20, as_of_utc=as_of_utc)
 
 
 
@@ -128,7 +128,7 @@ def run_verified_prediction(
     required_fact_types = list(REQUIRED_PRE_EVENT_FACTS[normalized_sport])
 
     try:
-        histories = _load_verified_histories(normalized_sport, cutoff_date, selected)
+        histories = _load_verified_histories(normalized_sport, cutoff_date, selected, kickoff.isoformat())
         target_facts = _load_verified_target_facts(
             normalized_sport, event_key, kickoff.isoformat(), required_fact_types
         )
