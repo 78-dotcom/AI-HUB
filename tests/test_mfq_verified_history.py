@@ -19,7 +19,13 @@ def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
         "entity_name": "Alpha", "opponent_name": "Beta",
         "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
         "latest_collected_at_utc": "2026-11-02T10:00:00Z",
-        "independent_owner_count": 2, "corroborating_sources": ["feed-a", "feed-b"],
+        "primary_source_id": "primary-uuid", "primary_upstream_owner_id": "owner-primary",
+        "primary_rights_approved": True, "control_source_id": "control-uuid",
+        "control_upstream_owner_id": "owner-control", "control_rights_approved": True,
+        "qc_audit_id": "audit-uuid", "qc_status": "pass",
+        "qc_checked_at_utc": "2026-11-02T10:00:00Z",
+        "qc_expires_at_utc": "2026-12-31T10:00:00Z", "qc_policy_version": "qc-v1",
+        "qc_sample_size": 100, "qc_match_count": 98, "qc_discrepancy_count": 2,
     }
     value.update(changes)
     return value
@@ -152,7 +158,7 @@ class VerifiedHistoryTests(unittest.TestCase):
             )
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
-                [row("2026-11-01", independent_owner_count=1)],
+                [row("2026-11-01", control_upstream_owner_id="owner-primary")],
                 "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
             )
 
@@ -170,8 +176,8 @@ class VerifiedHistoryTests(unittest.TestCase):
         for bad_row in (
             row("2026-11-01", stats=None),
             row("2026-11-01", entity_type="coach"),
-            row("2026-11-01", corroborating_sources=["feed-a", " FEED-A "]),
-            row("2026-11-01", corroborating_sources=["feed-a"]),
+            row("2026-11-01", control_upstream_owner_id="owner-primary"),
+            row("2026-11-01", qc_status="warning"),
         ):
             with self.subTest(bad_row=bad_row):
                 with self.assertRaises(history.VerifiedHistoryError):
