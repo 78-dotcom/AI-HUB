@@ -532,3 +532,291 @@ set limitations = concat_ws(' ', nullif(btrim(limitations), ''),
 where source_name = 'PlayerWON NHL Game Log'
   and position('https://www.playerwon.ca/data-use/' in limitations)=0;
 
+
+
+-- 20261205233000_mfq_normalize_football_team_aliases.sql
+create or replace function mfq.normalize_football_team(p_name text)
+returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  with normalized as (
+    select btrim(regexp_replace(
+      lower(translate(coalesce(p_name, ''), 'ÄÖÜäöüß', 'aouaous')),
+      '[^a-z0-9]+', ' ', 'g'
+    )) as value
+  )
+  select case value
+    when '1 fc heidenheim 1846' then 'heidenheim'
+    when 'heidenheim' then 'heidenheim'
+    when 'vfl wolfsburg' then 'wolfsburg'
+    when 'wolfsburg' then 'wolfsburg'
+    when '1 fc union berlin' then 'union berlin'
+    when 'union berlin' then 'union berlin'
+    when 'fc st pauli 1910' then 'st pauli'
+    when 'fc st pauli' then 'st pauli'
+    when 'st pauli' then 'st pauli'
+    when 'sc freiburg' then 'freiburg'
+    when 'freiburg' then 'freiburg'
+    when '1 fsv mainz 05' then 'mainz'
+    when 'mainz' then 'mainz'
+    when 'sv werder bremen' then 'werder bremen'
+    when 'werder bremen' then 'werder bremen'
+    when '1 fc koln' then 'koln'
+    when 'koln' then 'koln'
+    when 'bayer 04 leverkusen' then 'bayer leverkusen'
+    when 'bayer leverkusen' then 'bayer leverkusen'
+    when 'borussia m gladbach' then 'borussia monchengladbach'
+    when 'borussia monchengladbach' then 'borussia monchengladbach'
+    when 'fc bayern munchen' then 'bayern munchen'
+    when 'bayern munchen' then 'bayern munchen'
+    when 'fc augsburg' then 'augsburg'
+    when 'augsburg' then 'augsburg'
+    when 'tsg 1899 hoffenheim' then 'tsg hoffenheim'
+    when 'tsg hoffenheim' then 'tsg hoffenheim'
+    else value
+  end
+  from normalized;
+$$;
+
+revoke all on function mfq.normalize_football_team(text) from public, anon, authenticated;
+grant execute on function mfq.normalize_football_team(text) to service_role;
+
+
+
+-- 20261205233500_mfq_openligadb_match_staging.sql
+create table if not exists mfq.openligadb_match_staging (
+  staging_id uuid primary key default gen_random_uuid(),
+  source_id uuid not null references mfq.research_sources(source_id),
+  sport text not null check (sport = 'FOOTBALL'),
+  competition text not null,
+  season text not null,
+  source_event_id text not null,
+  match_date date not null,
+  home_name text not null,
+  away_name text not null,
+  home_score integer not null check (home_score >= 0),
+  away_score integer not null check (away_score >= 0),
+  status text not null,
+  source_url text not null,
+  collected_at_utc timestamptz not null,
+  payload_sha256 text not null check (payload_sha256 ~ '^[0-9a-f]{64}$'),
+  raw_record jsonb not null,
+  created_at_utc timestamptz not null default now(),
+  unique (source_id, source_event_id)
+);
+
+create index if not exists idx_mfq_openligadb_staging_event
+  on mfq.openligadb_match_staging (competition, season, match_date);
+
+revoke all on table mfq.openligadb_match_staging from public, anon, authenticated;
+grant select, insert, update, delete on table mfq.openligadb_match_staging to service_role;
+
+
+
+-- 20261205233600_mfq_openligadb_staging_append_only.sql
+-- Preserve every provider response as an immutable snapshot.
+-- Repeated identical payloads are deduplicated by the unique snapshot key;
+-- changed payloads create a new row instead of overwriting history.
+-- Idempotent because an earlier migration may already have installed the
+-- snapshot uniqueness constraint on a live database.
+alter table mfq.openligadb_match_staging
+  drop constraint if exists openligadb_match_staging_source_id_source_event_id_key;
+
+do $migration$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'mfq.openligadb_match_staging'::regclass
+      and conname = 'openligadb_match_staging_source_snapshot_unique'
+  ) then
+    alter table mfq.openligadb_match_staging
+      add constraint openligadb_match_staging_source_snapshot_unique
+      unique (source_id, source_event_id, payload_sha256);
+  end if;
+end;
+$migration$;
+
+create or replace function mfq.reject_openligadb_staging_mutation()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+begin
+  raise exception 'OpenLigaDB staging is append-only; UPDATE and DELETE are forbidden'
+    using errcode = '55000';
+end;
+$function$;
+
+revoke all on function mfq.reject_openligadb_staging_mutation() from public, anon, authenticated;
+grant execute on function mfq.reject_openligadb_staging_mutation() to service_role;
+
+drop trigger if exists trg_mfq_openligadb_staging_immutable on mfq.openligadb_match_staging;
+create trigger trg_mfq_openligadb_staging_immutable
+before update or delete on mfq.openligadb_match_staging
+for each row
+execute function mfq.reject_openligadb_staging_mutation();
+
+revoke update, delete on table mfq.openligadb_match_staging from service_role;
+grant select, insert on table mfq.openligadb_match_staging to service_role;
+
+
+
+-- 20261205234000_mfq_verified_score_history_rpc.sql
+create or replace view mfq.verified_score_history
+with (security_invoker = true)
+as
+select
+  h.sport,
+  h.competition,
+  h.season,
+  h.match_id,
+  h.match_date,
+  h.entity_type,
+  h.entity_name,
+  h.opponent_name,
+  case
+    when mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts->>3)
+      then case
+        when (f.fact_value->>'home_score')::integer > (f.fact_value->>'away_score')::integer then 'W'
+        when (f.fact_value->>'home_score')::integer = (f.fact_value->>'away_score')::integer then 'D'
+        else 'L'
+      end
+    else case
+      when (f.fact_value->>'away_score')::integer > (f.fact_value->>'home_score')::integer then 'W'
+      when (f.fact_value->>'away_score')::integer = (f.fact_value->>'home_score')::integer then 'D'
+      else 'L'
+    end
+  end as result,
+  case
+    when mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts->>3)
+      then (f.fact_value->>'home_score') || '-' || (f.fact_value->>'away_score')
+    else (f.fact_value->>'away_score') || '-' || (f.fact_value->>'home_score')
+  end as score,
+  jsonb_build_object(
+    'data_scope', 'verified_final_score_only',
+    'xg_available', false,
+    'shots_available', false,
+    'player_metrics_available', false
+  ) as stats,
+  jsonb_build_object(
+    'home_away', case
+      when mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts->>3)
+        then 'home' else 'away' end,
+    'lineups_verified', false
+  ) as lineup_context,
+  f.independent_owner_count,
+  f.corroborating_sources,
+  f.latest_observed_at_utc as latest_collected_at_utc,
+  h.canonical_event_key,
+  h.canonical_entity_key
+from mfq.entity_match_history h
+join mfq.research_sources source
+  on source.source_id = h.source_id
+ and source.source_name = 'OpenFootball Public Domain Results and Fixtures'
+ and source.enabled is true
+join mfq.verified_research_facts f
+  on f.canonical_event_key = h.canonical_event_key
+ and f.sport = 'FOOTBALL'
+ and f.competition = h.competition
+ and f.fact_type = 'final_score_after_90'
+ and f.independent_owner_count >= 2
+cross join lateral (
+  select substring(h.canonical_event_key from '^mfq:v1:event:(.*)$')::jsonb as parts
+) event_parts
+where h.sport = 'FOOTBALL'
+  and h.entity_type = 'team'
+  and h.canonical_event_key is not null
+  and h.canonical_entity_key is not null
+  and (
+    (
+      mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts->>3)
+      and mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts->>4)
+    )
+    or
+    (
+      mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts->>4)
+      and mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts->>3)
+    )
+  );
+
+revoke all on mfq.verified_score_history from public, anon, authenticated;
+grant select on mfq.verified_score_history to service_role;
+
+create or replace function public.mfq_verified_score_history(
+  p_sport text,
+  p_before_date date,
+  p_entity_keys text[] default null
+)
+returns table (
+  sport text,
+  competition text,
+  season text,
+  match_id text,
+  match_date date,
+  entity_type text,
+  entity_name text,
+  opponent_name text,
+  result text,
+  score text,
+  stats jsonb,
+  lineup_context jsonb,
+  independent_owner_count bigint,
+  corroborating_sources text[],
+  latest_collected_at_utc timestamptz,
+  canonical_event_key text,
+  canonical_entity_key text
+)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+as $function$
+begin
+  if current_user <> 'service_role' then
+    raise exception 'service_role is required to read verified Match-Factor history'
+      using errcode = '42501';
+  end if;
+
+  if p_entity_keys is not null and cardinality(p_entity_keys) = 0 then
+    return;
+  end if;
+
+  return query
+  select
+    v.sport, v.competition, v.season, v.match_id, v.match_date,
+    v.entity_type, v.entity_name, v.opponent_name, v.result, v.score,
+    v.stats, v.lineup_context, v.independent_owner_count,
+    v.corroborating_sources, v.latest_collected_at_utc,
+    v.canonical_event_key, v.canonical_entity_key
+  from mfq.verified_score_history v
+  where v.sport = upper(btrim(p_sport))
+    and v.match_date < p_before_date
+    and v.latest_collected_at_utc < (p_before_date::timestamp at time zone 'UTC')
+    and (p_entity_keys is null or v.canonical_entity_key = any(p_entity_keys))
+  order by v.match_date asc, v.canonical_event_key asc, v.canonical_entity_key asc;
+end;
+$function$;
+
+revoke all on function public.mfq_verified_score_history(text,date,text[]) from public, anon, authenticated;
+grant execute on function public.mfq_verified_score_history(text,date,text[]) to service_role;
+
+comment on function public.mfq_verified_score_history(text,date,text[]) is
+'Server-only two-owner final-score reader. Separate from the detailed participant-history RPC; SECURITY INVOKER and service_role only.';
+
+-- Remove the legacy score-only overload so the two-argument participant RPC
+-- and the distinct score RPC cannot be ambiguous in PostgREST.
+drop function if exists public.mfq_verified_history(text,date,text[]);
+
+
+
+-- 20261205234500_mfq_correct_verified_view_three_owner_threshold.sql
+-- Historical migration slot retained for version ordering only.
+-- The active Match-Factor policy is >= 2 genuinely independent upstream owners.
+-- Do not introduce a temporary three-owner view; the final two-owner definitions
+-- are applied by 20261205235500_mfq_reassert_two_owner_verified_views.sql.
+
