@@ -862,7 +862,6 @@ DECLARE
   v_primary_owner uuid;
   v_audit_id uuid;
   v_audit_matches integer;
-  v_audit_count integer;
   v_seen_audit_ids uuid[] := ARRAY[]::uuid[];
 BEGIN
   IF NEW.sport NOT IN ('NHL','NBA','KHL','FOOTBALL','TENNIS','NFL','NCAA_FOOTBALL','VOLLEYBALL','MLB') THEN
@@ -909,6 +908,10 @@ BEGIN
         USING ERRCODE = '42501';
     END IF;
 
+    IF v_base_host IS NULL OR v_base_host !~ '^https://[^/]+' THEN
+      RAISE EXCEPTION 'registered primary source has no valid HTTPS base URL'
+        USING ERRCODE = '42501';
+    END IF;
     v_source_host := lower(substring(v_source_url FROM '^https://([^/:?#]+)'));
     v_base_host := lower(regexp_replace(substring(v_base_host FROM '^https://([^/:?#]+)'), '^www[.]', ''));
     IF v_source_host <> v_base_host AND v_source_host NOT LIKE '%.' || v_base_host THEN
@@ -923,7 +926,6 @@ BEGIN
         USING ERRCODE = '22023';
     END IF;
 
-    v_audit_count := jsonb_array_length(v_item->'qc_audits');
     FOR v_audit IN SELECT value FROM jsonb_array_elements(v_item->'qc_audits')
     LOOP
       v_audit_id := nullif(v_audit->>'audit_id','')::uuid;
