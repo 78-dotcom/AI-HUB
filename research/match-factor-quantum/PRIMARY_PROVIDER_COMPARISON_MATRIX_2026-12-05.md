@@ -19,6 +19,24 @@ The project uses exactly two sources per verified record: one rights-cleared pri
 | Volleyball | Goalserve; Statorium; Genius Sports (NCAA-specific); FIVB VIS (rights review) | Goalserve confirms fixtures, live scores, pre/in-play odds and standings for named competitions including CEV Champions League, Italian Serie A1, World Championship, Nations League, Brazil Super Liga and Olympics. | Goalserve public volleyball docs do not establish player/team box scores, lineups, player availability, set/point events or deep history. Statorium/Genius/FIVB require exact competition depth and full commercial/model/QC rights. | Goalserve is only a schedule/result/odds candidate today. Do not admit it to a lineup/player-stat model without proof of those feeds. |
 | MLB | SportsDataIO; Goalserve; Retrosheet (historical only); MySportsFeeds | SportsDataIO documents pitch-by-pitch PBP, starting pitchers and projected/confirmed lineups. Goalserve advertises MLB live data and 10+ years stats history. Retrosheet explicitly allows commercial products with required attribution. | Retrosheet is historical, not a current feed, and disclaims accuracy guarantees/corrections. Goalserve needs exact pitch-level and starter fields. SportsDataIO needs historical lineup snapshots and correction history in the order form. | SportsDataIO lead for current deep feed; Retrosheet possible historical QC on covered fields with attribution; Goalserve alternate after sample. |
 
+## Last-20 history and point-in-time limitations
+
+The Match-Factor model requires each participant's 20 most recent completed matches, selected separately and strictly before the prediction cutoff. This is a model-history requirement, not the QC audit's minimum sample size. Each historical match is supplied by the approved primary feed; the independent control resource audits the corresponding primary data within its documented coverage. The control is not automatically a second model feed, and unverified/missing control observations cannot be counted as passes.
+
+### Newly verified SportsDataIO historical limitation
+
+SportsDataIO's official Historical Data Integration Guide states that the historical archive retains the latest recorded revision, not prior versions or a point-in-time snapshot trail; it has no as-of-time query. Historical injury data is retained as a snapshot at game start, while practice-report and between-game status changes are not retained; depth charts are current-state only. Historical betting line movement is a stated exception with recorded price/line changes.
+
+This means SportsDataIO's advertised multi-year history may support 20-match final-stat windows, but does **not** by itself support reconstructing all pre-match lineup/injury/depth-chart states for those 20 games. That limitation must be resolved with a separately documented source or those historical features must be marked unavailable. Never infer past availability from current depth charts or overwritten injury feeds.
+
+Source: https://sportsdata.io/help/historical-data-integration-guide
+
+### Goalserve timestamp limitation
+
+Goalserve's public API reference documents feed/event update timestamps such as `updated_ts` and `core.updated_ts`, but the public documentation reviewed does not establish an immutable historical revision archive or a reliable as-of-time query. An update timestamp on the current response is not proof of historical point-in-time reconstruction. Require written confirmation and sample evidence before using it for historical pre-match snapshots.
+
+Source: https://documentation.goalserve.com/
+
 ## Rights and independence status
 
 | Provider | Public rights evidence | Independence/provenance status | Decision |
