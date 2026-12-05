@@ -199,3 +199,23 @@ Disposition: SportsDataIO is the current deep-feed technical lead; Sportradar is
 7. Attribution, sublicensing, geographic scope, event/tier restrictions, SLA, API cadence, and deletion/return obligations.
 
 No provider has been approved or connected. No contract, trial, account, API key, payment, data import or production change was initiated.
+
+
+## Additional legal and provenance findings — 2026-12-05
+
+- **CFBD (NCAA Football):** Terms effective 2026-08-12 expressly permit commercial use, private storage, historical analysis/backtests, feature engineering, ML training and commercial derived outputs; data collected during active access may be retained after termination. No raw-data redistribution or substitute API. API keys are non-transferable; third parties may not directly access the key or stored raw responses. No SLA or guarantee of specific fields/correction timing. Source lineage and internal QC/audit permission still need verification.
+- **TennisData.App:** Terms last updated 2026-11-15 expressly permit commercial analysis, storage, combining/transforming, third-party AI/LLM use, model training/testing and retention of lawfully downloaded data and derived outputs after subscription expiry. Raw dataset/database redistribution and substitute data services are prohibited. The terms do not transfer third-party rights the service does not own/license, disclose exact upstreams for each field, or clearly settle disclosure to an independent QC provider. Data can be delayed/incomplete/corrected and the service depends on external providers. API product is separate and not all data is live.
+- **Retrosheet:** explicitly permits commercial products and other uses with prominent required attribution; disclaims accuracy guarantees and notes corrections may occur. Historical scope/field lineage must be mapped; not a live source.
+- **Statorium:** purchased feed is licensed to one domain/app unless otherwise agreed; API token may not be shared; no resale/redistribution without approval. Public terms do not expressly grant model training/backtesting, betting decision-support, QC audit or post-termination retention.
+- **MySportsFeeds:** FAQ says it uses its own collection workflow: crowdsourced suggestions, moderator review and in-house staff entering/reconciling play-by-play. This supports technical independence as a candidate, but public website terms are not an API commercial licence; site terms limit downloaded material to personal use and prohibit direct competitive use. Registration page describes free current-season access as non-commercial. Need a separate API contract expressly covering commercial model use, storage, QC and retention before considering any role.
+- **No automatic rights inference:** public terms for a website, API docs, free trial, free credits or marketing page do not replace the exact API/product licence and upstream rights schedule.
+
+### Required follow-up evidence by candidate
+
+1. CFBD: source acquisition/collection and correction lineage by endpoint/field; historical timestamp semantics; internal QC comparison/audit permission.
+2. TennisData.App: third-party data licensors by tour/event/field; whether source permits downstream model training, historical storage and QC comparisons; exact data correction/version semantics.
+3. Retrosheet: season/event coverage map and provenance for lineup, starting pitcher and play-by-play fields.
+4. Statorium: written rights for commercial model/backtest use, one-domain deployment, QC comparison and retention; KHL field-level source owner.
+5. MySportsFeeds: current API-specific commercial agreement, competition rights, non-compete scope, retention and QC permission; source/collection details per sport and field.
+
+No API keys, accounts, trials, paid plans, vendor contacts, imports or production changes were initiated.
