@@ -52,7 +52,7 @@ async def verify_tavily_connection():
         return
     api_key = os.getenv("TAVILY_API_KEY", "").strip()
     if not api_key:
-        logger.error("Tavily startup smoke test failed: API key is not configured")
+        print("[tavily-smoke] FAILED: API key is not configured", flush=True)
         return
     payload = {
         "api_key": api_key,
@@ -71,14 +71,15 @@ async def verify_tavily_connection():
         data = response.json()
         if not isinstance(data, dict) or not isinstance(data.get("results"), list):
             raise ValueError("Unexpected Tavily response")
-        logger.info(
-            "Tavily live startup smoke test passed; results=%s; response_time=%s",
-            len(data["results"]), data.get("response_time"),
+        print(
+            "[tavily-smoke] PASSED; results=%s; response_time=%s"
+            % (len(data["results"]), data.get("response_time")),
+            flush=True,
         )
     except httpx.HTTPStatusError as exc:
-        logger.error("Tavily live startup smoke test failed; HTTP status=%s", exc.response.status_code)
+        print("[tavily-smoke] FAILED; HTTP status=%s" % exc.response.status_code, flush=True)
     except (httpx.HTTPError, ValueError) as exc:
-        logger.error("Tavily live startup smoke test failed; error=%s", type(exc).__name__)
+        print("[tavily-smoke] FAILED; error=%s" % type(exc).__name__, flush=True)
 
 
 @app.on_event("startup")
