@@ -79,7 +79,7 @@ class PredictionGateTests(unittest.TestCase):
         self.engine = Mock(return_value={"probability": 0.61})
 
     def call_gate(self, **changes):
-        history_loader = changes.pop("history_loader", lambda sport, before, keys: ready_history(keys))
+        history_loader = changes.pop("history_loader", lambda sport, before, keys, as_of: ready_history(keys))
         facts_loader = changes.pop("facts_loader", lambda sport, event, before, types: ready_target_facts(types))
         args = {
             "sport": "NBA",
@@ -130,7 +130,7 @@ class PredictionGateTests(unittest.TestCase):
         self.engine.assert_not_called()
 
     def test_incomplete_participant_sample_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             value = ready_history(keys)
             value["participants"][keys[1]]["sample_size"] = 19
             return value
