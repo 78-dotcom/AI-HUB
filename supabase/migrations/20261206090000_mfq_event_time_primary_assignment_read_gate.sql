@@ -71,6 +71,105 @@ GRANT EXECUTE ON FUNCTION mfq.source_assignment_valid_at(
   text, text, text, uuid, uuid, text, timestamptz, timestamptz
 ) TO service_role;
 
+-- Archive writes must obey the same historical as-of rule as verified reads.
+-- An assignment may describe historical data coverage, but it must already
+-- have been recorded by the prediction timestamp being archived.
+CREATE OR REPLACE FUNCTION mfq.assert_archive_primary_qc_assignments()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_item jsonb;
+  v_audit jsonb;
+  v_primary_id uuid;
+  v_captured_at timestamptz;
+  v_audit_row mfq.source_quality_audits%ROWTYPE;
+BEGIN
+  FOR v_item IN SELECT value FROM jsonb_array_elements(NEW.data_sources)
+  LOOP
+    v_primary_id := nullif(v_item->>'source_id','')::uuid;
+    v_captured_at := nullif(v_item->>'captured_at_utc','')::timestamptz;
+
+    FOR v_audit IN SELECT value FROM jsonb_array_elements(v_item->'qc_audits')
+    LOOP
+      SELECT * INTO v_audit_row
+      FROM mfq.source_quality_audits
+      WHERE audit_id = nullif(v_audit->>'audit_id','')::uuid;
+
+      IF NOT FOUND
+         OR v_audit_row.primary_source_id <> v_primary_id
+         OR v_audit_row.sport <> NEW.sport
+         OR v_audit_row.field_group <> v_audit->>'field_group'
+         OR v_audit_row.competition_scope NOT IN (v_audit->>'competition', '*')
+         OR v_audit_row.checked_at_utc > NEW.prediction_time_utc
+         OR v_audit_row.expires_at_utc <= NEW.prediction_time_utc THEN
+        RAISE EXCEPTION 'archive QC audit is missing, mismatched, or not valid at prediction time'
+          USING ERRCODE = '42501';
+      END IF;
+
+      IF NOT mfq.source_role_assignment_is_active(
+        v_primary_id, v_audit_row.primary_upstream_owner_id,
+        NEW.sport, v_audit->>'competition', v_audit->>'field_group',
+        'primary', v_captured_at
+      ) OR NOT EXISTS (
+        SELECT 1
+        FROM mfq.source_role_assignments a
+        WHERE a.assignment_role = 'primary'
+          AND a.source_id = v_primary_id
+          AND a.upstream_owner_id = v_audit_row.primary_upstream_owner_id
+          AND a.sport = upper(NEW.sport)
+          AND a.competition_scope IN (v_audit->>'competition', '*')
+          AND a.field_group = v_audit->>'field_group'
+          AND a.created_at_utc <= NEW.prediction_time_utc
+          AND a.valid_from_utc <= v_captured_at
+          AND (a.valid_to_utc IS NULL OR a.valid_to_utc > v_captured_at)
+          AND NOT EXISTS (
+            SELECT 1 FROM mfq.source_role_assignment_closures c
+            WHERE c.assignment_id = a.assignment_id
+              AND c.closed_at_utc <= v_captured_at
+          )
+      ) THEN
+        RAISE EXCEPTION 'archive feature source assignment did not exist by prediction time or did not cover capture time'
+          USING ERRCODE = '42501';
+      END IF;
+
+      IF NOT mfq.source_role_assignment_is_active(
+        v_audit_row.control_source_id, v_audit_row.control_upstream_owner_id,
+        NEW.sport, v_audit_row.competition_scope, v_audit_row.field_group,
+        'control', v_audit_row.scope_start_utc
+      ) OR NOT mfq.source_role_assignment_is_active(
+        v_audit_row.control_source_id, v_audit_row.control_upstream_owner_id,
+        NEW.sport, v_audit_row.competition_scope, v_audit_row.field_group,
+        'control', v_audit_row.scope_end_utc - interval '1 microsecond'
+      ) OR NOT EXISTS (
+        SELECT 1
+        FROM mfq.source_role_assignments a
+        WHERE a.assignment_role = 'control'
+          AND a.source_id = v_audit_row.control_source_id
+          AND a.upstream_owner_id = v_audit_row.control_upstream_owner_id
+          AND a.sport = upper(NEW.sport)
+          AND a.competition_scope IN (v_audit_row.competition_scope, '*')
+          AND a.field_group = v_audit_row.field_group
+          AND a.created_at_utc <= NEW.prediction_time_utc
+          AND a.valid_from_utc <= v_audit_row.scope_start_utc
+          AND (a.valid_to_utc IS NULL OR a.valid_to_utc >= v_audit_row.scope_end_utc)
+          AND NOT EXISTS (
+            SELECT 1 FROM mfq.source_role_assignment_closures c
+            WHERE c.assignment_id = a.assignment_id
+              AND c.closed_at_utc < v_audit_row.scope_end_utc
+          )
+      ) THEN
+        RAISE EXCEPTION 'archive independent Control assignment did not exist by prediction time or did not cover the complete QC scope'
+          USING ERRCODE = '42501';
+      END IF;
+    END LOOP;
+  END LOOP;
+  RETURN NEW;
+END;
+$function$;
+
 -- Preserve the existing rights/QC logic as an internal base view, then apply
 -- the additional event-time assignment predicate at the public verified-view name.
 ALTER VIEW mfq.verified_entity_match_history
