@@ -138,3 +138,7 @@ grant execute on function public.mfq_verified_score_history(text,date,text[]) to
 
 comment on function public.mfq_verified_score_history(text,date,text[]) is
 'Server-only three-owner final-score reader. Separate from the detailed participant-history RPC; SECURITY INVOKER and service_role only.';
+
+-- Remove the legacy score-only overload so the two-argument participant RPC
+-- and the distinct score RPC cannot be ambiguous in PostgREST.
+drop function if exists public.mfq_verified_history(text,date,text[]);
