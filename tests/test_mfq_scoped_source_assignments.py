@@ -73,6 +73,29 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("'control'", gate)
         self.assertIn("source_role_assignment_is_active(other_s.source_id", gate)
 
+    def test_latest_qc_audit_failure_cannot_fall_back_to_older_pass(self):
+        gate = (ROOT / "supabase" / "migrations" / "20261205244600_mfq_gate_verified_views_on_assignments.sql").read_text(encoding="utf-8").lower()
+        self.assertNotIn("and a.status = 'pass'", gate)
+        self.assertNotIn("and a.expires_at_utc >", gate)
+        self.assertIn("and q.status = 'pass'", gate)
+        self.assertIn("and q.expires_at_utc >", gate)
+        self.assertIn("order by a.checked_at_utc desc", gate)
+
+    def test_qc_discrepancies_create_append_only_quarantine_events(self):
+        quarantine = (ROOT / "supabase" / "migrations" / "20261205244700_mfq_qc_quarantine_and_latest_audit_gate.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("create table if not exists mfq.source_qc_quarantine_events", quarantine)
+        self.assertIn("after insert on mfq.source_quality_audits", quarantine)
+        self.assertIn("event_type = 'opened'", quarantine)
+        self.assertIn("event_type = 'resolved'", quarantine)
+        self.assertIn("before update or delete on mfq.source_qc_quarantine_events", quarantine)
+        self.assertIn("create or replace view mfq.source_qc_quarantine_current", quarantine)
+
+    def test_archive_rejects_qc_audit_superseded_before_prediction_cutoff(self):
+        quarantine = (ROOT / "supabase" / "migrations" / "20261205244700_mfq_qc_quarantine_and_latest_audit_gate.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("newer.checked_at_utc <= new.prediction_time_utc", quarantine)
+        self.assertIn("stale qc audit superseded before the prediction cutoff", quarantine)
+        self.assertIn("before insert on mfq.predictions", quarantine)
+
     def test_no_source_is_promoted_or_approved_by_migration(self):
         self.assertNotIn("update mfq.research_sources", self.sql)
         self.assertNotIn("insert into mfq.source_rights_reviews", self.sql)
