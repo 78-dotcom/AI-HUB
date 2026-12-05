@@ -29,6 +29,6 @@ jobs:
       - name: Start local database services
         run: supabase start -x studio,edge-runtime,logflare,vector,analytics
       - name: Replay the complete migration chain
-        run: supabase db reset --local
+        run: supabase db reset
       - name: Run database behavior tests
-        run: supabase test db --local
+        run: supabase test db
