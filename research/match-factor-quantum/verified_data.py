@@ -1,9 +1,9 @@
-"""Fail-closed reader for three-owner verified Match-Factor score history.
+"""Fail-closed readers for three-owner verified participant and score history.
 
-The server-only RPC reads mfq.verified_score_history, backed by final-score
-facts corroborated by independent owner groups. Single-source stats, xG,
-shots and lineups are excluded. This module never reads raw tables or falls
-back to SQLite, raw observations, or provider-specific IDs.
+Participant history uses mfq.verified_entity_match_history through the dedicated
+participant RPC. Score-only history uses mfq.verified_score_history through a
+separate RPC. Neither reader accesses raw tables or falls back to SQLite,
+raw observations, or provider-specific IDs.
 The caller must supply server-side service-role credentials; never ship these
 credentials to a browser, mobile client, CSV, or source-control repository.
 """
@@ -20,7 +20,9 @@ SUPPORTED_SPORTS = {
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
     "AMERICAN_FOOTBALL", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
 }
-RPC = "mfq_verified_history"
+PARTICIPANT_RPC = "mfq_verified_history"
+SCORE_RPC = "mfq_verified_score_history"
+RPC = PARTICIPANT_RPC
 PAGE_SIZE = 500
 REQUIRED_FIELDS = {
     "sport", "competition", "season", "match_id", "match_date",
@@ -106,32 +108,36 @@ def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
     return row
 
 
-def load_verified_history(
+def _normalize_entity_keys(entity_keys: list[str] | None) -> list[str] | None:
+    if entity_keys is None:
+        return None
+    selected = list(dict.fromkeys(str(value or "").strip() for value in entity_keys))
+    if not 1 <= len(selected) <= 4 or any(not key for key in selected):
+        raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
+    return selected
+
+
+def _load_rpc_rows(
+    rpc_name: str,
     sport: str,
     before_date: str,
     *,
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
+    filter_entity_keys_locally: bool = False,
 ) -> list[dict]:
-    """Fetch verified participant-history rows strictly before target match date.
-
-    Missing credentials, an unavailable RPC, an HTTP error, malformed response, or
-    invalid row raises VerifiedDataError. No unverified fallback is attempted.
-    """
     sport = sport.upper().strip()
     if sport not in SUPPORTED_SPORTS:
         raise ValueError(f"Unsupported Match-Factor sport: {sport}")
     cutoff = date.fromisoformat(before_date).isoformat()
     if not 1 <= page_size <= 1000:
         raise ValueError("page_size must be between 1 and 1000")
+    selected_keys = _normalize_entity_keys(entity_keys)
 
     base_url, key = _credentials()
-    endpoint = f"{base_url}/rest/v1/rpc/{RPC}"
+    endpoint = f"{base_url}/rest/v1/rpc/{rpc_name}"
     body_payload = {"p_sport": sport, "p_before_date": cutoff}
-    if entity_keys is not None:
-        selected_keys = list(dict.fromkeys(str(key).strip() for key in entity_keys))
-        if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
-            raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
+    if selected_keys is not None and not filter_entity_keys_locally:
         body_payload["p_entity_keys"] = selected_keys
     body = json.dumps(body_payload).encode("utf-8")
     headers = {
@@ -169,9 +175,52 @@ def load_verified_history(
         if not isinstance(payload, list):
             raise VerifiedDataError("Verified Supabase view did not return a JSON array.")
         checked = [_validate_row(row, sport, cutoff) for row in payload]
+        if selected_keys is not None and filter_entity_keys_locally:
+            allowed = set(selected_keys)
+            checked = [row for row in checked if row["canonical_entity_key"] in allowed]
         output.extend(checked)
         if len(payload) < page_size:
             break
         offset += page_size
 
     return output
+
+
+def load_verified_history(
+    sport: str,
+    before_date: str,
+    *,
+    page_size: int = PAGE_SIZE,
+    entity_keys: list[str] | None = None,
+) -> list[dict]:
+    """Fetch detailed three-owner participant rows, filtering entity keys locally.
+
+    This calls the two-argument participant RPC only. It never routes participant
+    history through the separate score-only RPC.
+    """
+    return _load_rpc_rows(
+        PARTICIPANT_RPC,
+        sport,
+        before_date,
+        page_size=page_size,
+        entity_keys=entity_keys,
+        filter_entity_keys_locally=True,
+    )
+
+
+def load_verified_score_history(
+    sport: str,
+    before_date: str,
+    *,
+    page_size: int = PAGE_SIZE,
+    entity_keys: list[str] | None = None,
+) -> list[dict]:
+    """Fetch three-owner final-score-only history through its distinct RPC."""
+    return _load_rpc_rows(
+        SCORE_RPC,
+        sport,
+        before_date,
+        page_size=page_size,
+        entity_keys=entity_keys,
+        filter_entity_keys_locally=False,
+    )
