@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EDGE = ROOT / "supabase" / "functions" / "mfq-archive" / "index.ts"
-MIGRATION = ROOT / "supabase" / "migrations" / "20261205242000_mfq_archive_eight_sport_two_owner_guard.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261205243000_mfq_primary_control_source_qc_gate.sql"
 
 class MatchFactorArchiveContractTests(unittest.TestCase):
     @classmethod
@@ -22,13 +22,20 @@ class MatchFactorArchiveContractTests(unittest.TestCase):
         self.assertNotIn("raw.rights_verified !== true", self.edge)
         self.assertIn("prediction_eligible_sources", self.migration)
 
-    def test_two_independent_owner_groups_are_required(self):
-        self.assertIn("count(DISTINCT eligible.upstream_owner_id)", self.migration)
-        self.assertIn("v_owner_count < 2", self.migration)
+    def test_primary_sources_require_explicit_independent_qc_audit_refs(self):
+        self.assertIn("between one and twenty primary feature sources", self.edge)
+        self.assertIn("raw.qc_audits", self.edge)
+        self.assertIn("qc_audits: qcAudits", self.edge)
+        self.assertIn("create table if not exists mfq.source_quality_audits", self.migration)
+        self.assertIn("quality_control_eligible_sources", self.migration)
+        self.assertIn("audit.status = 'pass'", self.migration)
+        self.assertIn("audit.checked_at_utc <= new.prediction_time_utc", self.migration)
+        self.assertIn("audit.expires_at_utc > new.prediction_time_utc", self.migration)
+        self.assertIn("audit.control_upstream_owner_id <> v_primary_owner", self.migration)
 
     def test_archive_binds_source_id_and_registered_source(self):
         self.assertIn("raw.source_id", self.edge)
-        self.assertIn("eligible.source_id::text = item->>'source_id'", self.migration)
+        self.assertIn("eligible.source_id = v_source_id", self.migration)
         self.assertIn("registry.base_url", self.migration)
 
 if __name__ == "__main__":
