@@ -61,7 +61,8 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
 
     def test_verified_views_and_asof_rpcs_require_scoped_primary_and_control(self):
         gate = (ROOT / "supabase" / "migrations" / "20261205244600_mfq_gate_verified_views_on_assignments.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("create or replace function mfq.source_role_assignment_is_active", gate)
+        archive_gate = (ROOT / "supabase" / "migrations" / "20261205244500_mfq_enforce_scoped_assignments_on_archive.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("create or replace function mfq.source_role_assignment_is_active", archive_gate)
         self.assertIn("create or replace view mfq.verified_entity_match_history", gate)
         self.assertIn("create or replace view mfq.verified_research_facts", gate)
         self.assertIn("create or replace function public.mfq_verified_history", gate)
