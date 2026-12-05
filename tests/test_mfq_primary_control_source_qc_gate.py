@@ -36,10 +36,14 @@ class PrimaryControlSourceQCGateMigrationTests(unittest.TestCase):
     def test_no_universal_pass_rate_threshold_is_hard_coded(self):
         self.assertIn("threshold_policy jsonb not null", self.sql)
         self.assertIn("discrepancy_count integer not null", self.sql)
-        self.assertNotIn("discrepancy_count::numeric / sample_size >", self.sql)
+        self.assertIn("threshold_policy->>'min_sample_size'", self.sql)
+        self.assertIn("threshold_policy->>'max_discrepancy_rate'", self.sql)
+        self.assertIn("discrepancy_count::numeric / sample_size", self.sql)
 
     def test_pass_requires_zero_unresolved_material_discrepancies(self):
-        self.assertIn("status <> 'pass' or unresolved_material_discrepancies = 0", self.sql)
+        self.assertIn("unresolved_material_discrepancies = 0", self.sql)
+        self.assertIn("sample_size >= (threshold_policy->>'min_sample_size')::integer", self.sql)
+        self.assertIn("discrepancy_count::numeric / sample_size", self.sql)
 
     def test_prediction_rpc_uses_as_of_qc_and_rights_filtered_primary_sources(self):
         self.assertIn("public.mfq_verified_history(\n  p_sport text,\n  p_before_date date,\n  p_as_of_utc timestamptz", self.sql)
