@@ -51,11 +51,11 @@ For every provider and every sport/competition, record each item as `documented`
 
 1. Select the participant's 20 latest completed events strictly before the target cutoff from the primary source.
 2. Canonicalize event and participant identity; reject duplicate, ambiguous, postponed/rescheduled or conflicting event keys until reconciled.
-3. Query the approved independent control resource for the same event window and exact fields within its licensed scope.
-4. Compare event identity, competition, scheduled time, final score and other shared model-critical fields. Preserve raw denominators and discrepancy references.
-5. Do not fill missing primary values with control values. The control feed validates; it does not silently replace the primary.
-6. Quarantine material discrepancies and mark absent control coverage as `not_checked`.
-7. Confirm that all 20 matches have complete required primary statistics and valid control status for the applicable scope. Otherwise return `history_incomplete` or `qc_incomplete`, never `ready_for_prediction`.
+3. Apply the approved QC policy: select a representative sample from the primary history window using the configured `min_sample_size`, and add targeted checks for critical fields, anomalies and material changes. The sample-selection method must be reproducible and recorded.
+4. Query the independent control resource for the selected events and exact fields within its licensed scope. Compare event identity, competition, scheduled time, final score and shared model-critical fields. Preserve raw denominators and discrepancy references.
+5. Do not fill missing primary values with control values. The control resource validates the primary feed; it does not silently replace it or become a second feature feed.
+6. Quarantine material discrepancies and mark absent control coverage as `not_checked`. A control audit performed after the target event cannot validate a historical prediction cutoff.
+7. Confirm that all 20 matches have complete required primary statistics and that the applicable source/sport/competition/field-group control audit is current, passing and valid at the target prediction cutoff. If the primary history is incomplete, return `history_incomplete`; if QC is missing, stale, failed or under-sampled, return `qc_incomplete`; never `ready_for_prediction`.
 8. Separately verify pre-match historical context availability. A final box score does not prove that the historical lineup/injury/odds state is known.
 9. Freeze the exact sample, timestamps, source IDs, control audit IDs and policy version used for the prediction snapshot.
 
