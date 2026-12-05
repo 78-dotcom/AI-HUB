@@ -512,3 +512,24 @@ No accounts, trials, subscriptions, enquiries or imports were initiated. Keep
 tennis data excluded from verified research, backtests and predictions pending
 written rights and two independent upstream owner groups for each relevant
 circuit and match fact.
+
+
+### KHL audit update (2026-12-05)
+
+The detailed provider, provenance and rights assessment is recorded in
+[KHL_PAIR_AUDIT_2026-12-05.md](KHL_PAIR_AUDIT_2026-12-05.md). No KHL pair is
+approved. KHL.ru and its Webcaster platform are one owner group; the official
+KHL notice prohibits automated extraction absent permission. Statorium is the
+strongest independent-collection candidate, publicly claiming its own scouts
+and software, but its terms limit data to a licensed domain/app and prohibit
+redistribution without approval; they do not expressly grant Match-Factor model
+training, betting prediction and commercial derived-output rights. Goalserve
+states that its feeds mix stadium/TV reporting, statistics collection and data
+exchange with other providers, without KHL field-level source mapping. Outlier
+and DeveloperData.net/Ice Hockey API lack field-level upstream provenance and
+full model-use clearance; Ice Hockey API terms prohibit bulk replication and
+do not expressly authorize a model-training corpus. Sportradar Global Ice
+Hockey's reviewed public materials do not confirm KHL coverage. No accounts,
+trials, subscriptions, enquiries or imports were initiated. Keep KHL data
+excluded from verified research, backtests and predictions pending written
+rights and two independent upstream owner groups.
