@@ -152,7 +152,7 @@ class PredictionGateTests(unittest.TestCase):
                       result["blocked_participants"][self.keys[0]])
 
     def test_stale_history_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             value = ready_history(keys)
             value["participants"][keys[0]]["history_stale"] = True
             return value
@@ -168,7 +168,7 @@ class PredictionGateTests(unittest.TestCase):
         self.engine.assert_not_called()
 
     def test_missing_participant_blocks_engine(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             return {"participants": {keys[0]: ready_history([keys[0]])["participants"][keys[0]]}}
         result = self.call_gate(history_loader=loader)
         self.engine.assert_not_called()
