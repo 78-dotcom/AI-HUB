@@ -31,9 +31,20 @@ def valid_row(**changes):
         "subject": "Alpha",
         "fact_type": "starting_lineup",
         "fact_value": {"status": "confirmed"},
-        "independent_owner_count": 2,
-        "corroborating_sources": ["provider-a", "provider-b"],
-        "corroborating_source_ids": ["source-a", "source-b"],
+        "primary_source_id": "primary-uuid",
+        "primary_upstream_owner_id": "owner-primary",
+        "primary_rights_approved": True,
+        "control_source_id": "control-uuid",
+        "control_upstream_owner_id": "owner-control",
+        "control_rights_approved": True,
+        "qc_audit_id": "audit-uuid",
+        "qc_status": "pass",
+        "qc_checked_at_utc": "2026-12-10T12:00:00Z",
+        "qc_expires_at_utc": "2026-12-10T18:00:00Z",
+        "qc_policy_version": "qc-v1",
+        "qc_sample_size": 100,
+        "qc_match_count": 98,
+        "qc_discrepancy_count": 2,
         "latest_observed_at_utc": "2026-12-10T17:00:00Z",
         "canonical_event_key": "NBA:2026-12-10:ALPHA:BETA",
         "canonical_fact_key": "lineup:alpha",
@@ -65,15 +76,13 @@ class VerifiedEventFactAdapterTests(unittest.TestCase):
         self.assertEqual(body["p_fact_types"], ["starting_lineup"])
         self.assertEqual(request.get_header("Authorization"), "Bearer test-service-role-key")
 
-    def test_rejects_single_owner_fact(self):
+    def test_rejects_same_owner_or_nonpassing_control(self):
         with self.assertRaises(adapter.VerifiedDataError):
-            self.call_loader([valid_row(independent_owner_count=1)])
-
-    def test_rejects_duplicate_source_or_owner_names(self):
+            self.call_loader([valid_row(control_upstream_owner_id="owner-primary")])
         with self.assertRaises(adapter.VerifiedDataError):
-            self.call_loader([valid_row(corroborating_sources=["provider-a", " PROVIDER-A "])])
+            self.call_loader([valid_row(qc_status="warning")])
         with self.assertRaises(adapter.VerifiedDataError):
-            self.call_loader([valid_row(corroborating_source_ids=["source-a", "source-a"])])
+            self.call_loader([valid_row(control_rights_approved=False)])
 
     def test_rejects_wrong_event_sport_or_fact_type(self):
         with self.assertRaises(adapter.VerifiedDataError):
