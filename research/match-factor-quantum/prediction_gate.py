@@ -133,8 +133,26 @@ def run_verified_prediction(
         if not isinstance(participant, dict):
             reasons.append("participant history is missing")
         else:
-            if participant.get("sample_size") != 20:
+            games = participant.get("last_games")
+            if (
+                participant.get("sample_size") != 20
+                or not isinstance(games, list)
+                or len(games) != 20
+            ):
                 reasons.append("fewer than 20 verified pre-event matches")
+            elif any(
+                not isinstance(game, dict)
+                or game.get("canonical_entity_key") != key
+                or int(game.get("independent_owner_count", 0) or 0) < 2
+                or not isinstance(game.get("corroborating_sources"), list)
+                or len({
+                    str(source).strip().casefold()
+                    for source in game.get("corroborating_sources", [])
+                    if str(source).strip()
+                }) < 2
+                for game in games
+            ):
+                reasons.append("one or more historical matches lack two-owner verified provenance")
             if participant.get("history_stale") is not False:
                 reasons.append("history is stale or freshness is unknown")
             if participant.get("model_ready") is not True:
