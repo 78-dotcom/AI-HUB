@@ -253,8 +253,8 @@ JOIN LATERAL (
     ON control_rights.source_id = a.control_source_id
     AND control_rights.upstream_owner_id = a.control_upstream_owner_id
   WHERE a.primary_source_id = h.source_id
-  AND a.primary_upstream_owner_id = s.upstream_owner_id
-AND a.control_upstream_owner_id <> s.upstream_owner_id
+    AND a.primary_upstream_owner_id = s.upstream_owner_id
+    AND a.control_upstream_owner_id <> s.upstream_owner_id
     AND a.sport = h.sport
     AND a.competition_scope IN (h.competition, '*')
     AND a.field_group = 'participant_history'
@@ -313,8 +313,8 @@ JOIN LATERAL (
     ON control_rights.source_id = a.control_source_id
     AND control_rights.upstream_owner_id = a.control_upstream_owner_id
   WHERE a.primary_source_id = o.source_id
-  AND a.primary_upstream_owner_id = s.upstream_owner_id
-AND a.control_upstream_owner_id <> s.upstream_owner_id
+    AND a.primary_upstream_owner_id = s.upstream_owner_id
+    AND a.control_upstream_owner_id <> s.upstream_owner_id
     AND a.sport = o.sport
     AND a.competition_scope IN (o.competition, '*')
     AND a.field_group = 'event_facts'
@@ -410,8 +410,8 @@ BEGIN
       ON control_rights.source_id = a.control_source_id
       AND control_rights.upstream_owner_id = a.control_upstream_owner_id
     WHERE a.primary_source_id = h.source_id
-    AND a.primary_upstream_owner_id = s.upstream_owner_id
-AND a.control_upstream_owner_id <> s.upstream_owner_id
+      AND a.primary_upstream_owner_id = s.upstream_owner_id
+      AND a.control_upstream_owner_id <> s.upstream_owner_id
       AND a.sport = h.sport
       AND a.competition_scope IN (h.competition, '*')
       AND a.field_group = 'participant_history'
@@ -506,8 +506,8 @@ BEGIN
       ON control_rights.source_id = a.control_source_id
       AND control_rights.upstream_owner_id = a.control_upstream_owner_id
     WHERE a.primary_source_id = o.source_id
-    AND a.primary_upstream_owner_id = s.upstream_owner_id
-AND a.control_upstream_owner_id <> s.upstream_owner_id
+      AND a.primary_upstream_owner_id = s.upstream_owner_id
+      AND a.control_upstream_owner_id <> s.upstream_owner_id
       AND a.sport = o.sport
       AND a.competition_scope IN (o.competition, '*')
       AND a.field_group = 'event_facts'
