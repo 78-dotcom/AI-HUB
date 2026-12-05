@@ -18,8 +18,21 @@ def history(keys):
         key: {"sample_size": 20, "history_stale": False, "model_ready": True,
               "ready_for_prediction": True, "missing_model_stats": [],
               "last_games": [
-                  {"canonical_entity_key": key, "independent_owner_count": 2,
-                   "corroborating_sources": ["feed-a", "feed-b"]}
+                  {"canonical_entity_key": key,
+                   "primary_source_id": "primary-uuid",
+                   "primary_upstream_owner_id": "owner-primary",
+                   "primary_rights_approved": True,
+                   "control_source_id": "control-uuid",
+                   "control_upstream_owner_id": "owner-control",
+                   "control_rights_approved": True,
+                   "qc_audit_id": "audit-uuid",
+                   "qc_status": "pass",
+                   "qc_checked_at_utc": "2026-12-01T08:00:00Z",
+                   "qc_expires_at_utc": "2026-12-20T08:00:00Z",
+                   "qc_policy_version": "qc-v1",
+                   "qc_sample_size": 100,
+                   "qc_match_count": 98,
+                   "qc_discrepancy_count": 2}
                   for _ in range(20)
               ]}
         for key in keys
@@ -32,9 +45,20 @@ def target_facts(sport, event_key, before, fact_types):
         "canonical_event_key": event_key,
         "fact_type": fact_type,
         "fact_value": {"status": "confirmed"},
-        "independent_owner_count": 2,
-        "corroborating_sources": ["provider-a", "provider-b"],
-        "corroborating_source_ids": ["source-a", "source-b"],
+        "primary_source_id": "primary-uuid",
+        "primary_upstream_owner_id": "owner-primary",
+        "primary_rights_approved": True,
+        "control_source_id": "control-uuid",
+        "control_upstream_owner_id": "owner-control",
+        "control_rights_approved": True,
+        "qc_audit_id": "audit-uuid",
+        "qc_status": "pass",
+        "qc_checked_at_utc": "2026-12-01T08:00:00Z",
+        "qc_expires_at_utc": "2026-12-20T08:00:00Z",
+        "qc_policy_version": "qc-v1",
+        "qc_sample_size": 100,
+        "qc_match_count": 98,
+        "qc_discrepancy_count": 2,
         "latest_observed_at_utc": "2026-12-01T10:00:00Z",
     } for fact_type in fact_types]
 
