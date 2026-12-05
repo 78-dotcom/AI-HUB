@@ -230,57 +230,48 @@ async def search(body: SearchBody, request: Request) -> dict[str, Any]:
     }
 
 
-@router.post("/mfq-discover")
-async def match_factor_discover(body: DiscoveryBody, request: Request) -> dict[str, Any]:
-    """Search all eight directions and append discoveries to the candidate-only ledger."""
-    _require_session(request)
+async def run_match_factor_discovery(
+    directions: list[str] | None = None,
+    max_results: int = 5,
+    search_depth: str = "advanced",
+) -> dict[str, Any]:
+    """Server-side discovery worker; callers must enforce their own authorization."""
     api_key = _api_key()
     if not api_key:
         raise HTTPException(status_code=503, detail="Tavily is not configured.")
     base, supabase_key, bridge_token = _bridge_config()
-    directions = [value.strip().upper() for value in body.directions]
-    if len(set(directions)) != len(directions) or any(
-        direction not in DISCOVERY_QUERIES for direction in directions
+    selected = [value.strip().upper() for value in (directions or list(DISCOVERY_DIRECTIONS))]
+    if not selected or len(set(selected)) != len(selected) or any(
+        direction not in DISCOVERY_QUERIES for direction in selected
     ):
         raise HTTPException(status_code=400, detail="Directions must be unique supported Match-Factor directions.")
+    if not 1 <= max_results <= MAX_RESULTS or search_depth not in {"basic", "advanced"}:
+        raise HTTPException(status_code=400, detail="Invalid discovery search limits.")
 
     semaphore = asyncio.Semaphore(2)
     async with httpx.AsyncClient(timeout=httpx.Timeout(35.0, connect=8.0)) as client:
         async def run_direction(direction: str) -> dict[str, Any]:
             competition_code, query = DISCOVERY_QUERIES[direction]
             async with semaphore:
-                results, error = await _search_tavily(
-                    client, api_key, query, body.max_results, body.search_depth
-                )
+                results, error = await _search_tavily(client, api_key, query, max_results, search_depth)
             if error:
-                return {
-                    "direction": direction, "competition_code": competition_code,
-                    "query": query, "found": 0, "inserted": 0, "duplicates": 0,
-                    "status": "search_failed", "error": error,
-                }
+                return {"direction": direction, "competition_code": competition_code, "query": query,
+                        "found": 0, "inserted": 0, "duplicates": 0, "status": "search_failed", "error": error}
             try:
                 stored = await _persist_discoveries(
-                    client, base, supabase_key, bridge_token,
-                    direction, competition_code, query, results,
+                    client, base, supabase_key, bridge_token, direction, competition_code, query, results
                 ) if results else {"inserted": 0, "duplicates": 0}
             except (httpx.HTTPError, ValueError):
-                return {
-                    "direction": direction, "competition_code": competition_code,
-                    "query": query, "found": len(results), "inserted": 0,
-                    "duplicates": 0, "status": "storage_failed",
-                    "error": "Could not save discovery candidates to Supabase.",
-                }
-            return {
-                "direction": direction, "competition_code": competition_code,
-                "query": query, "found": len(results), **stored,
-                "status": "saved" if stored["inserted"] or stored["duplicates"] else "no_results",
-            }
+                return {"direction": direction, "competition_code": competition_code, "query": query,
+                        "found": len(results), "inserted": 0, "duplicates": 0, "status": "storage_failed",
+                        "error": "Could not save discovery candidates to Supabase."}
+            return {"direction": direction, "competition_code": competition_code, "query": query,
+                    "found": len(results), **stored,
+                    "status": "saved" if stored["inserted"] or stored["duplicates"] else "no_results"}
 
-        outcomes = await asyncio.gather(*(run_direction(direction) for direction in directions))
+        outcomes = await asyncio.gather(*(run_direction(direction) for direction in selected))
     return {
-        "provider": "Tavily",
-        "mode": "discovery_only",
-        "directions_requested": len(directions),
+        "provider": "Tavily", "mode": "discovery_only", "directions_requested": len(selected),
         "directions": list(outcomes),
         "totals": {
             "found": sum(item["found"] for item in outcomes),
@@ -293,3 +284,10 @@ async def match_factor_discover(body: DiscoveryBody, request: Request) -> dict[s
             "no candidate is rights-approved, independently QC-verified, or eligible for predictions/backtests."
         ),
     }
+
+
+@router.post("/mfq-discover")
+async def match_factor_discover(body: DiscoveryBody, request: Request) -> dict[str, Any]:
+    """Search all eight directions and append discoveries to the candidate-only ledger."""
+    _require_session(request)
+    return await run_match_factor_discovery(body.directions, body.max_results, body.search_depth)
