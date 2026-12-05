@@ -1,0 +1,4 @@
+-- Historical migration slot retained for version ordering only.
+-- The active Match-Factor policy is >= 2 genuinely independent upstream owners.
+-- Do not introduce a temporary three-owner view; the final two-owner definitions
+-- are applied by 20261205235500_mfq_reassert_two_owner_verified_views.sql.

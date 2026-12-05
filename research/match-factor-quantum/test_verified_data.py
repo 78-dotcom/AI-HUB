@@ -1,0 +1,187 @@
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+import verified_data
+
+
+def valid_row(**changes):
+    row = {
+        "sport": "NBA", "competition": "NBA", "season": "2026",
+        "match_id": "provider-id", "match_date": "2026-12-01",
+        "entity_type": "team", "entity_name": "A", "opponent_name": "B",
+        "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
+        "latest_collected_at_utc": "2026-12-02T10:00:00Z",
+        "independent_owner_count": 2,
+        "corroborating_sources": ["src-a", "src-b"],
+        "canonical_event_key": "NBA:2026-12-01:A:B",
+        "canonical_entity_key": "NBA:TEAM:A",
+    }
+    row.update(changes)
+    return row
+
+
+class Response:
+    def __init__(self, value):
+        self.value = value
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def read(self):
+        return json.dumps(self.value).encode()
+
+
+class VerifiedDataTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "SUPABASE_URL": "https://example.supabase.co",
+            "SUPABASE_SERVICE_ROLE_KEY": "server-only-test-key",
+        })
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_participant_and_score_history_rpc_names_are_distinct(self):
+        self.assertEqual(verified_data.PARTICIPANT_RPC, "mfq_verified_history")
+        self.assertEqual(verified_data.SCORE_RPC, "mfq_verified_score_history")
+        self.assertNotEqual(verified_data.PARTICIPANT_RPC, verified_data.SCORE_RPC)
+
+    def test_reads_verified_history_through_server_only_rpc(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["method"] = request.get_method()
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            seen["headers"] = {k.lower(): v for k, v in request.header_items()}
+            seen["timeout"] = timeout
+            return Response([valid_row()])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_history("NBA", "2026-12-03")
+        self.assertEqual(len(rows), 1)
+        self.assertIn("/rest/v1/rpc/mfq_verified_history", seen["url"])
+        self.assertEqual(seen["method"], "POST")
+        self.assertEqual(seen["body"], {"p_sport": "NBA", "p_before_date": "2026-12-03"})
+        self.assertEqual(seen["headers"]["content-type"], "application/json")
+        self.assertNotIn("accept-profile", seen["headers"])
+        self.assertEqual(seen["timeout"], 25)
+
+    def test_filters_rpc_to_requested_canonical_entities(self):
+        seen = {}
+        payload = [
+            valid_row(canonical_entity_key="NBA:TEAM:A"),
+            valid_row(canonical_entity_key="NBA:TEAM:B"),
+            valid_row(canonical_entity_key="NBA:TEAM:C"),
+        ]
+        def fake_open(request, timeout):
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            seen["url"] = request.full_url
+            return Response(payload)
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_history(
+                "NBA", "2026-12-03", entity_keys=["NBA:TEAM:A", "NBA:TEAM:B"]
+            )
+        self.assertEqual(
+            {row["canonical_entity_key"] for row in rows},
+            {"NBA:TEAM:A", "NBA:TEAM:B"},
+        )
+        self.assertIn("/rpc/mfq_verified_history", seen["url"])
+        self.assertEqual(seen["body"], {
+            "p_sport": "NBA", "p_before_date": "2026-12-03",
+        })
+
+    def test_score_history_uses_a_distinct_rpc_and_server_entity_filter(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return Response([valid_row(
+                sport="FOOTBALL",
+                competition="Bundesliga",
+                canonical_entity_key="FOOTBALL:TEAM:A",
+            )])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_score_history(
+                "FOOTBALL", "2026-12-03", entity_keys=["FOOTBALL:TEAM:A"]
+            )
+        self.assertEqual(len(rows), 1)
+        self.assertIn("/rpc/mfq_verified_score_history", seen["url"])
+        self.assertEqual(seen["body"], {
+            "p_sport": "FOOTBALL",
+            "p_before_date": "2026-12-03",
+            "p_entity_keys": ["FOOTBALL:TEAM:A"],
+        })
+
+    def test_entity_filter_trims_and_deduplicates_canonical_keys(self):
+        self.assertEqual(
+            verified_data._normalize_entity_keys([" NBA:TEAM:A ", "NBA:TEAM:A"]),
+            ["NBA:TEAM:A"],
+        )
+
+    def test_rejects_empty_or_oversized_entity_filter(self):
+        for keys in ([], ["A", "B", "C", "D", "E"]):
+            with self.subTest(keys=keys):
+                with self.assertRaises(ValueError):
+                    verified_data.load_verified_history("NBA", "2026-12-03", entity_keys=keys)
+
+    def test_missing_credentials_fails_closed(self):
+        with patch.dict(os.environ, {"SUPABASE_URL": "", "SUPABASE_SERVICE_ROLE_KEY": ""}):
+            with self.assertRaises(verified_data.VerifiedDataError):
+                verified_data.load_verified_history("NBA", "2026-12-03")
+
+    def test_two_independent_sources_are_required(self):
+        self.assertEqual(verified_data._validate_row(valid_row(), "NBA")["independent_owner_count"], 2)
+        for row in (
+            valid_row(independent_owner_count=1),
+            valid_row(independent_owner_count=1),
+            valid_row(corroborating_sources=["src-a"]),
+            valid_row(corroborating_sources=["src-a", "src-a"]),
+            valid_row(corroborating_sources=["src-a"]),
+            valid_row(corroborating_sources=["src-a", "src-b", {}]),
+        ):
+            with self.subTest(row=row):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(row, "NBA")
+
+    def test_rejects_post_cutoff_collection_and_malformed_payload(self):
+        for row in (
+            valid_row(latest_collected_at_utc="2026-12-03T00:00:00Z"),
+            valid_row(stats=[]),
+            valid_row(result=""),
+            valid_row(match_date="2026-12-03"),
+        ):
+            with self.subTest(row=row):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(row, "NBA", "2026-12-03")
+
+    def test_supports_nfl_and_ncaa_labels(self):
+        for sport in ("NFL", "NCAA_FOOTBALL"):
+            with self.subTest(sport=sport):
+                with patch.object(
+                    verified_data.urllib.request, "urlopen",
+                    lambda request, timeout: Response([valid_row(sport=sport)])
+                ):
+                    rows = verified_data.load_verified_history(sport, "2026-12-03")
+                self.assertEqual(rows[0]["sport"], sport)
+
+    def test_conflicting_or_missing_canonical_identity_is_rejected(self):
+        for row in (
+            valid_row(canonical_event_key=""),
+            valid_row(canonical_entity_key=None),
+            valid_row(sport="NHL"),
+        ):
+            with self.subTest(row=row):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data._validate_row(row, "NBA")
+
+    def test_no_silent_fallback_when_api_fails(self):
+        from urllib.error import HTTPError
+        def fail(*args, **kwargs):
+            raise HTTPError("https://example.supabase.co", 404, "RPC unavailable", {}, None)
+        with patch.object(verified_data.urllib.request, "urlopen", fail):
+            with self.assertRaises(verified_data.VerifiedDataError):
+                verified_data.load_verified_history("NBA", "2026-12-03")
+
+
+if __name__ == "__main__":
+    unittest.main()
