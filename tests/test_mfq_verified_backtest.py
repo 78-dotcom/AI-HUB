@@ -91,7 +91,7 @@ class VerifiedBacktestTests(unittest.TestCase):
             }
         )
         target_loader = target_loader or target_facts
-        with patch.object(gate, "_load_verified_histories", side_effect=lambda sport, before, keys: history(keys)), \
+        with patch.object(gate, "_load_verified_histories", side_effect=lambda sport, before, keys, as_of: history(keys)), \
              patch.object(gate, "_load_verified_target_facts", side_effect=target_loader), \
              patch.object(backtest, "_load_verified_settlement", side_effect=settlement_loader):
             return backtest.evaluate_verified_walk_forward(fixtures, engine=engine or self.engine)
@@ -119,7 +119,7 @@ class VerifiedBacktestTests(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)  # prediction runs before the post-kickoff label lookup
 
     def test_short_verified_history_is_reported_as_blocked(self):
-        def loader(sport, before, keys):
+        def loader(sport, before, keys, as_of):
             data = history(keys)
             data["participants"][keys[0]]["sample_size"] = 19
             return data
