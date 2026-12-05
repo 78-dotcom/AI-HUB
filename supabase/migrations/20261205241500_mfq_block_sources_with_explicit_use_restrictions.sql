@@ -74,8 +74,11 @@ WHERE NOT EXISTS (
 UPDATE mfq.research_sources s
 SET enabled = false,
     preferred_use = 'Audit/reference only; excluded from Match-Factor model training and commercial prediction use.',
-    limitations = concat_ws(' ', nullif(btrim(s.limitations), ''),
-      'Disabled by structured source-rights review: published terms do not grant the required Match-Factor collection/storage/model-training/prediction/public-output/commercial-use scope.')
+    limitations = CASE
+      WHEN s.limitations ILIKE '%Disabled by structured source-rights review:%' THEN s.limitations
+      ELSE concat_ws(' ', nullif(btrim(s.limitations), ''),
+        'Disabled by structured source-rights review: published terms do not grant the required Match-Factor collection/storage/model-training/prediction/public-output/commercial-use scope.')
+    END
 WHERE s.source_name IN (
   'football-data.co.uk Historical Results and Odds',
   'TennisMyLife Match Database',
