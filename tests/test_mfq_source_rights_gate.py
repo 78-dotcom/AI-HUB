@@ -74,6 +74,9 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
         self.assertIn("'restricted'", self.restrictions_sql)
         self.assertIn("set enabled = false", self.restrictions_sql)
 
+    def test_restricted_source_migration_is_idempotent_for_limitations(self):
+        self.assertIn("when s.limitations ilike '%disabled by structured source-rights review:%'", self.restrictions_sql)
+
     def test_two_owner_threshold_is_preserved(self):
         self.assertGreaterEqual(self.sql.count("count(distinct"), 2)
         self.assertIn("having count(distinct s.upstream_owner_id) >= 2", self.sql)
