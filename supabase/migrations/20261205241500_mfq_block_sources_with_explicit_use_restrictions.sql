@@ -13,6 +13,10 @@ WITH blocked_sources AS (
         'https://github.com/Tennismylife/TML-Database'
       WHEN 'Volleyball API Free Results Feed' THEN
         'https://volleyballapi.com/terms'
+      WHEN 'Flashscore' THEN
+        'https://www.flashscore.com/terms-of-use/'
+      WHEN 'UEFA.com' THEN
+        'https://www.uefa.com/termsconditions/'
       WHEN 'LiveScores Football Results Archive' THEN
         'https://www.livescores.com/terms/'
       WHEN 'NBA Official Injury Report' THEN
@@ -29,6 +33,10 @@ WITH blocked_sources AS (
         'Published data terms restrict datasets to personal, educational and non-commercial research; commercial model training, validation and monetized predictions require prior express written permission. No such permission is recorded.'
       WHEN 'Volleyball API Free Results Feed' THEN
         'Published API terms permit use in apps and display to users but prohibit bulk downloads to rebuild the provider database or build a competing product. This project requires persistent history and model training; the current free plan does not clear that use.'
+      WHEN 'Flashscore' THEN
+        'Livesport Terms of Use limit the site to personal use, prohibit commercial use, prohibit automated requests, scraping, aggregation or recreation, and restrict extraction of substantial database content without express consent. Blocked for Match-Factor ingestion, storage and model use.'
+      WHEN 'UEFA.com' THEN
+        'UEFA Terms grant only private non-commercial access/viewing, prohibit systematic collection into a database, prohibit automated scraping, and prohibit using content to develop or train software, models, algorithms or AI tools. Blocked for Match-Factor automated collection and model use.'
       WHEN 'LiveScores Football Results Archive' THEN
         'Published LiveScore terms restrict the platforms to domestic/private use and prohibit commercial/business reuse without a licence, data mining, robots and similar extraction. Match-Factor automated commercial collection is not permitted without a separate licence.'
       WHEN 'NBA Official Injury Report' THEN
@@ -86,5 +94,7 @@ WHERE s.source_name IN (
   'LiveScores Football Results Archive',
   'NBA Official Injury Report',
   'NBA.com Game Recaps',
-  'NBA.com Stats'
+  'NBA.com Stats',
+  'Flashscore',
+  'UEFA.com'
 );
