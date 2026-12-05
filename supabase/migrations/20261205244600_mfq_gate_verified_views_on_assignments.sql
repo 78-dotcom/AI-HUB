@@ -38,9 +38,7 @@ JOIN mfq.prediction_eligible_sources primary_rights
 JOIN LATERAL (
   SELECT a.*
   FROM mfq.source_quality_audits a
-  JOIN mfq.quality_control_eligible_sources control_rights
-    ON control_rights.source_id = a.control_source_id
-    AND control_rights.upstream_owner_id = a.control_upstream_owner_id
+
   WHERE a.primary_source_id = h.source_id
     AND a.primary_upstream_owner_id = s.upstream_owner_id
     AND a.control_upstream_owner_id <> s.upstream_owner_id
@@ -49,7 +47,7 @@ JOIN LATERAL (
     AND a.field_group = 'participant_history'
     AND a.scope_start_utc <= (h.match_date::timestamp AT TIME ZONE 'UTC')
     AND a.scope_end_utc >= (h.match_date::timestamp AT TIME ZONE 'UTC')
-    AND a.status = 'pass'
+    -- status is checked after selecting the latest applicable audit
     AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_start_utc)
     AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
     AND a.unresolved_material_discrepancies = 0
@@ -60,7 +58,9 @@ JOIN LATERAL (
 ) q ON true
 WHERE NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(h.canonical_entity_key), '') IS NOT NULL
-  AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,h.sport,h.competition,'participant_history','primary',h.match_date::timestamp AT TIME ZONE 'UTC');
+  AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,h.sport,h.competition,'participant_history','primary',h.match_date::timestamp AT TIME ZONE 'UTC')
+  AND q.status = 'pass'
+  AND q.unresolved_material_discrepancies = 0;
 
 CREATE OR REPLACE VIEW mfq.verified_research_facts
 WITH (security_invoker = true)
@@ -101,9 +101,7 @@ JOIN mfq.prediction_eligible_sources primary_rights
 JOIN LATERAL (
   SELECT a.*
   FROM mfq.source_quality_audits a
-  JOIN mfq.quality_control_eligible_sources control_rights
-    ON control_rights.source_id = a.control_source_id
-    AND control_rights.upstream_owner_id = a.control_upstream_owner_id
+
   WHERE a.primary_source_id = o.source_id
     AND a.primary_upstream_owner_id = s.upstream_owner_id
     AND a.control_upstream_owner_id <> s.upstream_owner_id
@@ -112,7 +110,7 @@ JOIN LATERAL (
     AND a.field_group = 'event_facts'
     AND a.scope_start_utc <= o.observed_at_utc
     AND a.scope_end_utc >= o.observed_at_utc
-    AND a.status = 'pass'
+    -- status is checked after selecting the latest applicable audit
     AND a.unresolved_material_discrepancies = 0
     AND a.checked_at_utc <= clock_timestamp()
     AND a.expires_at_utc > clock_timestamp()
@@ -181,9 +179,7 @@ JOIN mfq.prediction_eligible_sources primary_rights
 JOIN LATERAL (
   SELECT a.*
   FROM mfq.source_quality_audits a
-  JOIN mfq.quality_control_eligible_sources control_rights
-    ON control_rights.source_id = a.control_source_id
-    AND control_rights.upstream_owner_id = a.control_upstream_owner_id
+
   WHERE a.primary_source_id = o.source_id
     AND a.primary_upstream_owner_id = s.upstream_owner_id
     AND a.control_upstream_owner_id <> s.upstream_owner_id
@@ -192,7 +188,7 @@ JOIN LATERAL (
     AND a.field_group = 'event_facts'
     AND a.scope_start_utc <= o.observed_at_utc
     AND a.scope_end_utc >= o.observed_at_utc
-    AND a.status = 'pass'
+    -- status is checked after selecting the latest applicable audit
     AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_start_utc)
     AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
     AND a.unresolved_material_discrepancies = 0
@@ -204,6 +200,8 @@ JOIN LATERAL (
 WHERE NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
   AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,o.sport,o.competition,'event_facts','primary',o.observed_at_utc)
+  AND q.status = 'pass'
+  AND q.unresolved_material_discrepancies = 0
   AND NOT EXISTS (
     SELECT 1
     FROM mfq.research_observations other_o
@@ -277,9 +275,7 @@ BEGIN
   JOIN LATERAL (
     SELECT a.*
     FROM mfq.source_quality_audits a
-    JOIN mfq.quality_control_eligible_sources control_rights
-      ON control_rights.source_id = a.control_source_id
-      AND control_rights.upstream_owner_id = a.control_upstream_owner_id
+
     WHERE a.primary_source_id = h.source_id
       AND a.primary_upstream_owner_id = s.upstream_owner_id
       AND a.control_upstream_owner_id <> s.upstream_owner_id
@@ -288,7 +284,7 @@ BEGIN
       AND a.field_group = 'participant_history'
       AND a.scope_start_utc <= (h.match_date::timestamp AT TIME ZONE 'UTC')
       AND a.scope_end_utc >= (h.match_date::timestamp AT TIME ZONE 'UTC')
-      AND a.status = 'pass'
+      -- status is checked after selecting the latest applicable audit
       AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_start_utc)
       AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
       AND a.unresolved_material_discrepancies = 0
@@ -299,6 +295,8 @@ BEGIN
   ) q ON true
   WHERE h.sport = upper(btrim(p_sport))
     AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,h.sport,h.competition,'participant_history','primary',h.match_date::timestamp AT TIME ZONE 'UTC')
+    AND q.status = 'pass'
+    AND q.unresolved_material_discrepancies = 0
     AND h.match_date < p_before_date
     AND h.collected_at_utc < (p_before_date::timestamp AT TIME ZONE 'UTC')
     AND NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
@@ -369,9 +367,7 @@ BEGIN
   JOIN LATERAL (
     SELECT a.*
     FROM mfq.source_quality_audits a
-    JOIN mfq.quality_control_eligible_sources control_rights
-      ON control_rights.source_id = a.control_source_id
-      AND control_rights.upstream_owner_id = a.control_upstream_owner_id
+
     WHERE a.primary_source_id = o.source_id
       AND a.primary_upstream_owner_id = s.upstream_owner_id
       AND a.control_upstream_owner_id <> s.upstream_owner_id
@@ -380,7 +376,7 @@ BEGIN
       AND a.field_group = 'event_facts'
       AND a.scope_start_utc <= o.observed_at_utc
       AND a.scope_end_utc >= o.observed_at_utc
-      AND a.status = 'pass'
+      -- status is checked after selecting the latest applicable audit
       AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_start_utc)
       AND mfq.source_role_assignment_is_active(a.control_source_id,a.control_upstream_owner_id,a.sport,a.competition_scope,a.field_group,'control',a.scope_end_utc - interval '1 microsecond')
       AND a.unresolved_material_discrepancies = 0
@@ -391,6 +387,8 @@ BEGIN
   ) q ON true
   WHERE o.sport = upper(btrim(p_sport))
     AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,o.sport,o.competition,'event_facts','primary',o.observed_at_utc)
+    AND q.status = 'pass'
+    AND q.unresolved_material_discrepancies = 0
     AND o.canonical_event_key = p_canonical_event_key
     AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
     AND o.observed_at_utc < p_before_utc
