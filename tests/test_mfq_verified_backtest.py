@@ -32,8 +32,8 @@ def history(keys):
                    "qc_policy_version": "qc-v1",
                    "qc_sample_size": 100,
                    "qc_match_count": 98,
-                   "qc_discrepancy_count": 2
-        "qc_unresolved_material_discrepancies": 0,}
+                   "qc_discrepancy_count": 2,
+                   "qc_unresolved_material_discrepancies": 0,}
                   for _ in range(20)
               ]}
         for key in keys
