@@ -27,6 +27,7 @@ def valid_row(**changes):
         "qc_sample_size": 100,
         "qc_match_count": 98,
         "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
         "canonical_event_key": "NBA:2026-12-01:A:B",
         "canonical_entity_key": "NBA:TEAM:A",
     }
