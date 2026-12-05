@@ -59,6 +59,14 @@ class TwoSourceAuditTests(unittest.TestCase):
         self.assertEqual(result[0]["status"], "rights_unverified")
         self.assertEqual(result[0]["independent_source_count"], 0)
 
+    def test_unknown_rights_scope_is_rejected(self):
+        rights = approved("source-a")
+        rights["source-a"]["scopes"].append("unreviewed_magic_permission")
+        with self.assertRaises(ValueError):
+            source_audit.audit_observations(
+                [observation("source-a")], {"source-a": "owner-a"}, rights_registry=rights
+            )
+
     def test_missing_required_scope_excludes_source(self):
         rows = [observation("source-a"), observation("source-b")]
         owners = {"source-a": "owner-a", "source-b": "owner-b"}
