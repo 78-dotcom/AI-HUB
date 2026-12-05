@@ -349,3 +349,8 @@ train on, or use data in a public or commercial betting product.
 - The 2026/27 Bundesliga freshness pilot fetched one OpenLigaDB season snapshot: 306 fixtures, 100 completed and 206 scheduled. OpenFootball has 306 fixture identities but only 33 full-time scores, all 33 matching OpenLigaDB with zero score conflicts. OpenLigaDB has 66 other completed results without a second score source and one completed fixture identity unmatched; 33 scheduled fixtures also differ. OpenFootball's latest scored match is 2026-09-20 while OpenLigaDB has completed results through 2026-12-04. 33 2026/27 results meet the numerical two-owner count, but they are not promoted until the source-rights, row-level provenance and event-identity gates are confirmed. The 66 OpenLigaDB-only completed results remain unverified.
 
 - The 2026/27 pilot is a one-off staging audit, not a recurring CI fetch. Its evidence is retained as a short-lived artifact; do not schedule repeated season-wide polling without a cache, source permission review and a new coverage decision.
+
+
+## Tavily discovery candidate audit — 2026-12-05
+
+The initial Tavily run produced 38 candidate rows across the eight directions and 34 distinct domain strings. These are discovery leads only, not verified providers or source assignments. Domain-only mapping created false matches for generic Wikipedia and GitHub domains; exact publisher, dataset and upstream/correction lineage must be established before any role assignment. The audit classifies the candidates under the one-Primary-plus-independent-QC-Control policy and leaves all sources unapproved: [TAVILY_CANDIDATE_ROLE_AUDIT_2026-12-05.md](TAVILY_CANDIDATE_ROLE_AUDIT_2026-12-05.md).
