@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(9);
+SELECT extensions.plan(19);
 
 -- Bypass assignment-validation triggers and foreign keys only for deterministic
 -- helper-predicate fixtures. The production trigger behavior is covered by the
@@ -164,6 +164,65 @@ SELECT extensions.is(
   ),
   false,
   'a closure event independently ends assignment eligibility at its timestamp'
+);
+
+SELECT extensions.ok(
+  pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true) ILIKE '%source_assignment_valid_at%',
+  'verified participant-history view applies the event-time assignment gate'
+);
+
+SELECT extensions.ok(
+  pg_get_viewdef('mfq.verified_research_facts'::regclass, true) ILIKE '%source_assignment_valid_at%',
+  'verified event-facts view applies the event-time assignment gate'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('public.mfq_verified_history(text,date)'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  'participant-history RPC applies the event-time assignment gate'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  'event-facts RPC applies the event-time assignment gate'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('public.mfq_verified_score_history(text,date,text[])'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  'score-history RPC applies the event-time assignment gate'
+);
+
+SELECT extensions.is(
+  to_regclass('mfq.verified_score_history') IS NULL,
+  true,
+  'legacy direct score-history view name is no longer exposed'
+);
+
+SELECT extensions.is(
+  has_table_privilege('service_role','mfq.verified_score_history_pre_assignment_gate','SELECT'),
+  false,
+  'renamed legacy score-history view is not directly readable by service_role'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('mfq.assert_archive_primary_qc_assignments()'::regprocedure)
+    ILIKE '%a.created_at_utc <= new.prediction_time_utc%',
+  'archive Primary assignment must exist by prediction time'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('mfq.assert_archive_primary_qc_assignments()'::regprocedure)
+    ILIKE '%a.assignment_role = ''control''%'
+    AND pg_get_functiondef('mfq.assert_archive_primary_qc_assignments()'::regprocedure)
+    ILIKE '%a.created_at_utc <= new.prediction_time_utc%',
+  'archive Control assignment must exist by prediction time'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('mfq.assert_archive_primary_qc_assignments()'::regprocedure)
+    ILIKE '%v_audit_row.checked_at_utc > new.prediction_time_utc%'
+    AND pg_get_functiondef('mfq.assert_archive_primary_qc_assignments()'::regprocedure)
+    ILIKE '%v_audit_row.expires_at_utc <= new.prediction_time_utc%',
+  'archive QC audit must be checked and unexpired at prediction time'
 );
 
 SELECT * FROM extensions.finish();
