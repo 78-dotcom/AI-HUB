@@ -103,3 +103,8 @@ A QC audit may be marked `pass` only when the observed sample meets the configur
 The source registry's descriptive `source_role` flag is not, by itself, sufficient to establish which provider is active for a given data stream. A separate `mfq.source_role_assignments` ledger binds the role to sport, competition scope, field group and validity interval. Overlapping assignments are rejected, including wildcard-versus-specific competition overlap. This enforces at most one active Primary and one active Control for each scoped stream, while allowing different sports, competitions and field groups to use different providers.
 
 Assignment records are immutable. A one-way append-only closure event ends an assignment so a replacement can begin without rewriting history. Assignment creation rechecks the current rights decision and upstream owner. New participant-history and event-fact feature rows are accepted only from the currently assigned Primary with the same current rights-review record. QC audit creation requires both assigned sources to cover the full audit scope. No migration inserts an assignment, changes a source role, or grants rights.
+
+
+## Final terminology (user-approved)
+
+Match-Factor uses **one data source plus one control check** for each scoped stream. The Primary is the sole source of feature records. The Control is an independent quality-control check only: it audits accuracy, completeness, provenance and material discrepancies, and is never ingested as a second feature feed or counted as a second model-data source. A failed, expired or materially discrepant control audit blocks the affected scope until a passing replacement audit is recorded.
