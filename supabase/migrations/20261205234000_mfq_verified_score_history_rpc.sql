@@ -55,7 +55,7 @@ join mfq.verified_research_facts f
  and f.sport = 'FOOTBALL'
  and f.competition = h.competition
  and f.fact_type = 'final_score_after_90'
- and f.independent_owner_count >= 3
+ and f.independent_owner_count >= 2
 cross join lateral (
   select substring(h.canonical_event_key from '^mfq:v1:event:(.*)$')::jsonb as parts
 ) event_parts
