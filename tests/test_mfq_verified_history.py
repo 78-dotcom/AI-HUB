@@ -156,7 +156,6 @@ class VerifiedHistoryTests(unittest.TestCase):
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
                 [row("2026-12-01")], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
-                as_of_utc="2026-12-01T19:00:00Z",
             )
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
@@ -218,7 +217,8 @@ class VerifiedHistoryTests(unittest.TestCase):
             adapter = adapter_loader.return_value
             adapter.load_verified_history.return_value = [sample]
             result = history.load_verified_participant_histories(
-                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T19:00:00Z",
             )
         adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"], as_of_utc="2026-12-01T19:00:00Z")
         self.assertEqual(result["participants"]["NBA:TEAM:ALPHA"]["sample_size"], 1)
