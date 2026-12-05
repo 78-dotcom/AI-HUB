@@ -296,6 +296,7 @@ BEGIN
     LIMIT 1
   ) q ON true
   WHERE h.sport = upper(btrim(p_sport))
+    AND mfq.source_role_assignment_is_active(s.source_id,s.upstream_owner_id,h.sport,h.competition,'participant_history','primary',h.match_date::timestamp AT TIME ZONE 'UTC')
     AND h.match_date < p_before_date
     AND h.collected_at_utc < (p_before_date::timestamp AT TIME ZONE 'UTC')
     AND NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
