@@ -16,20 +16,16 @@ class EventTimeAssignmentReadGateTests(unittest.TestCase):
     def setUpClass(cls):
         cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
 
-    def test_assignment_creation_is_server_stamped_and_non_retroactive(self):
-        self.assertIn("new.created_at_utc := v_now", self.sql)
-        self.assertRegex(
-            self.sql,
-            r"if\s+new\.valid_from_utc\s*<\s*v_now\s+then",
-        )
-        self.assertRegex(
-            self.sql,
-            r"if\s+new\.valid_to_utc\s+is\s+not\s+null\s+and\s+new\.valid_to_utc\s*<=\s*v_now\s+then",
-        )
+    def test_assignment_creation_is_server_stamped(self):
+        self.assertIn("new.created_at_utc := clock_timestamp()", self.sql)
+        self.assertNotIn("new.valid_from_utc <", self.sql)
+        self.assertNotIn("new.valid_to_utc <=", self.sql)
 
-    def test_assignment_predicate_is_event_time_and_as_of_bounded(self):
-        self.assertIn("a.created_at_utc <= p_effective_at", self.sql)
+    def test_historical_assignment_is_allowed_but_not_before_its_creation_cutoff(self):
         self.assertIn("a.created_at_utc <= p_as_of_utc", self.sql)
+        self.assertNotIn("a.created_at_utc <= p_effective_at", self.sql)
+        self.assertIn("a.valid_from_utc <= p_effective_at", self.sql)
+        self.assertIn("a.valid_to_utc > p_effective_at", self.sql)
         self.assertIn("a.valid_from_utc <= p_effective_at", self.sql)
         self.assertIn("a.valid_to_utc > p_effective_at", self.sql)
         self.assertIn("c.closed_at_utc <= p_effective_at", self.sql)
