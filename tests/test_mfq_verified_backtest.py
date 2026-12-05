@@ -32,7 +32,8 @@ def history(keys):
                    "qc_policy_version": "qc-v1",
                    "qc_sample_size": 100,
                    "qc_match_count": 98,
-                   "qc_discrepancy_count": 2}
+                   "qc_discrepancy_count": 2
+        "qc_unresolved_material_discrepancies": 0,}
                   for _ in range(20)
               ]}
         for key in keys
@@ -59,6 +60,7 @@ def target_facts(sport, event_key, before, fact_types):
         "qc_sample_size": 100,
         "qc_match_count": 98,
         "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
         "latest_observed_at_utc": "2026-12-01T10:00:00Z",
     } for fact_type in fact_types]
 
