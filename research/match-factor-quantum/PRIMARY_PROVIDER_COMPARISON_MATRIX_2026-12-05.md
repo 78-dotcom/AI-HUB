@@ -1,0 +1,74 @@
+# Primary provider comparison matrix — 2026-12-05
+
+## Purpose and decision rule
+
+This is a public-evidence shortlist for selecting one primary provider per competition/field group. It is not a source approval, procurement decision or ingestion authorization.
+
+The project uses exactly two sources per verified record: one rights-cleared primary source and one genuinely independent control source. A provider can be a primary candidate in one sport and a control candidate in another only if its actual collection chain and rights support that role. Never infer independence from different vendor names.
+
+## Comparative matrix
+
+| Direction | Strongest current primary candidates | Evidence-backed strengths | Material gaps / required proof | Current research preference |
+|---|---|---|---|---|
+| NHL | SportsDataIO; Goalserve | SportsDataIO documents live/final box scores, play-by-play, projected/confirmed goalie status, injuries and current line combinations. Goalserve lists NHL live scores, stats/lineups, results, odds and profiles, with historical data advertised since 2010. | SportsDataIO: historical point-in-time line combinations and on-ice/shift tracking absent in reviewed docs. Goalserve: no equivalent confirmed-goalie state/history documented; disclose upstream by field. | SportsDataIO lead candidate for model-critical goalie/injury/lineup fields; Goalserve alternate only after sample and upstream/rights review. |
+| NBA | SportsDataIO; Goalserve | SportsDataIO documents projected/confirmed starting lineups, depth charts, injuries, box scores and play-by-play. Goalserve advertises NBA live data, 10+ years stats history and broad package coverage. | Both require exact historical snapshots, correction history, stable IDs and player-prop history. Goalserve's field-level upstream and model/betting licence are unresolved. | SportsDataIO lead candidate pending exact commercial order form; Goalserve alternate. |
+| KHL | Goalserve; Statorium | Goalserve publishes KHL coverage across livescores, live stats/lineups, results/schedules, odds and profiles, and advertises hockey history since 2010. Statorium documents KHL fixtures/results, player/team stats, lineups and goalie stats on request. | Neither public record proves confirmed starting-goalie semantics, historical point-in-time lineup snapshots, all shot/attempt metrics, or full Match-Factor model/betting/retention rights. Goalserve is aggregated and its upstream map is unresolved; Statorium's terms do not grant the full rights package. | Goalserve lead technical candidate; Statorium potential independent QC only if its own collection is confirmed field-by-field and rights permit QC retention. |
+| Major football | Goalserve; SportsDataIO; Statorium (competition-specific) | Goalserve advertises 500+ football competitions and 90+ detailed; SportsDataIO documents confirmed XIs/bench workflow for supported competitions. | Need exact competition × field matrix: lineups/bench, formation, injuries, player/team stats, cards, corners, xG, odds and point-in-time history. SportsDataIO injury coverage is limited to selected competitions. Goalserve upstreams and rights are unresolved. | Shortlist Goalserve and SportsDataIO per competition; no universal winner. |
+| Tennis | Sportradar; Goalserve; SportsDataIO; TennisData.App | Sportradar tier matrix documents ATP Challenger at Tier 2 (standard stats and point-by-point from round 1) and WTA 125 at Tier 6 (point-by-point from semifinals); ITF point-by-point is stated only through 2024. Goalserve advertises ATP/WTA/Grand Slam point-by-point and 10+ years history. SportsDataIO documents a dedicated Tennis API, but detailed coverage is narrower for some lower tours. TennisData.App terms permit commercial model training on lawfully accessed data but prohibit raw-data redistribution and do not grant third-party rights. | Need exact season/event coverage, qualifier depth, point-by-point completeness, retirement/walkover corrections, surface/indoor data, event-level upstream chain, and betting/model rights. Sportradar's commercial order form still needs review. | Sportradar lead for ATP/Challenger and defined WTA tiers; Goalserve/TennisData.App alternatives after provenance and rights review. |
+| American football (NFL + NCAA) | SportsDataIO; Goalserve; CollegeFootballData (NCAA); MySportsFeeds (NFL candidate) | SportsDataIO documents NFL depth-chart/injury workflow but its reviewed CFB guide lacks lineup/depth-chart feeds. Goalserve advertises NFL/NCAA live data and 10+ years history. CFBD's 2026-08-12 terms expressly permit commercial use, private caching, backtesting, feature engineering, model training and commercial derived outputs, including post-subscription retention of data collected during access. MySportsFeeds claims its own crowd/staff reconciled play collection. | Distinguish NFL vs NCAA field coverage. Confirm inactive lists and lineup timing, play-by-play correction history, exact historical snapshots, API rights and upstream overlap. CFBD does not guarantee field source/completeness/SLA; MySportsFeeds public terms do not settle API data licence. | SportsDataIO lead candidate for NFL depth/injuries; CFBD strong NCAA rights candidate for results/stats/PBP; Goalserve alternate for both after sample/upstream/rights review. Do not use any feed for lineup-critical features until that exact feed is proven. |
+| Volleyball | Goalserve; Statorium; Genius Sports (NCAA-specific); FIVB VIS (rights review) | Goalserve confirms fixtures, live scores, pre/in-play odds and standings for named competitions including CEV Champions League, Italian Serie A1, World Championship, Nations League, Brazil Super Liga and Olympics. | Goalserve public volleyball docs do not establish player/team box scores, lineups, player availability, set/point events or deep history. Statorium/Genius/FIVB require exact competition depth and full commercial/model/QC rights. | Goalserve is only a schedule/result/odds candidate today. Do not admit it to a lineup/player-stat model without proof of those feeds. |
+| MLB | SportsDataIO; Goalserve; Retrosheet (historical only); MySportsFeeds | SportsDataIO documents pitch-by-pitch PBP, starting pitchers and projected/confirmed lineups. Goalserve advertises MLB live data and 10+ years stats history. Retrosheet explicitly allows commercial products with required attribution. | Retrosheet is historical, not a current feed, and disclaims accuracy guarantees/corrections. Goalserve needs exact pitch-level and starter fields. SportsDataIO needs historical lineup snapshots and correction history in the order form. | SportsDataIO lead for current deep feed; Retrosheet possible historical QC on covered fields with attribution; Goalserve alternate after sample. |
+
+## Rights and independence status
+
+| Provider | Public rights evidence | Independence/provenance status | Decision |
+|---|---|---|---|
+| SportsDataIO | FAQ says commercial licences can cover storage, model/ML use, betting analytics/decision-support and derived outputs; post-termination retention is contract-specific. | Field-level upstream chain not publicly disclosed. | High-priority rights-capable candidate; require negotiated feed schedule and upstream map. |
+| Goalserve | Reviewed public terms are dated 2020 and do not expressly establish Match-Factor's model/betting/QC/retention package. | Provider says its data is aggregated from stadium/TV reporting, collection and data exchange. | Broad technical candidate; legal rights and independence must be established contractually, by field. |
+| CollegeFootballData | Current terms expressly permit commercial model/backtest use and post-subscription retention of data collected during access. | Field-level data-source lineage is not guaranteed by the terms. | Strong NCAA candidate for rights; provenance and field coverage still need audit. |
+| Sportradar | Tennis tier/coverage documentation is detailed; no blanket Match-Factor rights conclusion is made here. | ATP official-data partnership is documented; source/rights scope differs by competition tier. | Strong tennis technical candidate; negotiate exact licence and field/tier rights. |
+| Statorium | Public terms include one-domain/app restriction and no express full model/betting/post-termination grant. | Its collection method must be confirmed for each field; vendor brand alone does not prove independence. | Candidate only. |
+| MySportsFeeds | Public website terms are not a clear API licence for the intended uses. | FAQ says own data source, crowd suggestions and staff play entry/reconciliation. | Potential independent control for North American leagues, subject to API contract and field lineage. |
+| Retrosheet | Explicit commercial use permission subject to prominent attribution. | Historical event files; corrections may occur and completeness varies by era. | Historical MLB control candidate only for covered fields. |
+| TennisData.App | Terms allow commercial processing/model training of lawfully accessed data; prohibit raw dataset redistribution and do not transfer third-party rights. | Third-party provider dependencies and field-level provenance remain unclear. | Tennis alternative, not approved. |
+
+## Required proof package for every candidate
+
+A provider advances from candidate only after all of the following are available:
+
+1. Exact signed or otherwise binding API licence/order form covering the actual contracting entity and Match-Factor use.
+2. Competition × season × field matrix with endpoint names, sample payloads, update cadence and historical depth.
+3. Field-level provenance: original collector, upstream owner, upstream vendor/exchange, league/rightsholder and correction path.
+4. Point-in-time timestamps and immutable revision/correction history sufficient to reconstruct what was knowable before kickoff.
+5. Express rights for private storage, backtesting, feature engineering, model training, predictions, betting analytics/decision-support, derived commercial outputs, QC comparisons and audit-evidence retention.
+6. Termination/deletion/retention schedule for raw and derived data.
+7. For control role, written evidence that the audited fields do not share the primary's upstream owner, source exchange, original collector or correction source.
+8. Empirical pilot sample with event identity, field completeness, discrepancy rate, correction lag and unresolved material discrepancies.
+
+## Immediate conclusion
+
+- **No provider is approved.**
+- **Goalserve is now a credible broad technical candidate, not a rights-cleared provider.**
+- **SportsDataIO remains the strongest public rights-capable commercial candidate for several deep-feed sports.**
+- **CFBD is a strong NCAA football rights candidate.**
+- **Sportradar is the most precisely tier-documented tennis candidate in the current review.**
+- **Volleyball remains the weakest deep-statistics area:** public Goalserve coverage proves only fixtures, scores, odds and standings.
+- The verification contract remains exactly **one primary + one independent control**. Do not add a third source to satisfy a gap; mark the field/record unverified until the required two-source pair exists.
+
+## Public source URLs reviewed
+
+- Goalserve general FAQ and aggregation statement: https://www.goalserve.com/en
+- Goalserve full package coverage: https://www.goalserve.com/en/sport-data-feeds/full-package-api/coverage
+- Goalserve hockey description: https://www.goalserve.com/en/sport-data-feeds/ice-hockey-api/description
+- Goalserve volleyball coverage: https://www.goalserve.com/en/sport-data-feeds/volleyball-api/coverage
+- Goalserve terms: https://www.goalserve.com/en/terms-and-conditions
+- SportsDataIO data rights: https://sportsdata.io/help/data-rights-and-licensing-questions
+- SportsDataIO developer guides: https://sportsdata.io/developers
+- CFBD terms: https://collegefootballdata.com/terms
+- Sportradar tennis tiers: https://developer.sportradar.com/tennis/docs/tennis-ig-data-coverage-tiers
+- Statorium KHL API: https://statorium.com/ice-hockey-api/khl-api
+- Statorium terms: https://statorium.com/terms-of-use
+- MySportsFeeds FAQ: https://www.mysportsfeeds.com/faq/
+- MySportsFeeds terms: https://www.mysportsfeeds.com/terms-use/
+- Retrosheet event-file rights: https://www.retrosheet.org/gamenew.htm
+- TennisData.App terms: https://tennisdata.app/terms/
