@@ -22,6 +22,7 @@ REQUIRED_PRIMARY_QC_FIELDS = {
     "qc_checked_at_utc",
     "qc_expires_at_utc",
     "qc_policy_version",
+    "qc_threshold_policy",
     "qc_sample_size",
     "qc_match_count",
     "qc_discrepancy_count",
@@ -91,6 +92,18 @@ def validate_primary_control_provenance(
         raise SourceQualityError(f"QC audit is not passing (status={status}).")
     if not _nonempty(row["qc_audit_id"]) or not _nonempty(row["qc_policy_version"]):
         raise SourceQualityError("QC audit ID and policy version are required.")
+    threshold_policy = row["qc_threshold_policy"]
+    if not isinstance(threshold_policy, dict):
+        raise SourceQualityError("QC threshold policy must be an object.")
+    try:
+        minimum_sample = int(threshold_policy["min_sample_size"])
+        maximum_discrepancy_rate = float(threshold_policy["max_discrepancy_rate"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SourceQualityError("QC threshold policy requires min_sample_size and max_discrepancy_rate.") from exc
+    if isinstance(threshold_policy.get("min_sample_size"), bool) or minimum_sample <= 0:
+        raise SourceQualityError("QC minimum sample size must be a positive integer.")
+    if not 0 <= maximum_discrepancy_rate <= 1:
+        raise SourceQualityError("QC maximum discrepancy rate must be between zero and one.")
 
     try:
         sample = int(row["qc_sample_size"])
@@ -110,6 +123,10 @@ def validate_primary_control_provenance(
         raise SourceQualityError("QC audit denominator does not reconcile.")
     if status == "pass" and unresolved != 0:
         raise SourceQualityError("Passing QC audit cannot contain unresolved material discrepancies.")
+    if status == "pass" and sample < minimum_sample:
+        raise SourceQualityError("QC sample size is below the sport/field threshold.")
+    if status == "pass" and discrepancies / sample > maximum_discrepancy_rate:
+        raise SourceQualityError("QC discrepancy rate exceeds the sport/field threshold.")
 
     checked = _utc(row["qc_checked_at_utc"], "qc_checked_at_utc")
     expires = _utc(row["qc_expires_at_utc"], "qc_expires_at_utc")
