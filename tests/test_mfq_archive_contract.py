@@ -15,7 +15,7 @@ class MatchFactorArchiveContractTests(unittest.TestCase):
         for sport in ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB"):
             with self.subTest(sport=sport):
                 self.assertIn(f'"{sport}"', self.edge)
-                self.assertIn(f"'{sport}'", self.migration)
+                self.assertIn(f"'{sport.lower()}'", self.migration)
 
     def test_rights_are_not_trusted_from_client(self):
         self.assertIn("rights_verified: true", self.edge)
