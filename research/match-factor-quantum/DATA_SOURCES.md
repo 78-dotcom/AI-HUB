@@ -23,6 +23,23 @@ See [SOURCE_RIGHTS.md](SOURCE_RIGHTS.md) for the append-only structured review l
 - Sportsleader Data Releases and the hosted MCP endpoint are convenience aggregators of ESPN and other providers. They are not independent upstream owners. Their source rows have no upstream owner mapping until row-level original-provider provenance is preserved.
 - A host, mirror, aggregator or export project must never be treated as an independent upstream data owner merely because it has a separate domain or repository.
 
+## Rights/provenance findings added 2026-12-05
+
+The source-rights audit now distinguishes candidate publishers from true
+independent upstream owners and records the applicable commercial-use limits.
+New candidates: CFBD (commercial API terms cover storage, model training and
+derived predictions, subject to quota and no raw-feed redistribution),
+nflverse (CC BY 4.0 for most releases; feed-specific exceptions), and
+Retrosheet (commercial reuse allowed with required attribution). Puck Nightly
+is approved only as a candidate for its own CC BY 4.0 NHL-derived analytics,
+not as an independent source for raw NHL scores or box scores.
+
+Explicit blockers are recorded for NBA.com/Sports Reference, NHL.com,
+KHL-derived IceStat, Volleyball World/Volleybox and tennis sources with
+non-commercial or scraping restrictions. See
+[SOURCE_RIGHTS.md](SOURCE_RIGHTS.md). No source is auto-approved and no
+database ingestion or live permission change is authorized by this audit.
+
 ## Mandatory fact verification
 
 Every fact used by a feature, model, backtest or published pick must be corroborated by at least **two genuinely independent upstream owner groups**. A third source is not required and should not be sought merely to satisfy the former threshold. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement, ambiguous provenance or fewer than two independent confirmations blocks the fact from model use. See [TWO_SOURCE_VERIFICATION.md](TWO_SOURCE_VERIFICATION.md).
