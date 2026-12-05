@@ -30,9 +30,12 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
         self.assertIn("revoke all on table mfq.source_rights_reviews from public, anon, authenticated", self.sql)
         self.assertIn("grant select, insert on table mfq.source_rights_reviews to service_role", self.sql)
 
-    def test_no_source_is_auto_approved(self):
+    def test_no_source_is_auto_approved_or_auto_restricted(self):
         self.assertNotIn("insert into mfq.source_rights_reviews", self.sql)
+        self.assertNotIn("insert into mfq.source_rights_reviews", self.restrictions_sql)
+        self.assertNotIn("'ai-assisted conservative triage", self.restrictions_sql)
         self.assertIn("coalesce(r.review_status, 'unreviewed')", self.sql)
+        self.assertIn("only an authorized human", self.restrictions_sql)
 
     def test_prediction_eligibility_requires_all_scopes(self):
         required = (
@@ -59,7 +62,7 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
         self.assertEqual(self.sql.count("join mfq.prediction_eligible_sources"), 3)
         self.assertNotIn("join mfq.research_sources", self.sql)
 
-    def test_explicitly_restricted_sources_are_disabled_and_logged(self):
+    def test_candidate_sources_are_operationally_held_pending_human_review(self):
         for source in (
             "football-data.co.uk historical results and odds",
             "tennismylife match database",
@@ -68,14 +71,17 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
             "nba official injury report",
             "nba.com game recaps",
             "nba.com stats",
+            "flashscore",
+            "uefa.com",
         ):
             with self.subTest(source=source):
                 self.assertIn(source, self.restrictions_sql)
-        self.assertIn("'restricted'", self.restrictions_sql)
         self.assertIn("set enabled = false", self.restrictions_sql)
+        self.assertIn("operational hold pending human rights review", self.restrictions_sql)
+        self.assertIn("preliminary terms-risk note", self.restrictions_sql)
 
-    def test_restricted_source_migration_is_idempotent_for_limitations(self):
-        self.assertIn("when s.limitations ilike '%disabled by structured source-rights review:%'", self.restrictions_sql)
+    def test_operational_hold_migration_is_idempotent_for_limitations(self):
+        self.assertIn("when s.limitations ilike '%operational hold pending human rights review:%'", self.restrictions_sql)
 
     def test_two_owner_threshold_is_preserved(self):
         self.assertGreaterEqual(self.sql.count("count(distinct"), 2)
