@@ -174,8 +174,10 @@ $function$;
 -- the additional event-time assignment predicate at the public verified-view name.
 ALTER VIEW mfq.verified_entity_match_history
   RENAME TO verified_entity_match_history_pre_assignment_gate;
+REVOKE ALL ON TABLE mfq.verified_entity_match_history_pre_assignment_gate
+  FROM PUBLIC, anon, authenticated, service_role;
 CREATE VIEW mfq.verified_entity_match_history
-WITH (security_invoker = true)
+WITH (security_invoker = false)
 AS
 SELECT v.*
 FROM mfq.verified_entity_match_history_pre_assignment_gate v
@@ -197,8 +199,10 @@ GRANT SELECT ON TABLE mfq.verified_entity_match_history TO service_role;
 
 ALTER VIEW mfq.verified_research_facts
   RENAME TO verified_research_facts_pre_assignment_gate;
+REVOKE ALL ON TABLE mfq.verified_research_facts_pre_assignment_gate
+  FROM PUBLIC, anon, authenticated, service_role;
 CREATE VIEW mfq.verified_research_facts
-WITH (security_invoker = true)
+WITH (security_invoker = false)
 AS
 SELECT v.*
 FROM mfq.verified_research_facts_pre_assignment_gate v
