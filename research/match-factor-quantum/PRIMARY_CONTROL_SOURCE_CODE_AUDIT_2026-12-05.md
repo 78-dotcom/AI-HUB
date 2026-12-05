@@ -23,7 +23,8 @@ Draft PR: #52
 - `20261205243000_mfq_primary_control_source_qc_gate.sql`: append-only QC audit ledger, distinct Control rights scope, Primary/QC eligibility, as-of RPCs and archive payload contract.
 - `20261205244000_mfq_scoped_source_role_assignments.sql`: append-only assignments scoped by sport, competition, field group and validity interval; prevents overlapping Primary/Control assignments and same-owner pairs; blocks raw feature ingestion unless the assigned Primary is used; requires QC audits to be covered by both assignments.
 - `20261205244500_mfq_enforce_scoped_assignments_on_archive.sql`: shared point-in-time assignment predicate and archive trigger that validates the Primary assignment and independent Control assignment for the complete QC audit scope.
-- `20261205244600_mfq_gate_verified_views_on_assignments.sql`: verified views and all three as-of RPCs fail closed when scoped Primary/Control assignments are absent or inactive.
+- `20261205244700_mfq_qc_quarantine_and_latest_audit_gate.sql`: append-only open/resolve quarantine events for QC failures and a final archive trigger rejecting QC evidence superseded before the prediction cutoff.
+- `20261205244600_mfq_gate_verified_views_on_assignments.sql`: verified views and all three as-of RPCs select the latest applicable QC audit first, then fail closed on non-pass status, expiry, invalid Control rights/assignment or unresolved discrepancies; no fallback to an older pass.
 
 ### Python and archive contracts
 
@@ -41,7 +42,7 @@ Draft PR: #52
 
 ## Verification
 
-- All 22 pending migrations after live ledger version `20261205155933` were assembled in version order, executed in one explicit transaction, and rolled back successfully. The temporary SQL bundle was deleted after the preflight.
+- All 23 pending migrations after live ledger version `20261205155933` were assembled in version order, executed in one explicit transaction, and rolled back successfully after the latest-audit/quarantine changes. The temporary SQL bundle was deleted after the preflight.
 - A separate rollback-only DDL/function/trigger preflight for the two newest assignment-gate migrations also succeeded.
 - Read-only live Supabase check after rollback: 43 applied migrations, latest `20261205155933`; assignment and QC objects remain absent. No live schema or data was changed.
 - CI is being rerun after the latest Python audit-tool and regression-test changes. Earlier runs passed focused Match-Factor tests; two subsequent failures were test assertion mismatches only and were corrected. The latest full CI result is still pending.
