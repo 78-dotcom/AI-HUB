@@ -19,6 +19,21 @@ def row(source, value="2"):
     }
 
 
+REQUIRED_SCOPES = sorted(audit.REQUIRED_PREDICTION_SCOPES)
+def run_audit(rows, registry, **kwargs):
+    rights = {
+        name: {
+            "status": "approved",
+            "scopes": REQUIRED_SCOPES,
+            "reviewed_at_utc": "2026-12-01T10:00:00Z",
+            "reviewed_by": "independent-reviewer",
+            "basis_url": "https://provider.example/terms",
+        }
+        for name in registry
+    }
+    return audit.audit_observations(rows, registry, rights_registry=rights, **kwargs)
+
+
 class TwoSourceAuditTests(unittest.TestCase):
     def test_two_independent_owners_agree(self):
         rows = [row("League"), row("Provider A")]
@@ -60,6 +75,13 @@ class TwoSourceAuditTests(unittest.TestCase):
         registry = {"League": "league", "Provider A": "a"}
         result = audit.audit_observations(rows, registry)
         self.assertEqual(result[0]["status"], "conflict")
+
+    def test_missing_rights_record_fails_closed(self):
+        rows = [row("League"), row("Provider A")]
+        registry = {"League": "league", "Provider A": "provider-a"}
+        result = audit.audit_observations(rows, registry, rights_registry={})
+        self.assertEqual(result[0]["status"], "rights_unverified")
+        self.assertEqual(result[0]["independent_source_count"], 0)
 
     def test_unknown_source_is_rejected(self):
         with self.assertRaises(ValueError):
