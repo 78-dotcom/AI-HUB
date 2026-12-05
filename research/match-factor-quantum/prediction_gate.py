@@ -7,7 +7,7 @@ all required target-event checks have been independently confirmed.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
 SUPPORTED_SPORTS = {
@@ -37,9 +37,9 @@ def _validate_target_kickoff(value: str) -> datetime:
     try:
         kickoff = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (TypeError, ValueError) as exc:
-        raise ValueError("target_kickoff_utc must be an ISO-8601 timestamp.") from exc
+        raise ValueError("Timestamp must be a valid ISO-8601 value.") from exc
     if kickoff.tzinfo is None:
-        raise ValueError("target_kickoff_utc must include a timezone.")
+        raise ValueError("Timestamp must include a timezone.")
     return kickoff.astimezone(timezone.utc)
 
 
@@ -103,6 +103,24 @@ def run_verified_prediction(
             continue
         if checked_at >= kickoff or "value" not in evidence or evidence.get("value") is None:
             missing_checks.append(check)
+
+    if missing_checks:
+        return {
+            "status": "blocked",
+            "sport": normalized_sport,
+            "market": market.strip(),
+            "target_kickoff_utc": kickoff.isoformat(),
+            "reason": "Target-event checks lack two-owner evidence or were collected at/after kickoff.",
+            "missing_pre_event_checks": missing_checks,
+            "engine_called": False,
+        }
+
+    try:
+        histories = _load_verified_histories(normalized_sport, cutoff_date, selected)
+    except Exception as exc:
+        raise PredictionBlocked(
+            "Verified Supabase history is unavailable or invalid; no raw-data fallback was used."
+        ) from exc
 
     participants = histories.get("participants") if isinstance(histories, dict) else None
     if not isinstance(participants, dict):
