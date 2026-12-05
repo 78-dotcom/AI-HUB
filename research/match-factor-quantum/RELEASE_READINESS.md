@@ -110,7 +110,7 @@ or evidence of profitability.
 - The deployed `mfq-archive` Edge Function v3 and `mfq_archive_rpc` still support only five internal sport codes and use distinct HTTPS domains plus a client-supplied `rights_verified` flag; this does not prove two independent owners. The feature branch now tracks the Edge Function source and migration `20261205242000_mfq_archive_eight_sport_two_owner_guard.sql`, which add NFL, NCAA_FOOTBALL, volleyball and MLB codes, source-ID binding, registered-provider URL checks, rights eligibility and a database-level `>=2 upstream_owner_id` gate. The migration passed a transaction-wrapped syntax check and was rolled back; it is **not applied**. The deployed Edge Function remains v3 until the full rights migration chain is reconciled and the function is explicitly deployed. The archive currently contains 0 predictions, 0 odds snapshots and 0 settlements.
 - The archive credential registry contains one enabled hashed key named `render-mfq`, last used 2026-12-04 13:09 UTC. This is an archive-ingest credential, not an Odds API key. `ODDS_API_KEY` and `OPENROUTER_API_KEY` are declared as manual Render variables (`sync: false`), but their live presence/validity could not be confirmed through the available Render read interface.
 - The participant-history response now distinguishes complete history from model readiness. `ready_for_prediction` requires 20 fresh pre-event matches and every sport-specific normalized field in `MODEL_REQUIRED_STATS` on every selected row; score-only rows, short samples and missing metrics fail closed. Current target-match lineups, injuries, confirmed goalies/pitchers and market-specific checks remain separate and are not yet wired into prediction entry points.
-- The 2026/27 Bundesliga pilot found 100 completed OpenLigaDB fixtures: 33 exact score overlaps with OpenFootball, 66 completed results without a second score source, and one unmatched completed fixture identity. The 33 current-season overlaps meet the numerical two-owner threshold, but remain ineligible until source rights, upstream independence and exact event identity are confirmed.
+- A live Supabase comparison on 2026-12-05 found 294 exact 2025/26 Bundesliga event/fact/value matches between OpenLigaDB and OpenFootball, zero conflicting values and no 2026/27 overlaps in the currently stored observations. This is candidate reconciliation evidence only, not a verified prediction sample or rights approval; OpenLigaDB's API accuracy-risk clause and OpenFootball's row-level provenance still require authorized human review.
 - The generic `team_history.py` and `features.py` research prototypes are not the verified Supabase reader and must not be treated as production betting inputs. The accepted data path is the fail-closed `verified_history.py` adapter; it currently returns no verified history.
 - No sport currently has the required 20 completed, pre-event matches per team/player backed by two independent, rights-cleared owners. The live views still reflect the prior three-owner threshold until the pending migration chain is applied. No calibrated eight-sport prediction pipeline, verified walk-forward backtest, profitable result, live odds archive or hardware-proven quantum advantage is established.
 
@@ -125,7 +125,7 @@ Additional checks narrowed the candidates further: Retrosheet is a commercially 
 
 
 
-The complete 17-migration pending chain was re-run in a single transaction after adding Flashscore and UEFA restrictions; it completed successfully and was rolled back. It was re-run again after applying `20261205071914` (OpenLigaDB staging RLS/append-only hardening) and again completed successfully with `ROLLBACK`; no pending-chain schema/data changes persisted. The live migration ledger still ends at `20261205071914`. Live checks still show no rights-review table or eligibility view. Do not treat either dry-run as an applied migration.
+The complete 18-migration pending chain was re-run in a single transaction after adding Flashscore and UEFA restrictions; it completed successfully and was rolled back. It was re-run again after applying `20261205071914` (OpenLigaDB staging RLS/append-only hardening) and again completed successfully with `ROLLBACK`; no pending-chain schema/data changes persisted. The live migration ledger still ends at `20261205071914`. Live checks still show no rights-review table or eligibility view. Do not treat either dry-run as an applied migration.
 
 ## Live two-owner gate status — 2026-12-05
 
@@ -137,3 +137,44 @@ A direct `pg_get_viewdef` audit of live Supabase confirms that all three current
 The pending operational-hold migration disables Flashscore/Livesport and UEFA.com pending authorized human review; it does not record formal restricted decisions. Their published terms raise material concerns about commercial/automated database and model-training use. Flashscore remains a discovery-only lead source, not a persistent data input; UEFA.com remains reference-only unless written permission is obtained. The migration is still pending and no live rows were changed.
 
 The football-data.org connector is now explicitly marked permission-gated in the source register; its current published terms do not clearly grant the complete commercial model-training and long-term retention scopes. No token was used and no API call was made.
+
+
+## Cross-sport source-rights audit completion — 2026-12-05
+
+Detailed independent-owner and rights reports are now present for all eight
+Match-Factor directions. None currently has an approved, rights-cleared
+independent two-owner pair admitted to verified research or predictions:
+
+- **Football:** OpenLigaDB + OpenFootball remain candidates only; 294 exact
+  2025/26 Bundesliga event/fact/value matches were reconciled, but rights and
+  row-level provenance reviews remain open.
+- **NHL:** no pair; NHL.com/Sportradar share the official NHL rights ecosystem;
+  SportsDataIO and MySportsFeeds require feed-level provenance and written scope.
+- **NBA:** no pair; Sportradar is the official NBA statistics provider; NBA.com
+  public terms prohibit gambling/commercial use absent consent; SportsDataIO's
+  NBA upstream provenance remains unknown.
+- **KHL:** no pair; KHL.ru/Webcaster are one owner group; Statorium is an
+  independent-collection candidate but model/betting/commercial rights are not
+  expressly established; Goalserve mixes direct collection and data exchange.
+- **Tennis:** no pair; tour/official rights restrictions remain; Sportradar,
+  TennisData.App and AcesAPI require additional rights and/or field-level
+  provenance evidence.
+- **American football (NFL/NCAA):** no pair; CFBD is an NCAA candidate and
+  nflverse is a feed family with mixed upstream origins; SportsDataIO requires
+  commercial agreement and field-level provenance.
+- **Volleyball:** no pair; FIVB VIS and Volleyball World are within a shared
+  rights-holder ecosystem; Genius Sports has a strong NCAA relationship but
+  not equivalent FIVB competition coverage; independent API candidates need
+  upstream provenance and model-use rights.
+- **MLB:** no pair; Retrosheet is a commercially usable historical candidate
+  through 2025 only; MLB Official Stats and Baseball Savant are one owner group;
+  SportsDataIO requires agreement and field-level provenance.
+
+Audit reports: FOOTBALL_PAIR_AUDIT_2026-12-05.md,
+AMERICAN_FOOTBALL_PAIR_AUDIT_2026-12-05.md, MLB_PAIR_AUDIT_2026-12-05.md,
+NHL_PAIR_AUDIT_2026-12-05.md, TENNIS_PAIR_AUDIT_2026-12-05.md,
+KHL_PAIR_AUDIT_2026-12-05.md, NBA_PAIR_AUDIT_2026-12-05.md and
+VOLLEYBALL_PAIR_AUDIT_2026-12-05.md. These are research assessments, not formal
+legal decisions. No API credentials, trials, paid subscriptions, provider
+sales enquiries, data imports, rights approvals or Supabase migrations were
+initiated as part of these audits. Keep the prediction gate fail-closed.
