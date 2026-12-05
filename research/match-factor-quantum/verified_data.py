@@ -140,7 +140,7 @@ def _load_rpc_rows(
     if not 1 <= page_size <= 1000:
         raise ValueError("page_size must be between 1 and 1000")
     selected_keys = _normalize_entity_keys(entity_keys)
-    if rpc_name == PARTICIPANT_RPC and as_of_utc is None:
+    if rpc_name in {PARTICIPANT_RPC, SCORE_RPC} and as_of_utc is None:
         raise ValueError("as_of_utc is required for point-in-time participant history.")
 
     base_url, key = _credentials()
@@ -233,8 +233,9 @@ def load_verified_score_history(
     *,
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
+    as_of_utc: str | None = None,
 ) -> list[dict]:
-    """Fetch two-owner final-score-only history through its distinct RPC."""
+    """Fetch score-only history through its distinct primary/QC-aware RPC."""
     return _load_rpc_rows(
         SCORE_RPC,
         sport,
@@ -242,6 +243,7 @@ def load_verified_score_history(
         page_size=page_size,
         entity_keys=entity_keys,
         filter_entity_keys_locally=False,
+        as_of_utc=as_of_utc,
     )
 
 
