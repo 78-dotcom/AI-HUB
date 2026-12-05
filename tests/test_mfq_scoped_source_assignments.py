@@ -59,6 +59,18 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertNotIn("count(distinct", archive)
         self.assertNotIn("at least two", archive)
 
+    def test_verified_views_and_asof_rpcs_require_scoped_primary_and_control(self):
+        gate = (ROOT / "supabase" / "migrations" / "20261205244600_mfq_gate_verified_views_on_assignments.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("create or replace function mfq.source_role_assignment_is_active", gate)
+        self.assertIn("create or replace view mfq.verified_entity_match_history", gate)
+        self.assertIn("create or replace view mfq.verified_research_facts", gate)
+        self.assertIn("create or replace function public.mfq_verified_history", gate)
+        self.assertIn("create or replace function public.mfq_verified_event_facts", gate)
+        self.assertIn("create or replace function public.mfq_verified_score_history", gate)
+        self.assertIn("'participant_history', 'primary'", gate)
+        self.assertIn("'event_facts', 'primary'", gate)
+        self.assertIn("'control'", gate)
+
     def test_no_source_is_promoted_or_approved_by_migration(self):
         self.assertNotIn("update mfq.research_sources", self.sql)
         self.assertNotIn("insert into mfq.source_rights_reviews", self.sql)
