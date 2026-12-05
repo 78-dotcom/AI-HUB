@@ -79,6 +79,34 @@ class VerifiedHistoryTests(unittest.TestCase):
         self.assertFalse(blocked["ready_for_prediction"])
         self.assertIn("pace", blocked["missing_model_stats"])
 
+    def test_model_requirements_cover_all_supported_sports(self):
+        self.assertEqual(
+            set(history.MODEL_REQUIRED_STATS),
+            set(history.SUPPORTED_SPORTS),
+        )
+        for sport, fields in history.MODEL_REQUIRED_STATS.items():
+            with self.subTest(sport=sport):
+                self.assertTrue(fields)
+                self.assertEqual(len(fields), len(set(fields)))
+
+    def test_non_numeric_or_non_finite_required_stats_block_readiness(self):
+        required = history.MODEL_REQUIRED_STATS["NBA"]
+        rows = [
+            row(
+                f"2026-11-{day:02d}",
+                stats={field: 1.0 for field in required},
+            )
+            for day in range(1, 21)
+        ]
+        rows[3]["stats"]["pace"] = "unknown"
+        rows[5]["stats"]["possessions"] = float("nan")
+        participant = history.build_verified_participant_histories(
+            rows, "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+        )["participants"]["NBA:TEAM:ALPHA"]
+        self.assertFalse(participant["model_ready"])
+        self.assertIn("pace", participant["missing_model_stats"])
+        self.assertIn("possessions", participant["missing_model_stats"])
+
     def test_shorter_research_lookback_never_marks_prediction_ready(self):
         required = history.MODEL_REQUIRED_STATS["NBA"]
         rows = [
