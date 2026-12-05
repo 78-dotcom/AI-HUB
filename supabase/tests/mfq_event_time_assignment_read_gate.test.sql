@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(22);
+SELECT extensions.plan(24);
 
 -- Bypass assignment-validation triggers and foreign keys only for deterministic
 -- helper-predicate fixtures. The production trigger behavior is covered by the
@@ -224,6 +224,22 @@ SELECT extensions.ok(
   ),
   'archive insert trigger enforces Primary and independent Control assignments'
 );
+
+-- Verify the only server read role can still use the gated wrappers after
+-- direct access to their pre-gate backing views has been revoked.
+SET LOCAL ROLE service_role;
+
+SELECT extensions.ok(
+  (SELECT count(*) FROM mfq.verified_entity_match_history) >= 0,
+  'service_role can read the gated participant-history view'
+);
+
+SELECT extensions.ok(
+  (SELECT count(*) FROM mfq.verified_research_facts) >= 0,
+  'service_role can read the gated event-facts view'
+);
+
+RESET ROLE;
 
 SELECT extensions.ok(
   pg_get_functiondef('mfq.assert_archive_primary_qc_assignments()'::regprocedure)
