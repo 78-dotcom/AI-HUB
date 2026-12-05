@@ -17,7 +17,11 @@ def history(keys):
     return {"participants": {
         key: {"sample_size": 20, "history_stale": False, "model_ready": True,
               "ready_for_prediction": True, "missing_model_stats": [],
-              "last_games": [{"canonical_entity_key": key}]}
+              "last_games": [
+                  {"canonical_entity_key": key, "independent_owner_count": 2,
+                   "corroborating_sources": ["feed-a", "feed-b"]}
+                  for _ in range(20)
+              ]}
         for key in keys
     }}
 
