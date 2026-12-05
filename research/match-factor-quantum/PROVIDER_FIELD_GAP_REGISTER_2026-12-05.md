@@ -1,0 +1,81 @@
+# Provider field-gap register — 2026-12-05
+
+## Status
+
+Research-only register on `mfq/primary-control-source-gate`. No provider is approved, no API key/trial/account was opened, no data was ingested, and no production action was taken.
+
+## Fixed operating contract
+
+- For each participant, use that team's or player's **20 most recent completed matches** before the target prediction cutoff.
+- Build histories separately per team/player. Do not pool teams, opponents, players, competitions or seasons to fill a shortfall.
+- Each historical row comes from one rights-approved primary source.
+- One genuinely independent control resource audits the primary feed. It is not automatically a second model-feature feed and does not become independent merely because its vendor name differs.
+- The control audit's scope must be explicit. For the last-20 window, verify event identity and result for every row where the control resource provides those fields; audit model-critical fields only where the control resource actually covers them. Record unmatched/missing control observations as not checked, never as passed.
+- A material mismatch blocks the affected row/field/scope until resolved. No third provider is added to make a row look verified.
+- A 20-match model window and the QC audit's configurable `min_sample_size` are separate controls. Do not reuse one number as the other.
+- All historical pre-match context must be point-in-time correct. Current-state injuries, depth charts, lineups, projected/confirmed starters and current odds cannot be projected backwards into old matches.
+
+## Provider × field gaps
+
+| Sport | Primary candidate evidence | Control candidate evidence | 20-match history / critical gaps | Current disposition |
+|---|---|---|---|---|
+| NHL | SportsDataIO documents box scores, play-by-play, injuries, goalie status and line combinations; Goalserve advertises hockey history since 2010 and broad NHL coverage. | MySportsFeeds is a possible independent collection operation; exact API rights and field lineage unresolved. | Need 20 completed game rows per team with opponent, shots/chances, special teams, goalie performance and player context. SportsDataIO historical guide does not retain historical depth charts or intermediate injury states; confirm whether game-start injury snapshot and goalie/lineup state are sufficient for each feature. Goalserve immutable as-of history and confirmed-goalie state are unproven. | No approval. Historical form may be technically possible; historical pregame lineup/injury reconstruction remains blocked pending field proof. |
+| NBA | SportsDataIO documents starting-lineup workflow, injuries, box scores and play-by-play; Goalserve advertises NBA history. | MySportsFeeds candidate; Goalserve only if field-specific upstream is distinct. | Need 20 games per team/player with pace, possessions, ratings, usage/role and opponent strength. SportsDataIO depth charts are current-state and historical injury granularity between games is not retained; prior lineup/availability snapshots and corrections are not reconstructible from the archive alone. | No approval. Do not infer past starters/injuries from present-day state. |
+| KHL | Goalserve advertises historical hockey data since 2010 and KHL scores/stats/lineups; Statorium documents KHL results, player/team stats, lineups and goalie stats on request. | Statorium is a potential independent control only after exact field-level collection lineage and QC rights review. | Need 20 games per team/player, including shots, power play/penalty kill, goalie metrics, confirmed starter state and lineups as known pregame. Both providers' historical point-in-time snapshots and correction history need samples. | No approval. Goalserve is technical candidate; Statorium remains conditional control candidate. |
+| Major football | Goalserve broad competition coverage; SportsDataIO selected competitions with confirmed XI/bench workflow. | OpenFootball for historical fixtures/results; Statorium or another named feed only where field provenance/rights are proven. | Need 20 matches per team/player with opponent strength at match date, xG, shots, lineups/bench, formation, injuries, cards/corners and odds snapshots. Competition-by-competition coverage and historical pre-kickoff lineup/injury states remain unproven. | No approval. No universal provider; qualify by competition × field. |
+| Tennis | Sportradar tiered ATP/Challenger/WTA coverage; Goalserve ATP/WTA/Grand Slam point-by-point claims; TennisData.App alternative. | TennisData.App or Sportradar may serve a control role only if upstream and rights are independently established for the exact tour/event. | Need 20 matches per player, surface-specific serve/return stats, opponent strength, rest/travel, retirement/walkover semantics and pre-match player status. Challenger/ITF/qualifier depth and event-level source overlap need proof. | No approval. Tour/tier/event coverage must be explicit. |
+| NFL / NCAA football | SportsDataIO for NFL depth/injury feeds; CFBD rights candidate for NCAA stats/PBP; Goalserve alternate. | MySportsFeeds/nflverse for selected NFL fields; CFBD only when not also primary and upstream independence is evidenced. | Need 20 games per team/player with play-level efficiency, opponent strength, availability/inactive status, depth chart and snap context. SportsDataIO's reviewed CFB workflow lacks lineup/depth-chart feed; current vs historical states must be separated. | No approval. NFL and NCAA require separate feed qualification despite grouped model direction. |
+| Volleyball | Goalserve confirms fixtures, scores, odds and standings; deeper player/lineup stats not established. | Statorium, Genius Sports (NCAA-specific), FIVB VIS only for licensed competitions/fields. | Need 20 matches per team/player with set/point events, serve/receive/attack/block efficiency, rotations, lineups and player availability. Public Goalserve docs do not establish this deep-stat feed. | No approval. Not prediction-ready for deep player/team-stat model from current public evidence. |
+| MLB | SportsDataIO current deep feed with pitch-by-pitch PBP, starters and lineups; Goalserve alternative; Retrosheet historical event files. | Retrosheet historical control with required attribution; MySportsFeeds current-feed candidate subject to rights/lineage. | Need 20 games per team/player with starter/pitch-level data, bullpen usage, batting order, park factors and historical lineup snapshots. SportsDataIO archive has no prior revision trail/as-of query; Retrosheet is historical, not live, and coverage varies by era. | No approval. Retrosheet may support selected historical QC fields only. |
+
+## Mandatory field evidence checklist
+
+For every provider and every sport/competition, record each item as `documented`, `sample-verified`, `contract-confirmed`, or `not-established`:
+
+1. Stable event, team and player identifiers; postponement/reschedule identity.
+2. Exactly 20 most recent completed matches available per participant, without gaps hidden by deduplication.
+3. Event date/time and original scheduled start, including timezone and changes.
+4. Final result and full score; overtime/tiebreak/retirement/walkover semantics.
+5. Opponent identity and a reproducible opponent-strength snapshot at that historical date.
+6. Team/player box score and sport-specific advanced metrics.
+7. Historical lineup/starting status as known before each match, with timestamp and confirmed/projected distinction.
+8. Injury/availability state as known before each match, including source timestamp and status transitions.
+9. Sport-specific starters: confirmed NHL goalie, MLB starting pitcher, NFL/NCAA inactive/depth status, tennis player status, volleyball lineup/rotation.
+10. Odds and market state with bookmaker, market, price, observation time, opening/closing or full movement history as required.
+11. Data corrections, revision history, point-in-time reconstruction and late-correction policy.
+12. Field-level provenance: original collector, upstream owner, upstream exchange/reseller, rights holder and correction source.
+13. Express rights for primary ingestion or control QC, as applicable; storage, historical analysis, model training, betting decision-support, derived commercial outputs and audit-evidence retention.
+14. Rate limits, update cadence, outage handling, retention and deletion/termination terms.
+
+## QC procedure for a 20-match window
+
+1. Select the participant's 20 latest completed events strictly before the target cutoff from the primary source.
+2. Canonicalize event and participant identity; reject duplicate, ambiguous, postponed/rescheduled or conflicting event keys until reconciled.
+3. Query the approved independent control resource for the same event window and exact fields within its licensed scope.
+4. Compare event identity, competition, scheduled time, final score and other shared model-critical fields. Preserve raw denominators and discrepancy references.
+5. Do not fill missing primary values with control values. The control feed validates; it does not silently replace the primary.
+6. Quarantine material discrepancies and mark absent control coverage as `not_checked`.
+7. Confirm that all 20 matches have complete required primary statistics and valid control status for the applicable scope. Otherwise return `history_incomplete` or `qc_incomplete`, never `ready_for_prediction`.
+8. Separately verify pre-match historical context availability. A final box score does not prove that the historical lineup/injury/odds state is known.
+9. Freeze the exact sample, timestamps, source IDs, control audit IDs and policy version used for the prediction snapshot.
+
+## Evidence newly added in this revision
+
+- SportsDataIO Historical Data Integration Guide: https://sportsdata.io/help/historical-data-integration-guide
+  - Archive stores the latest revision, not prior versions or point-in-time snapshots; no as-of query.
+  - Historical injury data is a game-start snapshot; between-game practice/status changes are not retained.
+  - Depth charts are current-state only.
+  - Historical odds line movement is a stated exception.
+- Goalserve API Reference: https://documentation.goalserve.com/
+  - Current response exposes update timestamps; public docs reviewed do not prove an immutable historical revision archive or as-of query.
+
+## Release gate
+
+No sport/competition becomes prediction-ready until:
+- primary rights are approved for the exact fields and uses;
+- independent control rights and field-level upstream independence are approved;
+- a real 20-match-per-participant sample passes the field completeness and QC procedure;
+- all historical pre-match feature timestamps are defensible;
+- calibration, walk-forward backtests and prospective paper trading pass their separate gates.
+
+No vendor contact, trial, subscription, API key, ingestion, migration, deployment or merge is authorized by this document.
