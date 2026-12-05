@@ -153,6 +153,20 @@ class VerifiedHistoryTests(unittest.TestCase):
         self.assertEqual(participant["age_days"], 229)
         self.assertIn("freshness threshold", participant["data_warning"])
 
+    def test_rejects_qc_audit_outside_prediction_as_of_window(self):
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-11-01", qc_checked_at_utc="2026-12-02T10:00:00Z")],
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T00:00:00Z",
+            )
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-11-01", qc_expires_at_utc="2026-11-30T10:00:00Z")],
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T00:00:00Z",
+            )
+
     def test_rejects_post_cutoff_or_unverified_rows(self):
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
