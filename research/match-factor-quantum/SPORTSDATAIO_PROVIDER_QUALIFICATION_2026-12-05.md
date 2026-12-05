@@ -2,9 +2,9 @@
 
 ## Executive result
 
-**SportsDataIO is promoted to a high-priority commercial primary-source candidate for a coverage pilot across the eight Match-Factor directions. It is not approved, connected, or admitted to verified data.**
+**SportsDataIO is a high-priority commercial primary-source candidate for several directions, but is not yet demonstrated as a complete deep-data provider across all eight Match-Factor directions. It is not approved, connected, or admitted to verified data.**
 
-This is a material update to the earlier source-pair audits: the current SportsDataIO competition directory lists named competitions across all eight directions, including KHL, ATP/WTA/ATP Challenger, NCAA Football, and multiple volleyball leagues. Its commercial licensing FAQ explicitly says that negotiated commercial licences can cover storage, statistical/ML models, derived analytics, and betting-related modelling/decision-support. Those are unusually close to Match-Factor's required use cases.
+This is a material update to the earlier source-pair audits: the current SportsDataIO competition directory lists named competitions across all eight directions, including KHL, ATP/WTA/ATP Challenger, NCAA Football, and multiple volleyball leagues. Its commercial licensing FAQ says negotiated commercial licences can cover storage, statistical/ML models, derived analytics, and betting-related modelling/decision-support. But a closer review of technical guides found uneven feed depth and specific gaps, so the project should plan for a multi-provider primary-source set unless a provider confirms more coverage in writing.
 
 However, neither a competition-directory entry nor a generic licensing FAQ proves that the exact feed has the needed depth, upstream independence, event-level provenance, historical retention rights, or all contractual rights. No rights decision is made here.
 
@@ -30,14 +30,14 @@ However, neither a competition-directory entry nor a generic licensing FAQ prove
 
 | Direction | Named competition examples in directory | Current assessment |
 |---|---|---|
-| NHL | NHL | High-priority feed-depth and provenance qualification |
-| NBA | NBA | High-priority feed-depth and provenance qualification |
-| KHL | KHL | High-priority qualification; do not assume NHL-like field depth |
-| Major football | Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie, UEFA competitions and others | High-priority competition-by-competition qualification |
-| Tennis | ATP Tour, WTA Tour, Grand Slam, ATP Challenger Tour, WTA 125, Davis Cup/BJK Cup events | High-priority qualification; ITF coverage is not established by the reviewed directory |
-| American football | NFL, NCAA Football | High-priority feed-depth and historical coverage qualification |
-| Volleyball | CEV Champions League, FIVB events, multiple national leagues and cups | High-priority competition-by-competition qualification |
-| MLB | MLB | High-priority feed-depth and historical coverage qualification |
+| NHL | NHL | Deep core feeds documented; projected/confirmed goalie endpoint and current line combos. Historical line combos and on-ice/shift tracking are absent. |
+| NBA | NBA | Deep core feeds and projected/confirmed starting lineups documented; verify historical point-in-time snapshots. |
+| KHL | KHL | Competition listed, but no KHL-specific detailed feed guide verified; deep stats/goalie/lineup feeds unproven. |
+| Major football | Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie, UEFA competitions and others | Confirmed XI/bench workflow documented; injury coverage is limited to selected competitions. |
+| Tennis | ATP Tour, WTA Tour, Grand Slam, ATP Challenger Tour, WTA 125, Davis Cup/BJK Cup events | Dedicated tennis API documents scores/stats/PBP/odds; detailed 2025 coverage says ATP/WTA 250+; Challenger/WTA125/ITF depth unproven. |
+| American football | NFL, NCAA Football | NFL depth-chart/injury workflow documented; CFB has live stats/PBP/odds but explicitly no lineup/depth-chart feed. |
+| Volleyball | CEV Champions League, FIVB events, multiple national leagues and cups | Competition directory lists leagues, but Global Sports API event-result guide does not yet list volleyball score results; deep feeds unproven. |
+| MLB | MLB | Deep live/final box scores, pitch-by-pitch PBP, starting pitchers and projected/confirmed lineups documented. |
 
 The directory establishes that these competitions are listed, not that every required Match-Factor field is available. The next qualification unit is **competition × feed category × time coverage**, not sport name alone.
 
