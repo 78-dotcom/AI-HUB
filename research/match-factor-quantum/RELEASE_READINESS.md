@@ -108,7 +108,7 @@ or evidence of profitability.
 - The generic `team_history.py` and `features.py` research prototypes are not the verified Supabase reader and must not be treated as production betting inputs. The accepted data path is the fail-closed `verified_history.py` adapter; it currently returns no verified history.
 - No sport currently has the required 20 completed, pre-event matches per team/player backed by two independent, rights-cleared owners. The live views still reflect the prior three-owner threshold until the pending migration chain is applied. No calibrated eight-sport prediction pipeline, verified walk-forward backtest, profitable result, live odds archive or hardware-proven quantum advantage is established.
 
-- Live `mfq.openligadb_match_staging` currently has RLS disabled. A live privilege check found no `mfq` schema USAGE or table SELECT/INSERT grants for `anon` or `authenticated`, so those roles cannot access it through PostgREST; however, `service_role` still has UPDATE/DELETE until the pending append-only migration is applied. Enabling RLS remains a separate hardening decision; do not apply it without selecting the intended access policy.
+- Live `mfq.openligadb_match_staging` now has RLS enabled with no client-facing policies, and its private `mfq` schema has no USAGE grant for `anon` or `authenticated`. The immutable UPDATE/DELETE trigger is installed; `service_role` has SELECT/INSERT only (UPDATE/DELETE/TRUNCATE revoked). Live verification confirms the table is empty, the trigger exists, and no client role has access. `service_role` bypasses RLS by design; no public access policy is required.
 
 
 ## Independent-source rights audit checkpoint — 2026-12-05
