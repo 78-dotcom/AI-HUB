@@ -58,7 +58,7 @@ SELECT
   'restricted',
   ARRAY[]::text[],
   now(),
-  'Match-Factor source-rights audit',
+  'AI-assisted conservative triage; human sign-off pending',
   b.evidence_url,
   b.review_notes
 FROM blocked_sources b
