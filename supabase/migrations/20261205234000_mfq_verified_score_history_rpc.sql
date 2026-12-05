@@ -78,7 +78,7 @@ where h.sport = 'FOOTBALL'
 revoke all on mfq.verified_score_history from public, anon, authenticated;
 grant select on mfq.verified_score_history to service_role;
 
-create or replace function public.mfq_verified_history(
+create or replace function public.mfq_verified_score_history(
   p_sport text,
   p_before_date date,
   p_entity_keys text[] default null
@@ -104,6 +104,7 @@ returns table (
 )
 language plpgsql
 stable
+security invoker
 set search_path = ''
 as $function$
 begin
@@ -132,5 +133,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.mfq_verified_history(text,date,text[]) from public, anon, authenticated;
-grant execute on function public.mfq_verified_history(text,date,text[]) to service_role;
+revoke all on function public.mfq_verified_score_history(text,date,text[]) from public, anon, authenticated;
+grant execute on function public.mfq_verified_score_history(text,date,text[]) to service_role;
+
+comment on function public.mfq_verified_score_history(text,date,text[]) is
+'Server-only three-owner final-score reader. Separate from the detailed participant-history RPC; SECURITY INVOKER and service_role only.';
