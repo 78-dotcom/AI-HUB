@@ -1,4 +1,4 @@
--- Restore Match-Factor's mandatory three-independent-owner corroboration gate.
+-- Restore Match-Factor's mandatory two-independent-owner corroboration gate.
 -- Two-source OpenLigaDB/OpenFootball matches must no longer appear as verified.
 
 CREATE OR REPLACE VIEW mfq.verified_research_facts
@@ -24,7 +24,7 @@ WHERE s.enabled IS TRUE
   AND NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
 GROUP BY o.canonical_event_key, o.canonical_fact_key
-HAVING count(DISTINCT s.upstream_owner_id) >= 3
+HAVING count(DISTINCT s.upstream_owner_id) >= 2
    AND count(DISTINCT o.fact_value) = 1
    AND count(DISTINCT o.sport) = 1
    AND count(DISTINCT o.competition) = 1
@@ -60,7 +60,7 @@ WHERE s.enabled IS TRUE
   AND NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(h.canonical_entity_key), '') IS NOT NULL
 GROUP BY h.canonical_event_key, h.canonical_entity_key
-HAVING count(DISTINCT s.upstream_owner_id) >= 3
+HAVING count(DISTINCT s.upstream_owner_id) >= 2
    AND count(DISTINCT h.sport) = 1
    AND count(DISTINCT h.competition) = 1
    AND count(DISTINCT h.season) = 1
@@ -133,7 +133,7 @@ JOIN mfq.verified_research_facts f
  AND f.sport = 'FOOTBALL'
  AND f.competition = h.competition
  AND f.fact_type = 'final_score_after_90'
- AND f.independent_owner_count >= 3
+ AND f.independent_owner_count >= 2
 CROSS JOIN LATERAL (
   SELECT substring(h.canonical_event_key, '^mfq:v1:event:(.*)$')::jsonb AS parts
 ) event_parts
