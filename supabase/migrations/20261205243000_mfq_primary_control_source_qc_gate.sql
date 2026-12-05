@@ -103,7 +103,13 @@ DECLARE
   v_control_status text;
   v_primary_scopes text[];
   v_control_scopes text[];
+  v_recorded_at timestamptz;
 BEGIN
+  -- Database time is the earliest moment this audit can be considered available.
+  -- Never accept caller-supplied backdated/future check timestamps for walk-forward.
+  v_recorded_at := clock_timestamp();
+  NEW.checked_at_utc := v_recorded_at;
+  NEW.created_at_utc := v_recorded_at;
   SELECT s.upstream_owner_id, s.source_role, s.enabled,
          r.review_id, r.rights_review_status, r.permitted_use_scopes
     INTO v_primary_owner, v_primary_role, v_primary_enabled,
