@@ -1,6 +1,8 @@
 -- Enforce event-time Primary AND Control assignments on every verified read.
--- Forward-only: assignment creation time is server-stamped; retroactive starts/ends are rejected.
--- Existing raw rows remain untouched and cannot become eligible retroactively.
+-- Assignment validity may describe historical coverage for present-day history
+-- reconstruction, but its server-stamped creation time prevents use before it
+-- actually existed at a historical prediction cutoff.
+-- Existing raw rows remain untouched.
 
 CREATE OR REPLACE FUNCTION mfq.stamp_source_role_assignment_creation()
 RETURNS trigger
@@ -8,18 +10,8 @@ LANGUAGE plpgsql
 SECURITY INVOKER
 SET search_path = ''
 AS $function$
-DECLARE
-  v_now timestamptz := clock_timestamp();
 BEGIN
-  IF NEW.valid_from_utc < v_now THEN
-    RAISE EXCEPTION 'source-role assignments cannot start in the past'
-      USING ERRCODE = '22023';
-  END IF;
-  IF NEW.valid_to_utc IS NOT NULL AND NEW.valid_to_utc <= v_now THEN
-    RAISE EXCEPTION 'source-role assignments cannot end in the past'
-      USING ERRCODE = '22023';
-  END IF;
-  NEW.created_at_utc := v_now;
+  NEW.created_at_utc := clock_timestamp();
   RETURN NEW;
 END;
 $function$;
@@ -55,9 +47,9 @@ AS $function$
       AND a.source_id = p_source_id
       AND a.upstream_owner_id = p_owner_id
       AND a.assignment_role = p_role
-      -- Assignment must have been recorded before the event, not merely
-      -- inserted later with a backdated valid_from value.
-      AND a.created_at_utc <= p_effective_at
+      -- The assignment must have existed by the requested prediction
+      -- cutoff. It need not predate the historical match: backfilled history
+      -- can be used for present-day forecasts, but never for earlier cutoffs.
       AND a.created_at_utc <= p_as_of_utc
       AND a.valid_from_utc <= p_effective_at
       AND (a.valid_to_utc IS NULL OR a.valid_to_utc > p_effective_at)
