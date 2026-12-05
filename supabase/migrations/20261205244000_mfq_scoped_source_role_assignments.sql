@@ -322,6 +322,10 @@ BEGIN
       AND a.field_group = NEW.field_group
       AND a.valid_from_utc <= NEW.scope_start_utc
       AND (a.valid_to_utc IS NULL OR a.valid_to_utc >= NEW.scope_end_utc)
+      AND NOT EXISTS (
+        SELECT 1 FROM mfq.source_role_assignment_closures c
+        WHERE c.assignment_id = a.assignment_id AND c.closed_at_utc < NEW.scope_end_utc
+      )
   ) THEN
     RAISE EXCEPTION 'QC audit control is not assigned for the complete audit scope'
       USING ERRCODE = '42501';
