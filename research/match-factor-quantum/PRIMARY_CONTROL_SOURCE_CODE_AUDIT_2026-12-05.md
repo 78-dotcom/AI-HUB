@@ -136,3 +136,23 @@ Verification on implementation head `f7d2ba5d6596f82c5680675270abcf4c58c08c0b`:
 - Same run: compile checks — passed.
 
 **Still open before technical acceptance:** replay the complete pending migration chain plus the edited forward-only QC migration in a disposable/rollback-only database after the archive-scope SQL change, then verify the live Supabase migration ledger and schema remain unchanged. The earlier rollback replay predates this latest SQL predicate change and is not being represented as a fresh replay. Also perform a final diff-based review of every changed file and verify the complete RPC signatures/grants against their callers. No live migration, deployment, source approval, provider contact or merge has been performed.
+
+
+## Verification reconciliation — latest PR #52 head (2026-12-05)
+
+This section supersedes the earlier checkpoint above that said a fresh complete CI run and rollback replay were still pending.
+
+- Current PR #52 head: `148fd8ce93aa973ae603153a7a85ceda74226473`.
+- Both GitHub Actions runs attached to that head completed successfully. Each run executed and passed all of: focused Match-Factor tests, full repository tests, quantum simulator tests (including the dual-backend API), and compile checks.
+- PR #52's current verification record states that all 18 migrations pending after the live ledger, followed by `20261205243000_mfq_primary_control_source_qc_gate.sql`, were replayed in order inside one transaction and rolled back successfully. This includes the archive QC-scope predicate added during the second-pass review.
+- Read-only live Supabase verification in this continuation confirms 41 applied migrations, latest version `20261205071914`; the new `source_rights_reviews`, `source_quality_audits`, and `quality_control_eligible_sources` objects are absent. No pending migration was applied.
+- PR #52 remains open, draft and unmerged. PR #51 remains its draft base; neither PR is approved for production deployment.
+
+### Remaining gates (not implied complete by CI or SQL replay)
+
+1. Complete a final caller/signature/grant audit across the three verified RPCs, Python adapters, prediction gate, backtest settlement lookup and archive Edge Function.
+2. Obtain and review exact rights schedules and field-level upstream provenance before promoting any primary or control source. No provider has been contacted, and no account, key, trial or subscription has been created.
+3. Produce real, rights-cleared QC samples for each sport/competition/field group; justify thresholds empirically and retain immutable audit evidence.
+4. Only then establish the required 20-match histories, run calibrated walk-forward backtests and prospective paper trading.
+
+**Current technical status:** implementation and automated verification are passing on the latest PR head; production acceptance remains blocked by the remaining cross-layer review and real source/rights/QC qualification. No source is approved, no QC audit is recorded, no Edge Function is deployed, and live betting remains disabled.
