@@ -15,6 +15,8 @@
 
 ## Source eligibility and legal-use gate
 
+See [SOURCE_RIGHTS.md](SOURCE_RIGHTS.md) for the append-only structured review log and required scopes. The feature-branch migration adds `mfq.source_rights_reviews` and makes all three verified views depend on `mfq.prediction_eligible_sources`. A source needs an explicit, evidence-backed approval for collection, storage, model training, prediction generation, public output and commercial use; missing reviews fail closed. No approvals are preloaded. This migration is pending and has not been applied to live Supabase.
+
 - A source with `enabled=false` is excluded from both verified Supabase views, even if it has an owner mapping and matching values.
 - NBA.com Stats, the official NBA injury report and NBA.com game recaps are retained for audit/reference only and disabled for Match-Factor betting analysis pending explicit rights clearance; the official NBA terms restrict gambling-related use of NBA-owned data.
 - Sportsleader Data Releases and the hosted MCP endpoint are convenience aggregators of ESPN and other providers. They are not independent upstream owners. Their source rows have no upstream owner mapping until row-level original-provider provenance is preserved.
@@ -70,8 +72,10 @@ CSV import: python research/match-factor-quantum/data_ingest.py import-csv --spo
 
 Every imported row must include license_name, license_url, rights_for_betting=yes,
 rights_for_storage=yes and rights_for_public_commercial_use=yes. Missing or
-negative declarations are rejected. These declarations are an audit gate, not
-a legal determination; verify the actual provider terms before asserting yes.
+negative declarations are rejected. These declarations are an import-time audit
+check only; they do not create a database rights approval and are not a legal
+determination. The source must also receive the separate structured review
+record before it can enter the prediction views.
 
 Python standard library only. Never commit API tokens.
 
