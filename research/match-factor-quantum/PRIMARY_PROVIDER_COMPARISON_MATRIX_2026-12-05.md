@@ -198,3 +198,45 @@ Retrosheet remains a rights-favorable historical candidate for commercial produc
 - Sportradar MLB historical data: https://developer.sportradar.com/baseball/docs/mlb-ig-historical-data
 - Sportradar Global Baseball historical retrieval and correction monitoring: https://developer.sportradar.com/baseball/docs/global-baseball-ig-retrieving-historical-data
 - Retrosheet commercial-use notice: https://www.retrosheet.org/gamenew.htm
+
+
+## Rights and upstream-lineage audit — 2026-12-05
+
+### SportsDataIO: strongest public rights language, still contract-gated
+
+The current SportsDataIO Data Rights and Licensing FAQ expressly says commercial licenses may permit API ingestion/storage, use in statistical and machine-learning models, derived analytics, and betting analytics/modeling/decision-support. It also says post-termination retention of raw or derived data is possible but governed by the individual agreement, and attribution is standard. This is materially stronger public evidence than the Goalserve website terms. It is not a blanket grant: the exact leagues, feeds, commercial use, QC comparisons, audit retention, derived outputs and post-termination retention must appear in the signed license. Its Discovery Lab is explicitly personal/non-commercial and is not an acceptable production substitute.
+
+### Sportradar / ATP-TDI: specific contract restrictions may conflict with independent QC
+
+The publicly posted Official ATP Addendum (version 02 December 2024) says TDI has the right to license Official ATP Data and that Sportradar supplies it under a sublicense. For all licensees under that addendum:
+- the licensed materials remain TDI/licensor intellectual property;
+- data relating to matches may not be provided to parties other than Sportradar, TDI and ITIA without written permission, subject to legal/regulatory exceptions;
+- on licence expiry/termination, licensed materials must be removed from the permitted betting service and returned or destroyed;
+- the licensee must enter into and comply with the ITIA Data Sharing Agreement, including prohibited-bet/activity rules.
+
+For customers purchasing **Official ATP Live Odds or Official ATP Live Data**, the additional section 3 restrictions say not to acquire/use unofficial TDI feeds, collate data, trade on information from TV/internet/attendance/other sources, acquire odds feeds for match markets from unauthorised third parties, or create markets using unauthorised third-party data.
+
+These are not necessarily universal terms for every Sportradar tennis API product: the addendum is expressly tied to licensed Official ATP materials, and section 3 is limited to purchasers of Official ATP Live Odds/Data. However, if Match-Factor's contemplated feed/license falls within these scopes, a separate external QC control, cross-source comparison, historical retention, or combining third-party odds/data could be restricted. **Do not approve Sportradar ATP as primary or control until the actual product schedule and written permissions expressly resolve QC sharing, independent audit, model/backtest use, odds sourcing, retention and termination.** This is a material new contractual blocker, not a mere administrative item.
+
+### FIVB VIS: public endpoint access is not a data licence
+
+FIVB's VIS documentation says third-party applications can access public volleyball/beach-volleyball/event data, while registered users may access additional data and modify data. The documentation does not itself grant commercial storage, model training, betting decision-support, redistribution, QC sharing, or post-termination retention rights. It also does not publish an upstream lineage/correction contract for each field. FIVB VIS remains a strong official technical reference candidate, but no rights approval follows from public endpoint availability.
+
+### Goalserve: public website terms are not an API data-rights schedule
+
+The public Goalserve Terms and Conditions remain dated 30 November 2020 and are framed around website/service subscriptions. They include auto-renewal and trial billing provisions, but do not affirmatively grant Match-Factor's required API rights for raw-data retention, model training/backtesting, commercial derived outputs, betting decision-support, independent QC comparisons or post-termination retention. The API reference separately says API access requires registration and a private key. Neither page is a substitute for a signed API feed schedule with field-level upstream owners, third-party rights, permitted uses and retention terms. No trial/account was opened.
+
+### Upstream-independence rule strengthened
+
+- ATP official scoring distributed by TDI through multiple sublicensees is one underlying source lineage, not independent observations merely because it arrives through different vendors or feeds. A secondary feed and official fast feed can be distinct distribution paths but share the same umpire/scoring origin.
+- FIVB VIS and any vendor ingesting the same official FIVB/competition event feed must be treated as potentially common lineage until field-level evidence shows otherwise.
+- SportsDataIO's public statements about its own data operations do not prove independent upstream ownership for every sport/field. Obtain source-owner and correction-path mapping per field.
+- Where the only available control shares the primary's authoritative event/scoring lineage, mark the control unavailable for that field; do not lower the independence standard or count the second vendor as independent.
+
+### New rights/provenance evidence
+
+- SportsDataIO Data Rights and Licensing FAQ: https://sportsdata.io/help/data-rights-and-licensing-questions
+- Sportradar Official ATP Addendum, version 02 December 2024: https://sportradar.com/official-atp-addendum/?lang=en-us
+- FIVB VIS Web Service introduction: https://www.fivb.org/VisSDK/VisWebService/Introduction.html
+- Goalserve public Terms and Conditions (last updated 30 November 2020): https://goalserve.com/ru/terms-and-conditions
+- Goalserve API Reference (registration and private API key required): https://documentation.goalserve.com/v1/
