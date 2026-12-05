@@ -7,12 +7,19 @@ MIGRATION = (
     / "migrations"
     / "20261205241000_mfq_enforce_structured_source_rights_gate.sql"
 )
+RESTRICTIONS_MIGRATION = (
+    Path(__file__).resolve().parents[1]
+    / "supabase"
+    / "migrations"
+    / "20261205241500_mfq_block_sources_with_explicit_use_restrictions.sql"
+)
 
 
 class StructuredSourceRightsGateTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
+        cls.restrictions_sql = RESTRICTIONS_MIGRATION.read_text(encoding="utf-8").lower()
 
     def test_rights_reviews_are_append_only(self):
         self.assertIn("before update or delete on mfq.source_rights_reviews", self.sql)
@@ -44,6 +51,17 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
     def test_all_verified_views_use_prediction_eligible_sources(self):
         self.assertEqual(self.sql.count("join mfq.prediction_eligible_sources"), 3)
         self.assertNotIn("join mfq.research_sources", self.sql)
+
+    def test_explicitly_restricted_sources_are_disabled_and_logged(self):
+        for source in (
+            "football-data.co.uk historical results and odds",
+            "tennismylife match database",
+            "volleyball api free results feed",
+        ):
+            with self.subTest(source=source):
+                self.assertIn(source, self.restrictions_sql)
+        self.assertIn("'restricted'", self.restrictions_sql)
+        self.assertIn("set enabled = false", self.restrictions_sql)
 
     def test_two_owner_threshold_is_preserved(self):
         self.assertGreaterEqual(self.sql.count("count(distinct"), 2)
