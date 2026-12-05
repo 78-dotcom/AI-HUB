@@ -65,18 +65,21 @@ NHL: automated ingestion is disabled. Import only a normalized dataset whose lic
 
 Football: automated ingestion is permission-gated. Verify the current plan and
 written terms for this application and intended public/commercial betting use,
-then set both FOOTBALL_DATA_TOKEN and FOOTBALL_DATA_USE_APPROVED=yes before
-running:
-python research/match-factor-quantum/data_ingest.py football --date 2026-12-03
+then create a source-specific rights registry after written review and provide
+both FOOTBALL_DATA_TOKEN and --rights-registry. An environment flag alone cannot
+authorize collection:
+python research/match-factor-quantum/data_ingest.py football --date 2026-12-03 --rights-registry source_rights.json
 
-CSV import: python research/match-factor-quantum/data_ingest.py import-csv --sport NBA --file licensed_normalized_data.csv
+CSV import: python research/match-factor-quantum/data_ingest.py import-csv --sport NBA --file licensed_normalized_data.csv --rights-registry source_rights.json
 
-Every imported row must include license_name, license_url, rights_for_betting=yes,
-rights_for_storage=yes and rights_for_public_commercial_use=yes. Missing or
+Every imported row must include an exact source name, license_name, license_url,
+rights_for_betting=yes, rights_for_storage=yes and
+rights_for_public_commercial_use=yes. Missing or
 negative declarations are rejected. These declarations are an import-time audit
 check only; they do not create a database rights approval and are not a legal
-determination. The source must also receive the separate structured review
-record before it can enter the prediction views.
+determination. The importer also requires a separate approved rights-registry
+entry with all six scopes. OpenLigaDB's season importer uses the same gate.
+Without that record, no network fetch or persistent write is performed.
 
 Python standard library only. Never commit API tokens.
 
