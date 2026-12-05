@@ -47,6 +47,7 @@ def fixture(day, actual="home", checks=None):
             "value": actual,
             "checked_at_utc": f"2026-12-{day:02d}T23:00:00Z",
             "independent_owner_ids": ["official-owner-a", "official-owner-b"],
+            "source_ids": ["settlement-source-a", "settlement-source-b"],
         },
     }
 
