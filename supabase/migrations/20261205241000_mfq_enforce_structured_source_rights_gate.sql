@@ -88,6 +88,7 @@ AS
 SELECT
   source_id,
   source_name,
+  enabled,
   upstream_owner_id,
   permitted_use_scopes,
   review_id AS rights_review_id,
