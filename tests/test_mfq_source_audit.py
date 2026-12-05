@@ -71,8 +71,8 @@ class TwoSourceAuditTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.audit_observations([item], {"League": "league"})
 
-    def test_minimum_cannot_be_weakened_below_two(self):
-        for minimum in (0, 1):
+    def test_minimum_is_fixed_at_two(self):
+        for minimum in (0, 1, 3):
             with self.subTest(minimum=minimum):
                 with self.assertRaises(ValueError):
                     audit.audit_observations([], {}, minimum_sources=minimum)
