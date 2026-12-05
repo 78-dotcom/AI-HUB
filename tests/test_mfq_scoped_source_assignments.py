@@ -49,6 +49,16 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("assignment_role = 'primary'", self.sql)
         self.assertIn("assignment_role = 'control'", self.sql)
 
+    def test_archive_requires_assigned_primary_and_control_without_second_feature_feed(self):
+        archive = (ROOT / "supabase" / "migrations" / "20261205244500_mfq_enforce_scoped_assignments_on_archive.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("source_role_assignment_is_active", archive)
+        self.assertIn("'primary'", archive)
+        self.assertIn("'control'", archive)
+        self.assertIn("qc evidence is not backed by the assigned independent control", archive)
+        self.assertIn("before insert on mfq.predictions", archive)
+        self.assertNotIn("count(distinct", archive)
+        self.assertNotIn("at least two", archive)
+
     def test_no_source_is_promoted_or_approved_by_migration(self):
         self.assertNotIn("update mfq.research_sources", self.sql)
         self.assertNotIn("insert into mfq.source_rights_reviews", self.sql)
