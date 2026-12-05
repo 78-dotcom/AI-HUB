@@ -7,6 +7,12 @@ MIGRATION = (
     / "migrations"
     / "20261205241000_mfq_enforce_structured_source_rights_gate.sql"
 )
+PRIMARY_CONTROL_MIGRATION = (
+    Path(__file__).resolve().parents[1]
+    / "supabase"
+    / "migrations"
+    / "20261205243000_mfq_primary_control_source_qc_gate.sql"
+)
 RESTRICTIONS_MIGRATION = (
     Path(__file__).resolve().parents[1]
     / "supabase"
@@ -20,6 +26,7 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
     def setUpClass(cls):
         cls.sql = MIGRATION.read_text(encoding="utf-8").lower()
         cls.restrictions_sql = RESTRICTIONS_MIGRATION.read_text(encoding="utf-8").lower()
+        cls.primary_control_sql = PRIMARY_CONTROL_MIGRATION.read_text(encoding="utf-8").lower()
 
     def test_rights_reviews_are_append_only(self):
         self.assertIn("before update or delete on mfq.source_rights_reviews", self.sql)
@@ -83,9 +90,17 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
     def test_operational_hold_migration_is_idempotent_for_limitations(self):
         self.assertIn("when s.limitations ilike '%operational hold pending human rights review:%'", self.restrictions_sql)
 
-    def test_two_owner_threshold_is_preserved(self):
+    def test_historical_two_owner_migration_is_preserved_but_new_gate_uses_primary_qc(self):
         self.assertGreaterEqual(self.sql.count("count(distinct"), 2)
         self.assertIn("having count(distinct s.upstream_owner_id) >= 2", self.sql)
+        self.assertIn("primary_source_id", self.primary_control_sql)
+        self.assertIn("quality_control_eligible_sources", self.primary_control_sql)
+        self.assertNotIn("having count(distinct s.upstream_owner_id) >=", self.primary_control_sql)
+
+    def test_quality_validation_is_a_separate_control_rights_scope(self):
+        self.assertIn("'quality_validation'", self.primary_control_sql)
+        self.assertIn("permitted_use_scopes @> array['collection', 'quality_validation']", self.primary_control_sql)
+        self.assertNotIn("'quality_validation'", self.sql.split("create or replace view mfq.prediction_eligible_sources", 1)[1].split(";", 1)[0])
 
 
 if __name__ == "__main__":
