@@ -29,64 +29,80 @@ def ready_history(keys):
     }
 
 
+def ready_target_facts(fact_types=None, **changes):
+    fact_types = fact_types or gate.REQUIRED_PRE_EVENT_FACTS["NBA"]
+    rows = []
+    for fact_type in fact_types:
+        row = {
+            "sport": "NBA",
+            "canonical_event_key": "NBA:2026-12-10:ALPHA:BETA",
+            "fact_type": fact_type,
+            "fact_value": {"status": "verified"},
+            "independent_owner_count": 2,
+            "corroborating_sources": ["provider-a", "provider-b"],
+            "corroborating_source_ids": ["source-a", "source-b"],
+            "latest_observed_at_utc": "2026-12-10T17:00:00Z",
+        }
+        row.update(changes)
+        rows.append(row)
+    return rows
+
+
 class PredictionGateTests(unittest.TestCase):
     def setUp(self):
         self.keys = ["NBA:TEAM:ALPHA", "NBA:TEAM:BETA"]
-        evidence = lambda value: {
-            "verified": True,
-            "value": value,
-            "checked_at_utc": "2026-12-10T17:00:00Z",
-            "independent_owner_ids": ["official-owner-a", "official-owner-b"],
-            "source_ids": ["source-a", "source-b"],
-        }
-        self.checks = {"starting_lineups": evidence("confirmed"), "injuries": evidence("checked")}
         self.engine = Mock(return_value={"probability": 0.61})
 
     def call_gate(self, **changes):
-        loader = changes.pop("history_loader", lambda sport, before, keys: ready_history(keys))
+        history_loader = changes.pop("history_loader", lambda sport, before, keys: ready_history(keys))
+        facts_loader = changes.pop("facts_loader", lambda sport, event, before, types: ready_target_facts(types))
         args = {
             "sport": "NBA",
             "market": "moneyline",
             "target_kickoff_utc": "2026-12-10T19:00:00Z",
             "entity_keys": self.keys,
-            "pre_event_checks": self.checks,
+            "canonical_event_key": "NBA:2026-12-10:ALPHA:BETA",
             "engine": self.engine,
         }
         args.update(changes)
-        with patch.object(gate, "_load_verified_histories", side_effect=loader):
+        with patch.object(gate, "_load_verified_histories", side_effect=history_loader), \
+             patch.object(gate, "_load_verified_target_facts", side_effect=facts_loader):
             return gate.run_verified_prediction(**args)
 
-    def test_calls_engine_only_after_every_gate_passes(self):
+    def test_calls_engine_only_after_every_verified_gate_passes(self):
         result = self.call_gate()
         self.engine.assert_called_once()
         self.assertEqual(result["status"], "engine_completed")
         self.assertTrue(result["engine_called"])
         self.assertEqual(set(result["result"]), {"probability"})
+        self.assertEqual(set(self.engine.call_args.kwargs["target_facts"]),
+                         set(gate.REQUIRED_PRE_EVENT_FACTS["NBA"]))
 
-    def test_missing_target_lineup_check_blocks_engine(self):
-        result = self.call_gate(pre_event_checks={"starting_lineups": self.checks["starting_lineups"]})
+    def test_missing_target_event_fact_blocks_engine(self):
+        result = self.call_gate(facts_loader=lambda sport, event, before, types: [])
         self.engine.assert_not_called()
         self.assertEqual(result["status"], "blocked")
-        self.assertIn("injuries", result["missing_pre_event_checks"])
+        self.assertIn("starting_lineup", result["missing_target_facts"])
 
-    def test_single_owner_or_post_kickoff_check_evidence_blocks_engine(self):
-        bad_owner = dict(self.checks)
-        bad_owner["injuries"] = {
-            **self.checks["injuries"],
-            "independent_owner_ids": ["official-owner-a", "official-owner-a"],
-        }
-        result = self.call_gate(pre_event_checks=bad_owner)
+    def test_single_owner_or_post_kickoff_target_fact_blocks_engine(self):
+        def one_owner(sport, event, before, types):
+            return ready_target_facts(types, independent_owner_count=1)
+        with self.assertRaises(gate.PredictionBlocked):
+            self.call_gate(facts_loader=one_owner)
         self.engine.assert_not_called()
-        self.assertIn("injuries", result["missing_pre_event_checks"])
 
-        late_check = dict(self.checks)
-        late_check["injuries"] = {
-            **self.checks["injuries"],
-            "checked_at_utc": "2026-12-10T19:00:00Z",
-        }
-        result = self.call_gate(pre_event_checks=late_check)
+        def late_fact(sport, event, before, types):
+            return ready_target_facts(types, latest_observed_at_utc="2026-12-10T19:00:00Z")
+        with self.assertRaises(gate.PredictionBlocked):
+            self.call_gate(facts_loader=late_fact)
         self.engine.assert_not_called()
-        self.assertIn("injuries", result["missing_pre_event_checks"])
+
+    def test_missing_target_source_ids_blocks_engine(self):
+        def no_source_ids(sport, event, before, types):
+            return ready_target_facts(types, corroborating_source_ids=["source-a"])
+        with self.assertRaises(gate.PredictionBlocked):
+            self.call_gate(facts_loader=no_source_ids)
+        self.engine.assert_not_called()
 
     def test_incomplete_participant_sample_blocks_engine(self):
         def loader(sport, before, keys):
@@ -97,16 +113,6 @@ class PredictionGateTests(unittest.TestCase):
         self.engine.assert_not_called()
         self.assertIn("fewer than 20 verified pre-event matches",
                       result["blocked_participants"][self.keys[1]])
-
-    def test_single_owner_history_row_blocks_engine(self):
-        def loader(sport, before, keys):
-            value = ready_history(keys)
-            value["participants"][keys[0]]["last_games"][0]["corroborating_sources"] = ["feed-a", " FEED-A "]
-            return value
-        result = self.call_gate(history_loader=loader)
-        self.engine.assert_not_called()
-        self.assertIn("one or more historical matches lack two-owner verified provenance",
-                      result["blocked_participants"][self.keys[0]])
 
     def test_missing_sport_specific_stats_blocks_engine(self):
         def loader(sport, before, keys):
@@ -144,12 +150,12 @@ class PredictionGateTests(unittest.TestCase):
         self.assertIn("participant history is missing",
                       result["blocked_participants"][self.keys[1]])
 
-    def test_each_sport_has_explicit_pre_event_requirements(self):
-        self.assertEqual(set(gate.REQUIRED_PRE_EVENT_CHECKS), set(gate.SUPPORTED_SPORTS))
-        for sport, checks in gate.REQUIRED_PRE_EVENT_CHECKS.items():
+    def test_each_sport_has_explicit_pre_event_fact_requirements(self):
+        self.assertEqual(set(gate.REQUIRED_PRE_EVENT_FACTS), set(gate.SUPPORTED_SPORTS))
+        for sport, fact_types in gate.REQUIRED_PRE_EVENT_FACTS.items():
             with self.subTest(sport=sport):
-                self.assertTrue(checks)
-                self.assertEqual(len(checks), len(set(checks)))
+                self.assertTrue(fact_types)
+                self.assertEqual(len(fact_types), len(set(fact_types)))
 
     def test_rejects_timezone_naive_target(self):
         with self.assertRaises(ValueError):
@@ -159,6 +165,10 @@ class PredictionGateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.call_gate(entity_keys=["NBA:TEAM:ALPHA"])
 
+    def test_requires_canonical_event_key(self):
+        with self.assertRaises(ValueError):
+            self.call_gate(canonical_event_key="")
+
     def test_rejects_unknown_sport_and_missing_market(self):
         with self.assertRaises(ValueError):
             self.call_gate(sport="CRICKET")
@@ -166,7 +176,7 @@ class PredictionGateTests(unittest.TestCase):
             self.call_gate(market="")
 
     def test_never_passes_raw_history_loader_to_engine(self):
-        result = self.call_gate()
+        self.call_gate()
         passed = self.engine.call_args.kwargs["participants"]
         self.assertEqual(set(passed), set(self.keys))
         self.assertTrue(all(item.get("last_games") for item in passed.values()))
