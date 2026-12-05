@@ -27,6 +27,16 @@ def _utc(value: str) -> datetime:
     return result
 
 
+def _strictly_after(observed_utc: Any, kickoff_utc: str) -> bool:
+    """Require a timezone-aware observation strictly later than kickoff."""
+    try:
+        observed = _utc(str(observed_utc)).astimezone(timezone.utc)
+        kickoff = _utc(kickoff_utc).astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        return False
+    return observed > kickoff
+
+
 def _probabilities(value: Any) -> dict[str, float]:
     if not isinstance(value, dict) or len(value) < 2:
         raise ValueError("Engine output must contain at least two outcome probabilities.")
@@ -67,6 +77,8 @@ def _load_verified_settlement(
     if len(rows) != 1:
         return None
     row = rows[0]
+    if not isinstance(row, dict) or not _strictly_after(row.get("latest_observed_at_utc"), kickoff_utc):
+        return None
     value = row.get("fact_value")
     if not isinstance(value, dict) or not isinstance(value.get("outcome"), str):
         return None
