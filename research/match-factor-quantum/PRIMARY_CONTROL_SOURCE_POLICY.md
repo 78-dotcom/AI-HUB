@@ -9,6 +9,20 @@ Match-Factor uses one approved **primary source** for routine ingestion and one 
 
 This replaces the previous rule that every individual fact, match-history row, target-event fact, and archived prediction must be supported by two independent upstream owners.
 
+## Mandatory last-20 participant-history window
+
+For every prediction, build the form window separately for each participating team or player from that participant's **20 most recent completed matches before the target event's cutoff**. Never pool opponents, substitute score-only rows, or silently shorten the window. A smaller sample may be returned for diagnostics, but it is not prediction-ready; the implementation's readiness gate requires exactly 20 available records and the sport-specific model fields.
+
+For every match in that window:
+- retain one rights-approved primary-source record as the routine data input;
+- use the independent control resource to audit the primary feed's event identity and result, and the relevant model-critical field groups where the control resource has coverage;
+- record the control audit's actual scope, denominator, match count, discrepancy count, unresolved discrepancies, policy version and expiry. Do not claim that every field was checked if the control feed did not cover it;
+- quarantine any event or field with an unresolved material disagreement. A missing control observation is not a match and cannot be treated as a successful check.
+
+The 20-match window is distinct from the QC audit's configurable `min_sample_size`: one controls the model's historical form sample; the other controls whether a provider-quality audit has enough observations to pass. They must never be conflated.
+
+Historical context (lineups, injuries, starting goalies/pitchers, player availability and odds) must be tied to the state actually available before that historical match. If a provider only exposes current state or final corrected data, mark the historical context unavailable; do not backfill it from present-day information or imply point-in-time certainty.
+
 ## Roles and evidence
 
 ### Primary source
