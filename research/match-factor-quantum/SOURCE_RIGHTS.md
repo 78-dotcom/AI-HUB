@@ -125,11 +125,16 @@ third-party databases. OpenFootball maintains its own Football.TXT contribution
 repositories. This supports treating OpenLigaDB and OpenFootball as distinct
 upstream owner groups, while still requiring exact event matching and
 row-level provenance checks; it does not make two OpenFootball mirrors or
-generated files separate owners. The existing 294 exact 2025/26 score overlaps
-and 33 exact 2026/27 overlaps remain candidate-only until the individual source
-rights reviews and event-identity checks are completed. Do not seed an
-`approved` review automatically: an authorized human reviewer must record the
-six scopes and attribution/rate-limit implementation decision.
+generated files separate owners. A live Supabase comparison on 2026-12-05 found 294 exact
+2025/26 Bundesliga event/fact/value matches, zero conflicting values, and no
+2026/27 overlaps in the currently stored observations. This is candidate
+reconciliation evidence only, not a rights approval or a verified prediction
+sample. The OpenLigaDB API terms' accuracy-risk restriction requires authorized
+human review for betting-oriented use; OpenFootball's row-level provenance also
+remains to be reviewed. Do not seed an `approved` review automatically: an
+authorized human reviewer must record the six scopes and attribution/rate-limit
+implementation decision. See
+[FOOTBALL_PAIR_AUDIT_2026-12-05.md](FOOTBALL_PAIR_AUDIT_2026-12-05.md).
 
 KHL.ru and KHL Webcaster map to the same owner and no unrestricted bulk-reuse
 licence has been confirmed. They remain unapproved.
