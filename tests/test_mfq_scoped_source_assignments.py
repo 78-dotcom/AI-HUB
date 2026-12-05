@@ -68,8 +68,8 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("create or replace function public.mfq_verified_history", gate)
         self.assertIn("create or replace function public.mfq_verified_event_facts", gate)
         self.assertIn("create or replace function public.mfq_verified_score_history", gate)
-        self.assertIn("'participant_history', 'primary'", gate)
-        self.assertIn("'event_facts', 'primary'", gate)
+        self.assertIn("'participant_history','primary'", gate)
+        self.assertIn("'event_facts','primary'", gate)
         self.assertIn("'control'", gate)
 
     def test_no_source_is_promoted_or_approved_by_migration(self):
