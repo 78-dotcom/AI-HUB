@@ -246,3 +246,51 @@ No provider has been promoted to primary/control. Do not download bulk packs, ac
 4. point-in-time reproducibility (what was knowable at the prediction cutoff).
 
 A source passes only when all four are demonstrated for the specific sport/competition/field.
+
+
+## Follow-up: football and American-football feed depth (5 December 2026)
+
+### FootballAPI.net — useful historical match-level technical candidate, rights not cleared
+
+The public API documentation describes individual match statistics including player minutes, ratings, goals/assists, shots, passing, tackles, interceptions, clearances, duels, dribbles, fouls/cards and goalkeeper fields; match lineups, bench and substitutions; team statistics; and injury/suspension endpoints. A historical-statistics endpoint returns player/team statistics for completed matches by competition and date.
+
+Important constraints:
+- The provider says archive depth varies by competition and is not certified; examples do not establish coverage for a given league, season or account.
+- Field documentation is not a guarantee that every competition/match has every field; null/missing must not be interpreted as zero.
+- Historical endpoint guidance recommends building and retaining our own archive, but that is a technical instruction, not a licence grant.
+- The reviewed docs do not establish a commercial licence for Match-Factor's model training/backtesting, betting decision-support, long-term retention, or independent QC sharing; upstream collectors and correction lineage by field are also not mapped.
+
+Disposition: **technical candidate only, not approved.** Require the actual subscription schedule and written rights confirmation plus league/season/field coverage matrix, lineage, corrections and QC-sharing permission before account/key or sample access.
+
+References:
+- https://footballapi.net/docs
+- https://footballapi.net/services/football-historical-statistics-api
+
+### NFLMeta — exclude for Match-Factor's historical model corpus absent separate written permission
+
+The current commercial-use guide expressly distinguishes inference from training:
+- Paid plans permit commercial product use and selected API responses as inference-time context.
+- Standard terms do not permit model training/fine-tuning, large-scale ingestion that reconstructs its database, or creation of a competing dataset/model; those require separate written permission.
+- Its documented sources include nflverse for historical data and ESPN for live scores/schedules. These are source-specific lineages, not an independent control against nflverse or ESPN.
+- The terms do not grant rights beyond those the provider holds in third-party material.
+
+Disposition: **not a primary or control candidate for the current model-training corpus under standard terms.** Reconsider only if written permission explicitly grants the prohibited uses and source-specific rights.
+
+References:
+- https://nflmeta.org/api-docs/commercial-use
+- https://openpigskinapi.com/terms
+
+### Sportradar NFL — technically mature historical feed, official-lineage caveat remains
+
+Sportradar's NFL historical documentation states that regular season and postseason coverage reaches 2000, with preseason from 2015. Game statistics, box scores, rosters and play-by-play are accessible by historical game IDs; weekly depth charts and injury reports are also available. The provider documents that 2000–2020 seasons were sourced partly directly from the NFL, while data from 2021 onward is collected by Sportradar operators. Past-season statistics can change, and a Daily Change Log lists entities updated on past league days.
+
+This is a strong technical lead for NFL game-level history, but:
+- historical changes are not necessarily full immutable prior-value snapshots; the documented change log identifies changed entities, and the precise as-of reconstruction capability must be tested;
+- pre-2021 source lineage differs from post-2021 and must be preserved by season;
+- official NFL-source overlap means an alternative feed sharing NFL official corrections cannot automatically be called independent QC;
+- no exact Match-Factor commercial schedule was qualified in this pass.
+
+Disposition: **technical candidate only; no trial/account.** Require feed-level commercial rights, model/backtest and betting use, QC-sharing/audit retention, source lineage by season/field, and correction/as-of semantics.
+
+Reference:
+- https://developer.sportradar.com/football/docs/nfl-ig-historical-data
