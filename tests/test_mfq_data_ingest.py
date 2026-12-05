@@ -110,7 +110,7 @@ class DataIngestionTests(unittest.TestCase):
                             'https://example.org/terms', 'yes', 'yes', 'yes'])
             rights = {'approved-provider': {
                 'status': 'approved',
-                'scopes': sorted(ingest.check_source_rights.__globals__['REQUIRED_PREDICTION_SCOPES']),
+                'scopes': ['collection', 'storage', 'model_training', 'prediction_generation', 'public_output', 'commercial_use'],
                 'reviewed_at_utc': '2026-12-01T10:00:00Z',
                 'reviewed_by': 'reviewer',
                 'basis_url': 'https://example.org/terms',
