@@ -113,6 +113,14 @@ an optional `last` value up to 20. The service-role key remains server-side. It 
 back to SQLite or raw tables. The participant adapter calls only the two-argument participant RPC and independently checks the three-owner
 threshold, distinct corroborating source names, canonical keys, required
 payload shapes, and both event-date and collection-time cutoffs on every row.
+
+`ready_for_prediction` is stricter than `history_complete`: it requires the full
+20-match sample, a fresh latest match, and every normalized field in
+`MODEL_REQUIRED_STATS` for that sport on every selected row. A score-only row,
+a missing metric or a shorter research lookback cannot pass the model gate.
+The current target-match lineup, injury, confirmed-goalie, pitcher and other
+pre-event checks remain separate inputs and must also be verified before a
+market-specific engine is run.
 HTTP errors, missing credentials, malformed responses, and invalid rows stop
 the request; there is no SQLite or raw-table fallback.
 
