@@ -1,16 +1,16 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import sys
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum"
+sys.path.insert(0, str(ROOT))
 SPEC = importlib.util.spec_from_file_location("mfq_verified_backtest", ROOT / "verified_backtest.py")
 backtest = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(backtest)
 
-GATE_SPEC = importlib.util.spec_from_file_location("mfq_prediction_gate_for_backtest", ROOT / "prediction_gate.py")
-gate = importlib.util.module_from_spec(GATE_SPEC)
-GATE_SPEC.loader.exec_module(gate)
+import prediction_gate as gate
 
 
 def history(keys):
@@ -43,7 +43,7 @@ class VerifiedBacktestTests(unittest.TestCase):
     def setUp(self):
         self.calls = []
         def engine(**kwargs):
-            self.calls.append(kwargs["target_kickoff_utc"])
+            self.calls.append(kwargs)
             return {"probabilities": {"home": 0.7, "away": 0.3}}
         self.engine = engine
 
@@ -54,7 +54,8 @@ class VerifiedBacktestTests(unittest.TestCase):
             result = backtest.evaluate_verified_walk_forward(
                 [fixture(12), fixture(10, actual="away")], engine=self.engine
             )
-        self.assertEqual(self.calls, ["2026-12-10T19:00:00+00:00", "2026-12-12T19:00:00+00:00"])
+        self.assertEqual([call["target_kickoff_utc"] for call in self.calls],
+                         ["2026-12-10T19:00:00+00:00", "2026-12-12T19:00:00+00:00"])
         self.assertEqual(result["fixtures_scored"], 2)
         self.assertEqual(result["fixtures_blocked"], 0)
         self.assertAlmostEqual(result["mean_brier_score"], 0.58, places=6)
@@ -88,7 +89,8 @@ class VerifiedBacktestTests(unittest.TestCase):
             return history(keys)
         with patch.object(gate, "_load_verified_histories", side_effect=loader):
             backtest.evaluate_verified_walk_forward([fixture(10)], engine=self.engine)
-        self.assertNotIn("actual", self.calls and self.calls or [])
+        self.assertTrue(self.calls)
+        self.assertTrue(all("actual" not in call for call in self.calls))
 
     def test_rejects_bad_probabilities(self):
         def loader(sport, before, keys):
