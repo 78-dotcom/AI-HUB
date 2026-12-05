@@ -26,8 +26,6 @@ class EventTimeAssignmentReadGateTests(unittest.TestCase):
         self.assertNotIn("a.created_at_utc <= p_effective_at", self.sql)
         self.assertIn("a.valid_from_utc <= p_effective_at", self.sql)
         self.assertIn("a.valid_to_utc > p_effective_at", self.sql)
-        self.assertIn("a.valid_from_utc <= p_effective_at", self.sql)
-        self.assertIn("a.valid_to_utc > p_effective_at", self.sql)
         self.assertIn("c.closed_at_utc <= p_effective_at", self.sql)
 
     def test_both_primary_and_control_are_required_on_every_verified_read(self):
