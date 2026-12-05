@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[1] / 'research' / 'match-factor-quantum' / 'data_ingest.py'
+sys.path.insert(0, str(MODULE.parent))
 SPEC = importlib.util.spec_from_file_location('mfq_data_ingest', MODULE)
 ingest = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = ingest
@@ -63,11 +64,11 @@ class DataIngestionTests(unittest.TestCase):
     def test_csv_import_rejects_unlicensed_betting_use(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / 'events.csv'
-            headers = ['source_event_id', 'start_time_utc', 'home_name', 'away_name',
+            headers = ['source', 'source_event_id', 'start_time_utc', 'home_name', 'away_name',
                        'license_name', 'license_url', 'rights_for_betting',
                        'rights_for_storage', 'rights_for_public_commercial_use']
             self.write_csv(path, headers,
-                           ['x', '2026-12-03T19:00:00Z', 'A', 'B', 'Terms',
+                           ['provider-x', 'x', '2026-12-03T19:00:00Z', 'A', 'B', 'Terms',
                             'https://example.org/terms', 'no', 'yes', 'yes'])
             with self.assertRaises(PermissionError):
                 ingest.import_normalized_csv(path, 'NBA', Path(td) / 'db.sqlite')
@@ -84,17 +85,37 @@ class DataIngestionTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 ingest.import_normalized_csv(path, 'NBA', Path(td) / 'db.sqlite')
 
+    def test_environment_flag_cannot_bypass_structured_rights_gate(self):
+        import os
+        previous = os.environ.get('FOOTBALL_DATA_USE_APPROVED')
+        os.environ['FOOTBALL_DATA_USE_APPROVED'] = 'yes'
+        try:
+            with self.assertRaises(PermissionError):
+                ingest.sync_football('2026-12-02', 'unused.sqlite', 'dummy-token')
+        finally:
+            if previous is None:
+                os.environ.pop('FOOTBALL_DATA_USE_APPROVED', None)
+            else:
+                os.environ['FOOTBALL_DATA_USE_APPROVED'] = previous
+
     def test_csv_import_accepts_explicitly_cleared_rights_and_archives_them(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / 'events.csv'
             db = Path(td) / 'db.sqlite'
-            headers = ['source_event_id', 'start_time_utc', 'home_name', 'away_name',
+            headers = ['source', 'source_event_id', 'start_time_utc', 'home_name', 'away_name',
                        'license_name', 'license_url', 'rights_for_betting',
                        'rights_for_storage', 'rights_for_public_commercial_use']
             self.write_csv(path, headers,
-                           ['x', '2026-12-03T19:00:00Z', 'A', 'B', 'Permissive terms',
+                           ['approved-provider', 'x', '2026-12-03T19:00:00Z', 'A', 'B', 'Permissive terms',
                             'https://example.org/terms', 'yes', 'yes', 'yes'])
-            self.assertEqual(ingest.import_normalized_csv(path, 'NBA', db), 1)
+            rights = {'approved-provider': {
+                'status': 'approved',
+                'scopes': sorted(ingest.check_source_rights.__globals__['REQUIRED_PREDICTION_SCOPES']),
+                'reviewed_at_utc': '2026-12-01T10:00:00Z',
+                'reviewed_by': 'reviewer',
+                'basis_url': 'https://example.org/terms',
+            }}
+            self.assertEqual(ingest.import_normalized_csv(path, 'NBA', db, rights_registry=rights), 1)
             with sqlite3.connect(db) as con:
                 raw = con.execute('SELECT raw_json FROM events').fetchone()[0]
             self.assertIn('Permissive terms', raw)
