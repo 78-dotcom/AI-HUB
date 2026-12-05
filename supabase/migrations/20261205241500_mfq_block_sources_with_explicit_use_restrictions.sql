@@ -13,6 +13,14 @@ WITH blocked_sources AS (
         'https://github.com/Tennismylife/TML-Database'
       WHEN 'Volleyball API Free Results Feed' THEN
         'https://volleyballapi.com/terms'
+      WHEN 'LiveScores Football Results Archive' THEN
+        'https://www.livescores.com/terms/'
+      WHEN 'NBA Official Injury Report' THEN
+        'https://www.nba.com/termsofuse'
+      WHEN 'NBA.com Game Recaps' THEN
+        'https://www.nba.com/termsofuse'
+      WHEN 'NBA.com Stats' THEN
+        'https://www.nba.com/termsofuse'
     END AS evidence_url,
     CASE s.source_name
       WHEN 'football-data.co.uk Historical Results and Odds' THEN
@@ -21,12 +29,24 @@ WITH blocked_sources AS (
         'Published data terms restrict datasets to personal, educational and non-commercial research; commercial model training, validation and monetized predictions require prior express written permission. No such permission is recorded.'
       WHEN 'Volleyball API Free Results Feed' THEN
         'Published API terms permit use in apps and display to users but prohibit bulk downloads to rebuild the provider database or build a competing product. This project requires persistent history and model training; the current free plan does not clear that use.'
+      WHEN 'LiveScores Football Results Archive' THEN
+        'Published LiveScore terms restrict the platforms to domestic/private use and prohibit commercial/business reuse without a licence, data mining, robots and similar extraction. Match-Factor automated commercial collection is not permitted without a separate licence.'
+      WHEN 'NBA Official Injury Report' THEN
+        'NBA.com Terms of Use Section 9 restricts NBA Statistics to legitimate news reporting or private non-commercial use and expressly prohibits use in connection with gambling activity, commercial products and regularly updated statistical databases without express consent. This source is excluded from Match-Factor betting/model use.'
+      WHEN 'NBA.com Game Recaps' THEN
+        'NBA.com Terms of Use Sections 1 and 9 restrict public/commercial reuse and prohibit use of NBA Statistics in connection with gambling activity or commercial products without express written permission. This source is excluded from Match-Factor betting/model use.'
+      WHEN 'NBA.com Stats' THEN
+        'NBA.com Terms of Use Section 9 restricts NBA Statistics to legitimate news reporting or private non-commercial use and expressly prohibits use in connection with gambling activity, commercial products and regularly updated statistical databases without express consent.'
     END AS review_notes
   FROM mfq.research_sources s
   WHERE s.source_name IN (
     'football-data.co.uk Historical Results and Odds',
     'TennisMyLife Match Database',
-    'Volleyball API Free Results Feed'
+    'Volleyball API Free Results Feed',
+    'LiveScores Football Results Archive',
+    'NBA Official Injury Report',
+    'NBA.com Game Recaps',
+    'NBA.com Stats'
   )
 )
 INSERT INTO mfq.source_rights_reviews (
@@ -59,5 +79,9 @@ SET enabled = false,
 WHERE s.source_name IN (
   'football-data.co.uk Historical Results and Odds',
   'TennisMyLife Match Database',
-  'Volleyball API Free Results Feed'
+  'Volleyball API Free Results Feed',
+  'LiveScores Football Results Archive',
+  'NBA Official Injury Report',
+  'NBA.com Game Recaps',
+  'NBA.com Stats'
 );
