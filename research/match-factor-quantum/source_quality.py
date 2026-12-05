@@ -106,18 +106,21 @@ def validate_primary_control_provenance(
     if not 0 <= maximum_discrepancy_rate <= 1:
         raise SourceQualityError("QC maximum discrepancy rate must be between zero and one.")
 
-    try:
-        sample = int(row["qc_sample_size"])
-        matched = int(row["qc_match_count"])
-        discrepancies = int(row["qc_discrepancy_count"])
-    except (TypeError, ValueError) as exc:
-        raise SourceQualityError("QC audit counts must be integers.") from exc
+    count_fields = (
+        "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
+        "qc_unresolved_material_discrepancies",
+    )
+    if any(
+        isinstance(row[field], bool) or not isinstance(row[field], int)
+        for field in count_fields
+    ):
+        raise SourceQualityError("QC audit counts must be integers.")
+    sample = row["qc_sample_size"]
+    matched = row["qc_match_count"]
+    discrepancies = row["qc_discrepancy_count"]
+    unresolved = row["qc_unresolved_material_discrepancies"]
     if sample <= 0 or matched < 0 or discrepancies < 0:
         raise SourceQualityError("QC audit counts are outside their valid range.")
-    try:
-        unresolved = int(row["qc_unresolved_material_discrepancies"])
-    except (TypeError, ValueError) as exc:
-        raise SourceQualityError("QC unresolved-discrepancy count must be an integer.") from exc
     if unresolved < 0:
         raise SourceQualityError("QC unresolved-discrepancy count cannot be negative.")
     if matched + discrepancies != sample:
