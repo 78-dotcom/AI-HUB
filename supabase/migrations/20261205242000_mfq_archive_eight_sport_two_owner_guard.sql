@@ -182,7 +182,7 @@ BEGIN
         RAISE EXCEPTION 'unsupported archive action' USING ERRCODE = '22023';
     END IF;
 END;
-$function$
+$function$;
 
 
 
