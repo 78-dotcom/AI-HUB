@@ -73,8 +73,9 @@ def build_verified_participant_histories(
     entity_keys: Iterable[str],
     *,
     n: int = 20,
+    as_of_utc: str | None = None,
 ) -> dict[str, Any]:
-    """Build a separate last-N history for each canonical participant key."""
+    """Build separate last-N histories and optionally recheck QC at prediction time."""
     sport = sport.upper().strip()
     if sport not in SUPPORTED_SPORTS:
         raise ValueError(f"Unsupported Match-Factor sport: {sport}")
@@ -97,7 +98,7 @@ def build_verified_participant_histories(
             "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
             "control_rights_approved", "qc_audit_id", "qc_status", "qc_checked_at_utc",
             "qc_expires_at_utc", "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count",
-            "qc_discrepancy_count",
+            "qc_discrepancy_count", "qc_unresolved_material_discrepancies",
         }
         missing = required_fields - set(row)
         if missing:
@@ -115,7 +116,7 @@ def build_verified_participant_histories(
         if not entity_key or not event_key:
             raise VerifiedHistoryError("Canonical event/entity keys are mandatory.")
         try:
-            _load_verified_data_adapter()._validate_primary_control(row)
+            _load_verified_data_adapter()._validate_primary_control(row, as_of_utc=as_of_utc)
         except Exception as exc:
             raise VerifiedHistoryError(
                 "History row lacks rights-cleared primary provenance or valid independent QC."
@@ -250,4 +251,6 @@ def load_verified_participant_histories(
         raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
     adapter = _load_verified_data_adapter()
     rows = adapter.load_verified_history(sport, before_date, entity_keys=selected_keys, as_of_utc=as_of_utc)
-    return build_verified_participant_histories(rows, sport, before_date, selected_keys, n=n)
+    return build_verified_participant_histories(
+        rows, sport, before_date, selected_keys, n=n, as_of_utc=as_of_utc
+    )
