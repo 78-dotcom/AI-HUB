@@ -95,6 +95,16 @@ class PrimaryControlQualityTests(unittest.TestCase):
                 with self.assertRaisesRegex(quality.SourceQualityError, "must be integers"):
                     quality.validate_primary_control_provenance(valid_row(**{field: value}))
 
+    def test_qc_audit_availability_timestamp_is_database_stamped(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        migration = (
+            repo_root / "supabase" / "migrations"
+            / "20261205243000_mfq_primary_control_source_qc_gate.sql"
+        ).read_text(encoding="utf-8")
+        self.assertIn("v_recorded_at := clock_timestamp();", migration)
+        self.assertIn("NEW.checked_at_utc := v_recorded_at;", migration)
+        self.assertIn("NEW.created_at_utc := v_recorded_at;", migration)
+
     def test_sql_readers_revalidate_current_upstream_owner_bindings(self):
         repo_root = Path(__file__).resolve().parents[1]
         migration = (
