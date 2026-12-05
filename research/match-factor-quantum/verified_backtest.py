@@ -97,7 +97,7 @@ def evaluate_verified_walk_forward(
     Each fixture requires a canonical event_id, sport, market, kickoff_utc,
     canonical_event_key and participant entity_keys. Target facts are read
     before kickoff; the final_result label is independently loaded from the
-    same rights-filtered Supabase view at/after kickoff, strictly after the
+    same rights-filtered Supabase view strictly after kickoff and after the
     prediction engine has completed. Actual results never enter the engine.
     """
     ordered = list(fixtures)
@@ -216,6 +216,6 @@ def evaluate_verified_walk_forward(
         "accuracy": sum(row["predicted"] == row["actual"] for row in scored) / count if count else None,
         "predictions": scored,
         "blocked": blocked,
-        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; rights-filtered two-owner target facts observed before kickoff; prediction engine completes before final_result labels are fetched from the same rights-filtered view at/after kickoff; actual outcome never enters engine execution; blocked fixtures excluded from accuracy and retained in coverage.",
+        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; rights-filtered two-owner target facts observed before kickoff; prediction engine completes before final_result labels are fetched from the same rights-filtered view strictly after kickoff; actual outcome never enters engine execution; blocked fixtures excluded from accuracy and retained in coverage.",
         "limitations": "No ROI, EV or closing-line value is reported because archived bookmaker prices and settlement rules are not part of this verified walk-forward input.",
     }
