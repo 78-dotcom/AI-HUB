@@ -155,7 +155,7 @@ def sync_season(
     *,
     rights_registry: dict[str, dict[str, Any]] | None = None,
 ) -> int:
-    eligible, reason, _ = check_source_rights(SOURCE, rights_registry)
+    eligible, reason, _ = check_source_rights(SOURCE, 'primary', rights_registry)
     if not eligible:
         raise PermissionError(f'OpenLigaDB ingestion is blocked by the structured source-rights gate: {reason}')
     shortcut = league_shortcut.strip().lower()
