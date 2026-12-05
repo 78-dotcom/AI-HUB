@@ -172,3 +172,77 @@ References:
 - No source approved as primary or control.
 - No Supabase migration, production ingest, deployment or merge.
 - PR #52 remains Draft and unmerged.
+
+
+## Follow-up: match-level data and rights gate (5 December 2026)
+
+### VolleyballAPI — technically strong, legally not qualified
+
+Public coverage and endpoint documentation materially improve the technical assessment:
+- The player-match endpoint exposes per-player points, break points, serve, reception, attack and block from the official match sheet. Archive/Complete plans advertise access to every season since 2001.
+- The public coverage dashboard reports 525,603 indoor/beach matches across 16,986 competitions, with 13.4 million rallies across 84,117 matches since 2019. Player figures and rally coverage are materially sparser than the overall match index and must be tested by league and season.
+- This could support the volleyball last-20-match feature set for selected leagues, but the aggregate database totals do not establish that any particular participant has 20 complete, stat-rich matches.
+
+Rights gate:
+- Terms (last updated 10 Oct 2026) permit use in one's own work/apps/sites and display to own users, but prohibit bulk downloading to rebuild the provider database and building a competing product.
+- The terms do not expressly grant the specific rights Match-Factor requires for bulk historical corpus construction, model training/backtesting, betting decision-support, independent QC sharing and audit retention.
+- No field-level upstream collector/official-scorer map or correction/revision history has been established.
+- Disposition: **not approved for primary or control; do not download/archive bulk data or create an account.** Seek written clarification and a narrowly scoped lawful sample only if the user later authorizes provider contact/account creation.
+
+References:
+- https://volleyballapi.com/coverage
+- https://volleyballapi.com/documentation/match-players
+- https://volleyballapi.com/terms
+
+### Live Tennis API — strong historical depth, commercial contract unresolved
+
+Technical findings:
+- The public coverage index lists completed-match records from 1 Jan 2023 to 13 Nov 2026 across ATP, WTA, Challenger, WTA 125, ITF men/women and doubles. It explicitly warns that match counts do not measure point-data coverage.
+- The API reference describes historical point-by-point tapes from Jan 2023 and a reconstructed 2013–2022 archive; plans differ by individual reads vs bulk archive access. Reconstructed rows must remain distinct from observed live rows because reconstructed rows have no original event timestamp.
+- Its academic dataset (173,571 completed matches in the published snapshot, 98.2% with point-level score sequence) is explicitly free for non-commercial academic research only. It is not usable for this commercial project under that grant.
+- Public API pages direct commercial users to confirm field/date-range and commercial-use requirements with the provider before selecting a paid plan. No sufficiently explicit public commercial licence was found for Match-Factor's internal bulk retention, model training/backtesting, betting decision-support, independent QC sharing and audit retention.
+
+Disposition: **advance as a high-priority tennis technical candidate, but not approved and no academic dataset may be used.** Before any account/key or paid plan, require written commercial schedule, source/collector and correction lineage by tour/field, retention rights, QC-sharing permission, and observed-vs-reconstructed semantics. Do not treat reconstructed historical tapes as point-in-time pre-match evidence.
+
+References:
+- https://livetennisapi.com/tennis-api-coverage
+- https://docs.livetennisapi.com/reference.html
+- https://livetennisapi.com/data/academic
+- https://livetennisapi.com/tennis-live-data-api
+
+### SportsDataIO — remains the leading North American match-level primary candidate, with a decisive PIT limitation
+
+- Its public commercial licensing FAQ explicitly says a commercial agreement can permit ingestion/storage and use in statistical/ML models, projections, ratings and derived analytics; betting analytics/decision-support must be specified in the exact use case/feed schedule. Pricing is quote-based.
+- Historical coverage is not retroactively reconstructed: the archive is what the provider captured live. It retains the latest corrected version, not prior revisions, correction trails or arbitrary as-of snapshots. League-driven stat corrections can occur after a game is closed.
+- Historical injury status is only a game-start snapshot; between-game practice/status changes are not preserved. Depth charts are current-state only.
+- Consequently, SportsDataIO may support final-stat last-20 match features, but its archive alone cannot support leakage-safe reconstruction of all pre-match injury/lineup/depth information for old matches. Those features need our own prospective timestamped snapshots or a separately qualified historical source.
+- Its final stats follow league scorer decisions and league revisions. A second vendor that also adopts the same final league corrections is not independent QC for those corrected fields merely because the vendor brand differs.
+
+Disposition: **keep as first commercial lead for NHL/NBA/NFL/MLB, not approved.** Contract must explicitly cover model/backtest and betting decision-support, internal retention, derived commercial outputs, QC comparison/audit retention and post-termination handling. Require feed-by-feed lineage, correction metadata, exact historical field coverage and a prospective snapshot plan. No sales contact or account was initiated.
+
+References:
+- https://sportsdata.io/help/data-rights-and-licensing-questions
+- https://sportsdata.io/help/historical-data-integration-guide
+- https://sportsdata.io/help/stat-corrections-faq
+- https://sportsdata.io/pricing
+
+### Updated decision matrix
+
+| Direction | Technical lead at this stage | Main blocker | Status |
+|---|---|---|---|
+| NHL / NBA / NFL / MLB | SportsDataIO; compare with Sportradar only after field-level lineage | Commercial schedule + archive has no historical PIT revisions; official final corrections may converge | Candidate only |
+| KHL | Goalserve / SportStatsAPI / Statorium remain under comparison | rights and field-level upstream lineage unresolved; SportStatsAPI public KHL depth conflicts across pages | Candidate only |
+| Major football | Continue league-by-league vendor qualification | Need match-level player stats, historical lineup/injury snapshots and exact rights | Open |
+| Tennis | Live Tennis API; Sportradar tier schedule; TennisData.App | Live Tennis commercial rights/source lineage unresolved; academic dataset is non-commercial; coverage varies by match | Candidate only |
+| Volleyball | VolleyballAPI | bulk database reconstruction/competing-product restriction; no express Match-Factor model/QC grant | Not approved |
+| NCAA football | CollegeFootballData | rights-capable public terms, but upstream lineage/PIT and separate QC raw-data sharing unresolved | Candidate only |
+
+### Operational rule reinforced
+
+No provider has been promoted to primary/control. Do not download bulk packs, activate free academic/non-commercial grants, create accounts or API keys, start trials, pay, contact vendors, import data, or alter Supabase until explicitly authorized. Public documentation research only. For every candidate, preserve a strict separation between:
+1. technical coverage (what fields and how many matches exist);
+2. contractual rights (what Match-Factor may store, train, commercialize and share for QC);
+3. lineage (who first collected each field and who can correct it);
+4. point-in-time reproducibility (what was knowable at the prediction cutoff).
+
+A source passes only when all four are demonstrated for the specific sport/competition/field.
