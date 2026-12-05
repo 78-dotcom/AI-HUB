@@ -83,6 +83,24 @@ async def verify_tavily_connection():
 
 
 @app.on_event("startup")
+async def run_one_shot_mfq_tavily_discovery():
+    """Run one explicitly enabled eight-direction discovery batch at startup."""
+    if os.getenv("MFQ_TAVILY_DISCOVERY_AUTORUN", "").strip() != "1":
+        return
+    from web.tavily_search_api import run_match_factor_discovery
+    try:
+        result = await run_match_factor_discovery()
+        logger.info("[mfq-tavily-discovery] one-shot batch finished: %s", result.get("totals", {}))
+        for item in result.get("directions", []):
+            logger.info("[mfq-tavily-discovery] %s: %s", item.get("direction"), {
+                "found": item.get("found", 0), "inserted": item.get("inserted", 0),
+                "duplicates": item.get("duplicates", 0), "status": item.get("status"),
+            })
+    except Exception as exc:
+        logger.error("[mfq-tavily-discovery] one-shot batch failed: %s", type(exc).__name__)
+
+
+@app.on_event("startup")
 async def verify_supabase_bridge():
     if not _bridge_configured():
         logger.warning("Supabase account database bridge is not configured")
