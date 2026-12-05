@@ -145,6 +145,13 @@ class VerifiedBacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match"):
             self.evaluate([fixture(10)], settlement_loader=lambda sport, event, kickoff: {"actual": "draw"})
 
+    def test_settlement_timestamp_must_be_strictly_after_kickoff(self):
+        kickoff = "2026-12-10T19:00:00Z"
+        self.assertTrue(backtest._strictly_after("2026-12-10T19:00:01Z", kickoff))
+        self.assertFalse(backtest._strictly_after("2026-12-10T19:00:00Z", kickoff))
+        self.assertFalse(backtest._strictly_after("2026-12-10T18:59:59Z", kickoff))
+        self.assertFalse(backtest._strictly_after("2026-12-10T19:00:01", kickoff))
+
     def test_requires_canonical_event_key(self):
         item = fixture(10)
         item["canonical_event_key"] = ""
