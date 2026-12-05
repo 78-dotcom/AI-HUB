@@ -1,0 +1,89 @@
+# SportsDataIO provider qualification — 2026-12-05
+
+## Executive result
+
+**SportsDataIO is promoted to a high-priority commercial primary-source candidate for a coverage pilot across the eight Match-Factor directions. It is not approved, connected, or admitted to verified data.**
+
+This is a material update to the earlier source-pair audits: the current SportsDataIO competition directory lists named competitions across all eight directions, including KHL, ATP/WTA/ATP Challenger, NCAA Football, and multiple volleyball leagues. Its commercial licensing FAQ explicitly says that negotiated commercial licences can cover storage, statistical/ML models, derived analytics, and betting-related modelling/decision-support. Those are unusually close to Match-Factor's required use cases.
+
+However, neither a competition-directory entry nor a generic licensing FAQ proves that the exact feed has the needed depth, upstream independence, event-level provenance, historical retention rights, or all contractual rights. No rights decision is made here.
+
+## Public evidence
+
+1. **Competition breadth.** SportsDataIO's current competition directory advertises 75 sports and 1,753 competitions. It lists NFL, NCAA Football, MLB, NBA, NHL, KHL, major European football competitions, ATP Tour, WTA Tour, Grand Slam, ATP Challenger Tour, WTA 125, and numerous national/international volleyball competitions:
+   - https://sportsdata.io/developers/competition-coverage
+
+2. **Commercial product split.** The developer guide distinguishes:
+   - League API: commercial, deep sport-specific feeds; sales-enabled contract; described as including in-game data, play-by-play, injuries, lineups, odds and player news where supported.
+   - Global Sports API: broad coverage across 100+ sports, but top-line schedules and scores rather than the deep statistics/odds/play-by-play of League API.
+   - Discovery Lab: real data delayed by one day, explicitly personal/non-commercial, and therefore not eligible for Match-Factor's public/commercial pipeline.
+   - Scrambled free trial: data is synthetic/scrambled and must not be used for model analysis, backtesting or display.
+   - https://sportsdata.io/developers
+   - https://sportsdata.io/developers/apis
+
+3. **Commercial use rights.** SportsDataIO's current licensing FAQ states that commercial agreements may permit ingestion, caching and storage; statistical and machine-learning model inputs; projections, ratings and derived analytics; and betting analytics/modeling/decision-support. The exact feeds and use case must be in the agreement. Attribution is standard. Raw feed resale/standalone redistribution is not permitted. Post-termination retention is determined by the individual agreement.
+   - https://sportsdata.io/help/data-rights-and-licensing-questions
+
+4. **Coverage caveat.** SportsDataIO itself says competition breadth does not mean equal data depth. The directory is a discovery index, not proof that every listed competition has player statistics, lineups, injuries, live play-by-play, odds, or historical point-in-time snapshots. League API and Global Sports API entitlements must be checked separately for each competition and field group.
+
+## Match-Factor coverage matrix — public directory evidence only
+
+| Direction | Named competition examples in directory | Current assessment |
+|---|---|---|
+| NHL | NHL | High-priority feed-depth and provenance qualification |
+| NBA | NBA | High-priority feed-depth and provenance qualification |
+| KHL | KHL | High-priority qualification; do not assume NHL-like field depth |
+| Major football | Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie, UEFA competitions and others | High-priority competition-by-competition qualification |
+| Tennis | ATP Tour, WTA Tour, Grand Slam, ATP Challenger Tour, WTA 125, Davis Cup/BJK Cup events | High-priority qualification; ITF coverage is not established by the reviewed directory |
+| American football | NFL, NCAA Football | High-priority feed-depth and historical coverage qualification |
+| Volleyball | CEV Champions League, FIVB events, multiple national leagues and cups | High-priority competition-by-competition qualification |
+| MLB | MLB | High-priority feed-depth and historical coverage qualification |
+
+The directory establishes that these competitions are listed, not that every required Match-Factor field is available. The next qualification unit is **competition × feed category × time coverage**, not sport name alone.
+
+## Upstream ownership and independence
+
+The public pages reviewed do not disclose the field-level upstream owner or collection method for each SportsDataIO feed. Its commercial rights FAQ is promising, but does not establish whether a given fact is:
+- collected directly by SportsDataIO staff/contractors;
+- licensed from a league or official data partner;
+- supplied by another data vendor;
+- relayed from a common upstream also used by the proposed control source.
+
+Therefore SportsDataIO may be evaluated as a primary vendor, but an independent QC control cannot be selected until the relevant feed's upstream chain is documented. Separate vendor brands are not evidence of independence.
+
+## Required written answers before any source approval
+
+Request a feed-by-feed response for all requested competitions and fields:
+
+1. Legal contracting entity and the exact product/API (League API vs Global Sports API).
+2. Field-level provenance: original collector, upstream owner, upstream vendor, subcontractors and any official league/rights-holder relationship.
+3. Whether data is directly observed/collected or licensed/relayed; identify shared upstreams with named likely control providers.
+4. Exact coverage by competition, season and field: fixtures, final results, lineups, player availability/injuries, player/team stats, play-by-play, goalie/starting-lineup confirmation, odds and timestamps/revisions.
+5. Update cadence, correction history, point-in-time/historical snapshots, stable event/player identifiers and event status semantics.
+6. Express permission for internal storage, retention, historical backtesting, feature engineering, model training, prediction generation, betting analytics/decision support, and publication/monetization of derived outputs.
+7. Raw-data retention and deletion obligations during and after termination; whether previously delivered raw and derived data may be retained after contract end.
+8. Rights and permission to use a separately licensed control feed for QC comparison, store discrepancy metadata and retain audit evidence.
+9. Attribution wording, territory, sublicensing constraints, API rate limits, SLA, support, and any restrictions on odds or bookmaker-derived feeds.
+10. A sample payload and data dictionary for each feed before technical integration.
+
+## Recommended next step
+
+Prepare a no-commitment coverage and rights specification for SportsDataIO sales/support, requesting written answers and a quote only after the requested feeds are enumerated. Do not start a subscription, import real data, or set a source role to `primary` until an authorized human reviews the exact order form and provenance schedule.
+
+## KHL alternative — Statorium
+
+Statorium publicly lists a KHL API with fixtures/results, player and goalie statistics (goalie stats on request), team/player game stats, lineups, period scores and live updates:
+- https://statorium.com/ice-hockey-api/khl-api
+
+Its public terms identify JB SOFT LLC as operator, license purchased data to one domain/mobile app unless otherwise agreed, and prohibit resale/redistribution without approval:
+- https://statorium.com/terms-of-use
+
+The reviewed public terms do not expressly grant Match-Factor's full model-training, betting-prediction, derived-commercial-output and post-termination retention scope. Statorium remains a potentially useful independent-collection KHL candidate, but is not approved and must not be purchased/imported until the exact rights are confirmed in writing.
+
+## Decision log
+
+- SportsDataIO: **high-priority primary-source candidate; rights-capable in principle; feed-level provenance and exact feed entitlements unresolved.**
+- Discovery Lab: **exclude from commercial/public Match-Factor use**; personal/non-commercial and next-day delayed.
+- Scrambled trial: **integration-shape testing only**, never model analysis/backtest.
+- Statorium KHL: **independent-collection candidate; exact commercial/model-use rights unresolved.**
+- No provider contacted, no account/key/trial/subscription opened, no data imported, no source approved, and no live database changes made.
