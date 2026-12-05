@@ -48,6 +48,11 @@ access are required for hardware execution; no hardware job runs by default.
 
 ## Data licensing guardrails
 
+See [SOURCE_RIGHTS.md](SOURCE_RIGHTS.md) for the structured, source-by-source
+rights review, six mandatory prediction scopes, append-only evidence log and
+offline audit registry format. No source is eligible merely because it is
+public or marked enabled.
+
 Free endpoint access is not a data license. NBA.com statistics must not be
 used for gambling-related analysis under NBA.com Terms of Use Section 9.
 Automated NHL collection is disabled until written permission is obtained.
@@ -102,8 +107,8 @@ the decision is NO BET.
 server-only `public.mfq_verified_history` RPC. Final-score-only rows use a
 separate `public.mfq_verified_score_history` RPC and are never substituted for
 participant statistics.
-These RPC changes are defined in pending feature-branch migrations and are not
-yet applied to the live Supabase project. Live Supabase still has the legacy
+These RPC changes and the structured source-rights gate are defined in pending
+feature-branch migrations and are not yet applied to the live Supabase project. Live Supabase still has the legacy
 three-argument score-only `public.mfq_verified_history` function. Do not deploy
 the updated participant adapter until the migrations run: they drop the legacy
 overload before creating the two-argument participant RPC, then create the
