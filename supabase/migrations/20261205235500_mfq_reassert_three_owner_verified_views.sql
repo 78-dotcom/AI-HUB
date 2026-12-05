@@ -1,5 +1,5 @@
--- Restore Match-Factor's mandatory two-independent-owner corroboration gate.
--- Two-source OpenLigaDB/OpenFootball matches must no longer appear as verified.
+-- Reassert Match-Factor's current two-independent-owner corroboration gate.
+-- Two genuinely independent upstream owners are sufficient; aliases and mirrors count once.
 
 CREATE OR REPLACE VIEW mfq.verified_research_facts
 WITH (security_invoker = true)
