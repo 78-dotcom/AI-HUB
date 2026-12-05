@@ -23,6 +23,7 @@ REQUIRED_PREDICTION_SCOPES = frozenset({
     "public_output",
     "commercial_use",
 })
+ALLOWED_RIGHTS_SCOPES = REQUIRED_PREDICTION_SCOPES | {"redistribution"}
 REQUIRED_COLUMNS = {
     "event_key", "fact_key", "fact_value", "source_name",
     "source_url", "retrieved_at_utc",
@@ -61,6 +62,9 @@ def check_source_rights(
     if not isinstance(scopes, list) or any(not isinstance(scope, str) for scope in scopes):
         raise ValueError(f"Rights scopes must be a list of strings for {source_name}")
     normalized_scopes = sorted(set(scope.strip() for scope in scopes if scope.strip()))
+    unknown_scopes = set(normalized_scopes) - ALLOWED_RIGHTS_SCOPES
+    if unknown_scopes:
+        raise ValueError(f"Unknown source-rights scopes for {source_name}: {sorted(unknown_scopes)}")
     if status != "approved":
         return False, f"Rights status is {status or 'missing'}, not approved.", normalized_scopes
     required = ("reviewed_at_utc", "reviewed_by", "basis_url")
