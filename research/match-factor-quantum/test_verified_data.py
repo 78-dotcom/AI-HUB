@@ -63,17 +63,48 @@ class VerifiedDataTests(unittest.TestCase):
 
     def test_filters_rpc_to_requested_canonical_entities(self):
         seen = {}
+        payload = [
+            valid_row(canonical_entity_key="NBA:TEAM:A"),
+            valid_row(canonical_entity_key="NBA:TEAM:B"),
+            valid_row(canonical_entity_key="NBA:TEAM:C"),
+        ]
         def fake_open(request, timeout):
             seen["body"] = json.loads(request.data.decode("utf-8"))
-            return Response([])
+            seen["url"] = request.full_url
+            return Response(payload)
         with patch.object(verified_data.urllib.request, "urlopen", fake_open):
             rows = verified_data.load_verified_history(
                 "NBA", "2026-12-03", entity_keys=["NBA:TEAM:A", "NBA:TEAM:B"]
             )
-        self.assertEqual(rows, [])
+        self.assertEqual(
+            {row["canonical_entity_key"] for row in rows},
+            {"NBA:TEAM:A", "NBA:TEAM:B"},
+        )
+        self.assertIn("/rpc/mfq_verified_history", seen["url"])
         self.assertEqual(seen["body"], {
             "p_sport": "NBA", "p_before_date": "2026-12-03",
-            "p_entity_keys": ["NBA:TEAM:A", "NBA:TEAM:B"],
+        })
+
+    def test_score_history_uses_a_distinct_rpc_and_server_entity_filter(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return Response([valid_row(
+                sport="FOOTBALL",
+                competition="Bundesliga",
+                canonical_entity_key="FOOTBALL:TEAM:A",
+            )])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_score_history(
+                "FOOTBALL", "2026-12-03", entity_keys=["FOOTBALL:TEAM:A"]
+            )
+        self.assertEqual(len(rows), 1)
+        self.assertIn("/rpc/mfq_verified_score_history", seen["url"])
+        self.assertEqual(seen["body"], {
+            "p_sport": "FOOTBALL",
+            "p_before_date": "2026-12-03",
+            "p_entity_keys": ["FOOTBALL:TEAM:A"],
         })
 
     def test_rejects_empty_or_oversized_entity_filter(self):
