@@ -91,7 +91,9 @@ send a meaningful User-Agent, and keep live polling to at most one request every
 currently states 60 requests/minute/IP, but that ceiling is not a target rate.
 OpenLigaDB says results are user-entered, not imported from third-party
 databases, with no editorial review, no accuracy warranty and no public
-immutable change history. Our importer stores raw payloads and capture timestamps, does not fetch logos,
+immutable change history. Its API terms also warn against using the feed where
+an incorrect entry could cause harm; applying that clause to betting-related
+analysis requires explicit human review, so this source remains unapproved. Our importer stores raw payloads and capture timestamps, does not fetch logos,
 now sends a contact-bearing User-Agent and retries 429/5xx responses with
 exponential backoff. It remains a one-off historical-season importer, not a
 scheduled live poll. Any future recurring/incremental sync must use
