@@ -70,8 +70,10 @@ not cover the planned Match-Factor use:
   current persistent-history/model-training pipeline.
 
 These sources are disabled and their restricted decisions are recorded in the
-append-only review log when the pending migration chain is applied. They remain
-audit/reference only.
+append-only review log when the pending migration chain is applied. The reviewer
+field explicitly marks these as conservative AI-assisted triage with human
+sign-off pending; they are precautionary blocks, not a legal opinion. They remain
+audit/reference only until an authorized reviewer resolves the restrictions.
 
 **OpenFootball is not yet approved merely because its repository advertises
 CC0-1.0.** The repository describes generated JSON as built from upstream
