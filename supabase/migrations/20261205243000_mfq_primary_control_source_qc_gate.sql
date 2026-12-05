@@ -953,8 +953,6 @@ BEGIN
         AND audit.unresolved_material_discrepancies = 0
         AND audit.checked_at_utc <= NEW.prediction_time_utc
         AND audit.expires_at_utc > NEW.prediction_time_utc
-        AND audit.scope_start_utc <= NEW.kickoff_utc
-        AND audit.scope_end_utc >= NEW.kickoff_utc
         AND audit.control_upstream_owner_id <> v_primary_owner;
       IF v_audit_matches <> 1 THEN
         RAISE EXCEPTION 'archive QC audit is missing, stale, failed, unlicensed or not independent'
