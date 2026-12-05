@@ -121,3 +121,8 @@ Additional checks narrowed the candidates further: Retrosheet is a commercially 
 ## Live two-owner gate status — 2026-12-05
 
 A direct `pg_get_viewdef` audit of live Supabase confirms that all three current verified views still require `count(DISTINCT upstream_owner_id) >= 3` (including the score-history join). The feature branch contains the corrected two-owner definitions, but the pending rights migration chain has not been applied. Do not lower the live threshold in isolation: the live `source_rights_reviews` table and `prediction_eligible_sources` view do not yet exist, so doing so would re-admit sources that the rights audit has restricted. Apply the reconciled migration chain only as a coordinated, reviewed schema change; no live schema change was made in this pass.
+
+
+## Additional restricted sources — 2026-12-05
+
+The pending structured-rights migration now also records restricted decisions and disables Flashscore/Livesport and UEFA.com. Their official terms prohibit the planned commercial/automated database and model-training use. Flashscore remains a discovery-only lead source, not a persistent data input; UEFA.com remains reference-only unless written permission is obtained. The migration is still pending and no live rows were changed.
