@@ -1,12 +1,25 @@
 -- Preserve every provider response as an immutable snapshot.
 -- Repeated identical payloads are deduplicated by the unique snapshot key;
 -- changed payloads create a new row instead of overwriting history.
+-- Idempotent because an earlier migration may already have installed the
+-- snapshot uniqueness constraint on a live database.
 alter table mfq.openligadb_match_staging
   drop constraint if exists openligadb_match_staging_source_id_source_event_id_key;
 
-alter table mfq.openligadb_match_staging
-  add constraint openligadb_match_staging_source_snapshot_unique
-  unique (source_id, source_event_id, payload_sha256);
+do $migration$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'mfq.openligadb_match_staging'::regclass
+      and conname = 'openligadb_match_staging_source_snapshot_unique'
+  ) then
+    alter table mfq.openligadb_match_staging
+      add constraint openligadb_match_staging_source_snapshot_unique
+      unique (source_id, source_event_id, payload_sha256);
+  end if;
+end;
+$migration$;
 
 create or replace function mfq.reject_openligadb_staging_mutation()
 returns trigger
