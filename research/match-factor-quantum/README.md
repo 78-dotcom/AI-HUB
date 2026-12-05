@@ -101,7 +101,13 @@ the decision is NO BET.
 `mfq.verified_entity_match_history`, accessed through the two-argument
 server-only `public.mfq_verified_history` RPC. Final-score-only rows use a
 separate `public.mfq_verified_score_history` RPC and are never substituted for
-participant statistics. Both RPCs use `SECURITY INVOKER`, an empty `search_path`, an explicit
+participant statistics.
+These RPC changes are defined in pending feature-branch migrations and are not
+yet applied to the live Supabase project. Live Supabase still has the legacy
+three-argument score-only `public.mfq_verified_history` function. Do not deploy
+the updated participant adapter until the migrations run: they drop the legacy
+overload before creating the two-argument participant RPC, then create the
+distinct score-only RPC. Both RPCs use `SECURITY INVOKER`, an empty `search_path`, an explicit
 `current_user = service_role` guard, and EXECUTE granted only to `service_role`;
 it does not bypass row-level security or expose the private `mfq` schema. `verified_history.py` builds a separate
 last-20 sample for each requested canonical participant key from those verified
