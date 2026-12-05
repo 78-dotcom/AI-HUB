@@ -105,9 +105,10 @@ async function authorize(req: Request): Promise<boolean> {
 
 
 function verifyArchiveSources(rawSources: unknown, predictionTime: number) {
-  if (!Array.isArray(rawSources) || rawSources.length < 2 || rawSources.length > 20) {
-    throw new Error("data_sources must contain between two and twenty sources");
+  if (!Array.isArray(rawSources) || rawSources.length < 1 || rawSources.length > 20) {
+    throw new Error("data_sources must contain between one and twenty primary feature sources");
   }
+  const seenAuditIds = new Set<string>();
   const normalized = rawSources.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
     const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36);
@@ -117,13 +118,36 @@ function verifyArchiveSources(rawSources: unknown, predictionTime: number) {
     if (captured > predictionTime) throw new Error("source snapshot cannot be later than prediction_time_utc");
     const url = requiredString(raw.url, `data_sources[${index}].url`, 1000);
     if (new URL(url).protocol !== "https:") throw new Error("data source URLs must use HTTPS");
-    return { source_id: sourceId, name, captured_at_utc: new Date(captured).toISOString(), url };
+    if (!Array.isArray(raw.qc_audits) || raw.qc_audits.length < 1 || raw.qc_audits.length > 20) {
+      throw new Error(`data_sources[${index}].qc_audits must contain one to twenty audit references`);
+    }
+    const qcAudits = raw.qc_audits.map((audit, auditIndex) => {
+      if (!isRecord(audit)) throw new Error(`data_sources[${index}].qc_audits[${auditIndex}] must be an object`);
+      const auditId = requiredString(audit.audit_id, `data_sources[${index}].qc_audits[${auditIndex}].audit_id`, 36);
+      if (!UUID_RE.test(auditId)) throw new Error("QC audit IDs must be UUIDs");
+      if (seenAuditIds.has(auditId.toLowerCase())) throw new Error("QC audit IDs must be unique across the archive payload");
+      seenAuditIds.add(auditId.toLowerCase());
+      return {
+        audit_id: auditId,
+        competition: requiredString(audit.competition, "QC competition", 160),
+        field_group: requiredString(audit.field_group, "QC field_group", 120),
+        policy_version: requiredString(audit.policy_version, "QC policy_version", 80),
+      };
+    });
+    return {
+      source_id: sourceId,
+      name,
+      captured_at_utc: new Date(captured).toISOString(),
+      url,
+      qc_audits: qcAudits,
+    };
   });
   const ids = normalized.map(source => source.source_id);
-  if (new Set(ids).size !== ids.length) throw new Error("data_sources must contain unique source IDs");
+  if (new Set(ids).size !== ids.length) throw new Error("data_sources must contain unique primary source IDs");
 
   // This compatibility flag is server-generated, never trusted from the client.
-  // The database trigger resolves each source ID against rights approvals and owner groups.
+  // The database trigger rechecks primary rights, source role, control independence,
+  // QC audit status, audit scope and point-in-time validity before persistence.
   return normalized.map(source => ({ ...source, rights_verified: true }));
 }
 
