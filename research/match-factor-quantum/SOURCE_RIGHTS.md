@@ -118,6 +118,17 @@ live Supabase. Until it is applied and every required source receives an
 individual, evidence-backed review, the live database is not rights-gated by
 this new mechanism and the prediction pipeline remains blocked.
 
+## Ingestion enforcement
+
+The local ingestion paths also fail closed. Normalized CSV imports require an
+exact source name and a separate approved rights-registry record; self-declared
+CSV flags such as `rights_for_betting=yes` are not sufficient. The
+football-data.org adapter and OpenLigaDB season importer check the same
+six-scope approval before making a network request or persisting data. The old
+`FOOTBALL_DATA_USE_APPROVED` environment flag no longer grants access and
+cannot bypass the registry. NHL automated collection remains hard-disabled
+pending written permission.
+
 ## Offline audit registry
 
 The offline `source_audit.py` command requires a separate rights JSON file in
