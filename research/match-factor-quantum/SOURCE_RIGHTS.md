@@ -76,6 +76,28 @@ and KHL Webcaster map to the same owner and no unrestricted bulk-reuse licence
 has been confirmed. These sources therefore remain unapproved until their
 specific use scopes are reviewed.
 
+## Rights-review queue by sport
+
+The live source registry currently maps 21 source records to 15 upstream-owner
+groups. These mappings are not rights approvals. The first review queue is:
+
+| Direction | Mapped source groups | Current blocker |
+|---|---|---|
+| Football | OpenFootball; OpenLigaDB | OpenFootball's CC0 declaration needs upstream Football.TXT provenance review; OpenLigaDB needs ODbL attribution/share-alike and API fair-use implementation review. |
+| Tennis | ATP Tour; WTA; ITF | Separate official owners exist, but collection, retention, model use and commercial prediction scopes have not been approved. Match-level coverage also varies. |
+| KHL | KHL.ru and KHL Webcaster | Both map to the same owner group; they are not independent corroboration. No unrestricted bulk-reuse licence is recorded. |
+| NHL | NHL.com Stats and NHL EDGE | Both map to the same owner group; they are not independent corroboration. Automated collection permission remains unresolved. |
+| MLB | MLB Official Stats and Baseball Savant | Both map to the same owner group; they are not independent corroboration. Rights for automated collection and commercial prediction use remain unreviewed. |
+| Volleyball | FIVB VIS and Volleyball World | Both map to the same owner group; they are not independent corroboration. Public-field access and intended use require review. |
+| NBA | NBA-owned sources | Disabled for Match-Factor betting analysis; no eligible alternative owner group is currently mapped. |
+| NFL / NCAA | NFL official source; NCAA.com / CFP sources | Different owner groups exist, but coverage is not equivalent: CFP rankings are not a second game-stat/results feed. Source-use rights and second-owner match coverage remain incomplete. |
+
+Priority is to review the two football source licences and actual row-level
+provenance, then identify genuinely independent licensed match-data providers
+for NHL, NBA, KHL, tennis, volleyball, MLB and American football. Do not treat
+multiple brands under one owner as separate sources and do not seek a third
+owner.
+
 ## Database enforcement
 
 Migration
