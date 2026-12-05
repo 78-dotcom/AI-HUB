@@ -1,0 +1,68 @@
+# Match-Factor primary/control source migration — code audit
+
+Date: 2026-12-05
+Base audited: `mfq/eight-sport-coverage-foundation` at `0c82c13344e62b2088f93d5328607faa2523177e`
+Working branch: `mfq/primary-control-source-gate`
+
+## Status
+
+The source-policy decision has been documented in `PRIMARY_CONTROL_SOURCE_POLICY.md`. This report records the concrete code and database locations that must change. No production code, existing migration, or live Supabase object has been modified. No migration has been applied.
+
+## Confirmed hard-coded two-owner gates
+
+1. `research/match-factor-quantum/prediction_gate.py`
+   - `_game_has_verified_provenance` requires `independent_owner_count >= 2` and two distinct corroborating source names for every one of the last 20 games.
+   - Target-event fact validation requires two owner groups, two distinct source names, and two distinct source IDs.
+   - Blocking reasons and `input_contract` explicitly describe two-owner facts.
+   - Keep pre-kickoff timestamps, canonical event identity, 20-game sample, freshness and sport-specific required facts; replace only the universal per-row two-owner predicate with primary provenance + current passing control audit.
+
+2. `research/match-factor-quantum/verified_data.py`
+   - `REQUIRED_FIELDS` requires `independent_owner_count` and `corroborating_sources`.
+   - `_validate_row` rejects any row with fewer than two owners or two source names.
+   - Replace with primary `source_id`, `upstream_owner_id`, provenance timestamps and a current passing QC audit reference/state. Preserve strict event date and collection-time checks, canonical keys, required fields and fail-closed RPC access.
+
+3. `research/match-factor-quantum/verified_history.py`
+   - Must be updated in lockstep with the reader contract and SQL RPC/view output. Do not change only the Python validator or the DB contract.
+
+4. `supabase/functions/mfq-archive/index.ts`
+   - `verifyArchiveSources` currently requires 2–20 sources per prediction.
+   - Change the archive payload to record the primary source(s) actually used plus QC audit IDs and policy version. Do not pretend the control source was a model feature source if it was only used for QA.
+
+5. `supabase/migrations/20261205242000_mfq_archive_eight_sport_two_owner_guard.sql`
+   - Archive trigger/RPC currently enforces two eligible upstream owner groups. Preserve rights eligibility and registered-source checks, but change the provenance contract to primary-source rights eligibility plus a current passing independent control audit.
+   - This is an existing migration file in the branch history. Do not rewrite it as if it had not run; add a new forward-only migration.
+
+6. `supabase/migrations/20261205235500_mfq_reassert_two_owner_verified_views.sql` and earlier migrations
+   - Verified views/RPCs still encode two-owner thresholds. Preserve migration history; add a later forward-only migration that replaces the relevant views/functions and grants safely.
+
+7. `research/match-factor-quantum/verified_backtest.py`
+   - Settlement lookup and protocol text describe a two-owner final-result fact. The final-result source must be rights-approved and provenance-traceable; it can be checked against the control source under the new QC policy. Do not use the control feed as a model feature by accident.
+
+## Confirmed test updates
+
+- `research/match-factor-quantum/test_verified_data.py`: test fixtures and assertions hard-code two owners.
+- `tests/test_mfq_prediction_gate.py`: fixtures, test names and one-owner blocking tests hard-code two owners.
+- `tests/test_mfq_archive_contract.py`: asserts that archive requires two independent owner groups.
+- Also search/update `tests/test_mfq_verified_history.py`, `tests/test_mfq_verified_event_facts.py`, `tests/test_mfq_verified_backtest.py`, and `tests/test_mfq_source_rights_gate.py` after inspecting their exact contracts.
+
+## New target data contract
+
+- Primary record: one rights-approved primary source, upstream owner ID, provider event/entity IDs, canonical event/entity keys, observed and collected timestamps, raw-payload hash/reference only where retention is permitted.
+- Control audit: independent control source ID and upstream owner ID, scope (sport/competition/field group/time window), sample denominator, match/discrepancy counts and rates, check timestamp, policy version, status (`pass`, `warning`, `fail`, `expired`), discrepancy references/resolution.
+- Same-owner, mirror, reseller or common-upstream control is rejected.
+- Prediction eligibility requires rights approval for the actual uses, primary provenance, current passing QC state, no unresolved material discrepancy, strict point-in-time validity and sport-specific completeness.
+- Critical event facts still need event-specific confirmation before kickoff; a general QC audit does not establish a starting goalie or lineup.
+
+## Safe implementation sequence
+
+1. Add append-only QC audit schema and source-role metadata via a new forward-only migration.
+2. Add/replace secure RPCs and views to expose primary provenance and current QC state; keep client access denied and service-role access minimal.
+3. Update Python adapters and prediction gate together.
+4. Update archive edge function and archive SQL contract together.
+5. Update tests for passing one-primary + independent current control, same-owner rejection, missing/stale/failed QC blocking, rights-unapproved primary blocking, post-kickoff blocking and no raw fallback.
+6. Run targeted tests, full CI, SQL replay in a rollback-only transaction, and inspect live schema/ledger unchanged.
+7. Keep all source approvals human-reviewed; no source is enabled and no live predictions are authorized by code changes alone.
+
+## Important scope boundary
+
+The new policy changes the frequency and role of corroboration; it does not waive rights review, source-owner independence for the control provider, data-quality qualification, point-in-time integrity, calibration, walk-forward backtesting or paper trading. Existing raw historical rows are not automatically promoted.
