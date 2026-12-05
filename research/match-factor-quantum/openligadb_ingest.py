@@ -153,7 +153,7 @@ def sync_season(
     url = f"{BASE_URL}/getmatchdata/{urllib.parse.quote(shortcut, safe='')}/{season}"
     payload, status = _request_json(url)
     rows = normalize_season(payload)
-    return save_batch(db_path, SOURCE, url, payload, rows, status)
+    return save_batch(db_path, SOURCE, url, payload, rows, status, rights_registry=rights_registry)
 
 
 def main() -> None:
