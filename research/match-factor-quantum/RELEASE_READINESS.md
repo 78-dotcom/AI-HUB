@@ -119,7 +119,7 @@ Additional checks narrowed the candidates further: Retrosheet is a commercially 
 
 
 
-The complete 17-migration pending chain was re-run in a single transaction after adding Flashscore and UEFA restrictions; it completed successfully and was rolled back. Separately, migration `20261205071914` was subsequently applied to harden OpenLigaDB staging. Live checks still show no rights-review table or eligibility view. Do not treat the dry-run as an applied migration.
+The complete 17-migration pending chain was re-run in a single transaction after adding Flashscore and UEFA restrictions; it completed successfully and was rolled back. It was re-run again after applying `20261205071914` (OpenLigaDB staging RLS/append-only hardening) and again completed successfully with `ROLLBACK`; no pending-chain schema/data changes persisted. The live migration ledger still ends at `20261205071914`. Live checks still show no rights-review table or eligibility view. Do not treat either dry-run as an applied migration.
 
 ## Live two-owner gate status — 2026-12-05
 
