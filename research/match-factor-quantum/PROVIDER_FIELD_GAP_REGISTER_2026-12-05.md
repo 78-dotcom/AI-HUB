@@ -10,10 +10,18 @@ Research-only register on `mfq/primary-control-source-gate`. No provider is appr
 - Build histories separately per team/player. Do not pool teams, opponents, players, competitions or seasons to fill a shortfall.
 - Each historical row comes from one rights-approved primary source.
 - One genuinely independent control resource audits the primary feed. It is not automatically a second model-feature feed and does not become independent merely because its vendor name differs.
-- The control audit's scope must be explicit. For the last-20 window, verify event identity and result for every row where the control resource provides those fields; audit model-critical fields only where the control resource actually covers them. Record unmatched/missing control observations as not checked, never as passed.
+- The control resource performs a reproducible, configurable QC sample plus targeted rechecks; it is not assumed to duplicate every primary row. The 20-match model window and QC `min_sample_size` are separate controls. Record audit scope, sample-selection method, denominator, checked fields and missing coverage; never mark an unchecked observation as passed.
 - A material mismatch blocks the affected row/field/scope until resolved. No third provider is added to make a row look verified.
 - A 20-match model window and the QC audit's configurable `min_sample_size` are separate controls. Do not reuse one number as the other.
 - All historical pre-match context must be point-in-time correct. Current-state injuries, depth charts, lineups, projected/confirmed starters and current odds cannot be projected backwards into old matches.
+
+## Official NHL/NBA reference candidates
+
+- NHL.com states that historical player/team/game statistics and box scores extend back to 1917. Sportradar documents NHL history from 2013, detailed game feeds and a daily change log; its NHL API describes official NHL data collected by on-venue statisticians and monitored by Sportradar staff. These are technically strong reference sources, but not automatically independent from a primary feed using official NHL distribution.
+- NBA.com/Stats states that official box scores extend back to 1946-47. Sportradar documents NBA history from 2013 and official NBA data from 2017, with game summaries, box scores, play-by-play and a daily change log. NBA.com/Sportradar are conditional control candidates only if the selected primary's upstream owner and correction path are demonstrably separate.
+- A daily change log is not itself an immutable revision archive or proof of historical as-of reconstruction.
+
+Sources: https://www.nhl.com/news/nhl-historical-stats-press-release-291394420 ; https://developer.sportradar.com/ice-hockey/docs/nhl-ig-historical-data ; https://developer.sportradar.com/ice-hockey/docs/nhl-ig-api-basics ; https://pr.nba.com/nba-stats-sap/ ; https://developer.sportradar.com/basketball/docs/nba-ig-historical-data
 
 ## Provider × field gaps
 
