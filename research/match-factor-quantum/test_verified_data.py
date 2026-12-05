@@ -70,11 +70,14 @@ class VerifiedDataTests(unittest.TestCase):
             seen["timeout"] = timeout
             return Response([valid_row()])
         with patch.object(verified_data.urllib.request, "urlopen", fake_open):
-            rows = verified_data.load_verified_history("NBA", "2026-12-03")
+            rows = verified_data.load_verified_history("NBA", "2026-12-03", as_of_utc="2026-12-03T19:00:00Z")
         self.assertEqual(len(rows), 1)
         self.assertIn("/rest/v1/rpc/mfq_verified_history", seen["url"])
         self.assertEqual(seen["method"], "POST")
-        self.assertEqual(seen["body"], {"p_sport": "NBA", "p_before_date": "2026-12-03"})
+        self.assertEqual(seen["body"], {
+            "p_sport": "NBA", "p_before_date": "2026-12-03",
+            "p_as_of_utc": "2026-12-03T19:00:00+00:00",
+        })
         self.assertEqual(seen["headers"]["content-type"], "application/json")
         self.assertNotIn("accept-profile", seen["headers"])
         self.assertEqual(seen["timeout"], 25)
@@ -92,7 +95,8 @@ class VerifiedDataTests(unittest.TestCase):
             return Response(payload)
         with patch.object(verified_data.urllib.request, "urlopen", fake_open):
             rows = verified_data.load_verified_history(
-                "NBA", "2026-12-03", entity_keys=["NBA:TEAM:A", "NBA:TEAM:B"]
+                "NBA", "2026-12-03", entity_keys=["NBA:TEAM:A", "NBA:TEAM:B"],
+                as_of_utc="2026-12-03T19:00:00Z",
             )
         self.assertEqual(
             {row["canonical_entity_key"] for row in rows},
@@ -101,6 +105,7 @@ class VerifiedDataTests(unittest.TestCase):
         self.assertIn("/rpc/mfq_verified_history", seen["url"])
         self.assertEqual(seen["body"], {
             "p_sport": "NBA", "p_before_date": "2026-12-03",
+            "p_as_of_utc": "2026-12-03T19:00:00+00:00",
         })
 
     def test_score_history_uses_a_distinct_rpc_and_server_entity_filter(self):
@@ -178,7 +183,7 @@ class VerifiedDataTests(unittest.TestCase):
                     verified_data.urllib.request, "urlopen",
                     lambda request, timeout: Response([valid_row(sport=sport)])
                 ):
-                    rows = verified_data.load_verified_history(sport, "2026-12-03")
+                    rows = verified_data.load_verified_history(sport, "2026-12-03", as_of_utc="2026-12-03T19:00:00Z")
                 self.assertEqual(rows[0]["sport"], sport)
 
     def test_conflicting_or_missing_canonical_identity_is_rejected(self):
