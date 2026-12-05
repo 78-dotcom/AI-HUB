@@ -31,6 +31,8 @@ class MatchFactorArchiveContractTests(unittest.TestCase):
         self.assertIn("audit.status = 'pass'", self.migration)
         self.assertIn("audit.checked_at_utc <= new.prediction_time_utc", self.migration)
         self.assertIn("audit.expires_at_utc > new.prediction_time_utc", self.migration)
+        self.assertIn("audit.scope_start_utc <= v_captured_at", self.migration)
+        self.assertIn("audit.scope_end_utc >= v_captured_at", self.migration)
         self.assertIn("audit.control_upstream_owner_id <> v_primary_owner", self.migration)
 
     def test_archive_binds_source_id_and_registered_source(self):
