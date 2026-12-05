@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-Read-only audit of Supabase project `qklegntwetagsgdctrlr`, GitHub `main`, and PR #58 branch `mfq/event-time-assignment-read-gate` (head `8d2862fe6f4d3fc752adc68756fd8afbdd627e47`).
+Read-only audit of Supabase project `qklegntwetagsgdctrlr`, GitHub `main`, PR #58 branch `mfq/event-time-assignment-read-gate`, `ai-hub-migration-bridge`, `feature/user-accounts-postgres-foundation`, `feat/ai-intelligence-foundation-2026-11`, `feat/ai-brain-reality-marketplace-2026-11`, and `feature/interface-foundation`. The three missing AI HUB migration filenames were also checked in repository path history and PR search; no authoritative SQL bodies were found.
 
 - Production ledger: 43 applied versions; latest `20261205155933`.
 - PR #58 branch: 64 checked-in migration files.
