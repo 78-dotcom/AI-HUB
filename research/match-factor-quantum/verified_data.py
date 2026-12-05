@@ -68,7 +68,9 @@ def _credentials() -> tuple[str, str]:
     return url, key
 
 
-def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
+def _validate_row(
+    row: Any, sport: str, before_date: str | None = None, *, as_of_utc: str | None = None
+) -> dict:
     if not isinstance(row, dict):
         raise VerifiedDataError("Verified view returned a non-object row.")
     missing = REQUIRED_FIELDS - set(row)
@@ -78,7 +80,7 @@ def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
         )
     if str(row["sport"]).upper() != sport:
         raise VerifiedDataError("Verified view returned a row for another sport.")
-    _validate_primary_control(row)
+    _validate_primary_control(row, as_of_utc=as_of_utc)
     if not str(row["canonical_event_key"] or "").strip():
         raise VerifiedDataError("Missing canonical_event_key.")
     if not str(row["canonical_entity_key"] or "").strip():
@@ -191,7 +193,7 @@ def _load_rpc_rows(
 
         if not isinstance(payload, list):
             raise VerifiedDataError("Verified Supabase view did not return a JSON array.")
-        checked = [_validate_row(row, sport, cutoff) for row in payload]
+        checked = [_validate_row(row, sport, cutoff, as_of_utc=as_of_utc) for row in payload]
         if selected_keys is not None and filter_entity_keys_locally:
             allowed = set(selected_keys)
             checked = [row for row in checked if row["canonical_entity_key"] in allowed]
@@ -257,7 +259,7 @@ def load_verified_event_facts(
     fact_types: list[str] | None = None,
     page_size: int = PAGE_SIZE,
 ) -> list[dict]:
-    """Fetch rights-cleared two-owner facts for one canonical event via server-only RPC."""
+    """Fetch rights-cleared primary facts with independent QC for one event."""
     normalized_sport = sport.upper().strip()
     if normalized_sport not in SUPPORTED_SPORTS:
         raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
