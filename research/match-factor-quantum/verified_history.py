@@ -25,6 +25,31 @@ STALE_AFTER_DAYS = {
     "VOLLEYBALL": 120, "MLB": 90,
 }
 
+# Canonical, sport-specific statistics required before a complete history can
+# be considered prediction-ready. Score-only rows never satisfy this contract.
+MODEL_REQUIRED_STATS = {
+    "NHL": ("shots_for", "shots_against", "power_play_goals",
+            "power_play_opportunities", "penalty_kill_rate", "goalie_save_pct"),
+    "KHL": ("shots_for", "shots_against", "power_play_goals",
+            "power_play_opportunities", "penalty_kill_rate", "goalie_save_pct"),
+    "NBA": ("pace", "possessions", "offensive_rating", "defensive_rating",
+            "turnover_rate", "rebound_rate"),
+    "FOOTBALL": ("xg_for", "xg_against", "shots_for", "shots_against"),
+    "TENNIS": ("first_serve_points_won", "first_serve_points_played",
+               "second_serve_points_won", "second_serve_points_played",
+               "return_points_won", "return_points_played", "surface"),
+    "AMERICAN_FOOTBALL": ("epa_per_play", "success_rate", "points_per_drive",
+                          "turnover_rate", "red_zone_efficiency"),
+    "NFL": ("epa_per_play", "success_rate", "points_per_drive",
+            "turnover_rate", "red_zone_efficiency"),
+    "NCAA_FOOTBALL": ("epa_per_play", "success_rate", "points_per_drive",
+                      "turnover_rate", "red_zone_efficiency"),
+    "VOLLEYBALL": ("serve_rally_win_rate", "receive_rally_win_rate",
+                   "attack_efficiency", "block_points_per_set"),
+    "MLB": ("starter_era", "starter_fip", "bullpen_era",
+            "batting_order_strength", "park_factor"),
+}
+
 
 class VerifiedHistoryError(RuntimeError):
     """Raised when verified participant history violates its data contract."""
@@ -43,8 +68,8 @@ def build_verified_participant_histories(
     if sport not in SUPPORTED_SPORTS:
         raise ValueError(f"Unsupported Match-Factor sport: {sport}")
     cutoff = date.fromisoformat(before_date)
-    if n < 1:
-        raise ValueError("n must be >= 1")
+    if not 1 <= n <= 20:
+        raise ValueError("n must be between 1 and 20")
     requested = list(dict.fromkeys(str(key).strip() for key in entity_keys))
     if not requested or any(not key for key in requested):
         raise ValueError("At least one non-empty canonical entity key is required.")
@@ -132,24 +157,48 @@ def build_verified_participant_histories(
         age_days = (cutoff - latest_match_date).days if latest_match_date else None
         stale_after_days = STALE_AFTER_DAYS[sport]
         history_stale = age_days is None or age_days > stale_after_days
+        required_stats = MODEL_REQUIRED_STATS[sport]
+        missing_stats = sorted({
+            field
+            for row in selected
+            for field in required_stats
+            if row["stats"].get(field) is None
+        })
+        prediction_sample_complete = n == 20 and count >= 20
+        history_ready = prediction_sample_complete and not history_stale
+        model_ready = history_ready and not missing_stats
         warnings = []
         if count < n:
-            warnings.append(f"Only {count} of {n} required verified pre-event matches are available.")
+            warnings.append(f"Only {count} of {n} requested verified pre-event matches are available.")
+        if n < 20:
+            warnings.append("Prediction readiness requires the full 20-match sample.")
         if history_stale:
             warnings.append(
                 f"Latest verified match is {age_days if age_days is not None else 'unknown'} "
                 f"days before the target date; freshness threshold is {stale_after_days} days."
             )
+        if missing_stats:
+            warnings.append(
+                "Sport-specific model fields are missing across the selected sample: "
+                + ", ".join(missing_stats)
+                + "."
+            )
         participants[key] = {
             "sample_size": count,
-            "required_sample_size": n,
+            "requested_sample_size": n,
+            "required_sample_size": 20,
             "history_complete": count >= n,
-            "missing_games": max(0, n - count),
+            "prediction_sample_complete": prediction_sample_complete,
+            "history_ready": history_ready,
+            "missing_games": max(0, 20 - count),
             "latest_match_date": latest_match_date.isoformat() if latest_match_date else None,
             "age_days": age_days,
             "stale_after_days": stale_after_days,
             "history_stale": history_stale,
-            "ready_for_prediction": count >= n and not history_stale,
+            "required_model_stats": list(required_stats),
+            "missing_model_stats": missing_stats,
+            "model_ready": model_ready,
+            "ready_for_prediction": model_ready,
             "last_games": selected,
             "data_warning": " ".join(warnings) if warnings else None,
         }
@@ -161,7 +210,7 @@ def build_verified_participant_histories(
         "participants": participants,
         "source_policy": "Three independent upstream owner groups; verified Supabase facts only.",
         "leakage_guard": "Only completed verified rows strictly earlier than before_date and collected before the target date are accepted.",
-        "model_scope": "Verified final-score history only; lineups, xG, shots and player metrics are excluded.",
+        "model_scope": "Three-owner detailed participant rows only; prediction readiness additionally requires 20 fresh matches with sport-specific normalized statistics. Score-only rows are never substituted.",
     }
 
 
