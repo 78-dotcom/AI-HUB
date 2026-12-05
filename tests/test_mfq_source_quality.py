@@ -24,6 +24,7 @@ def valid_row(**changes):
         "qc_sample_size": 100,
         "qc_match_count": 98,
         "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
     }
     row.update(changes)
     return row
@@ -71,6 +72,7 @@ class PrimaryControlQualityTests(unittest.TestCase):
             {"qc_sample_size": 0},
             {"qc_match_count": 97},
             {"qc_discrepancy_count": -1},
+            {"qc_unresolved_material_discrepancies": 1},
         ):
             with self.subTest(changes=changes):
                 with self.assertRaises(quality.SourceQualityError):
