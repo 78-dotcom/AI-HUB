@@ -1,7 +1,8 @@
 """Chronological walk-forward evaluation using only the verified prediction gate.
 
-The evaluator never loads SQLite/raw event history and never passes the actual
-outcome to the prediction engine. Blocked fixtures are reported separately
+The evaluator never loads SQLite/raw event history. It runs each prediction
+engine before retrieving the post-kickoff outcome label, so the actual result
+cannot leak into engine execution. Blocked fixtures are reported separately
 and are not silently dropped from coverage reporting.
 """
 from __future__ import annotations
@@ -84,8 +85,8 @@ def evaluate_verified_walk_forward(
     Each fixture requires a canonical event_id, sport, market, kickoff_utc,
     canonical_event_key and participant entity_keys. Target facts are read
     before kickoff; the final_result label is independently loaded from the
-    same rights-filtered Supabase view at/after kickoff. Actual results never
-    enter the prediction engine.
+    same rights-filtered Supabase view at/after kickoff, strictly after the
+    prediction engine has completed. Actual results never enter the engine.
     """
     ordered = list(fixtures)
     normalized = []
@@ -113,29 +114,6 @@ def evaluate_verified_walk_forward(
     scored = []
     blocked = []
     for kickoff, fixture in normalized:
-        try:
-            settlement = _load_verified_settlement(
-                fixture["sport"], fixture["canonical_event_key"], kickoff.isoformat()
-            )
-        except Exception as exc:
-            blocked.append({
-                "event_id": fixture["event_id"],
-                "kickoff_utc": kickoff.isoformat(),
-                "sport": fixture["sport"],
-                "market": fixture["market"],
-                "reason": f"Verified settlement lookup failed: {exc}",
-            })
-            continue
-        if not isinstance(settlement, dict) or not isinstance(settlement.get("actual"), str):
-            blocked.append({
-                "event_id": fixture["event_id"],
-                "kickoff_utc": kickoff.isoformat(),
-                "sport": fixture["sport"],
-                "market": fixture["market"],
-                "reason": "No unique two-owner final_result fact is available after kickoff.",
-            })
-            continue
-
         try:
             gated = run_verified_prediction(
                 sport=fixture["sport"],
@@ -170,6 +148,30 @@ def evaluate_verified_walk_forward(
         if not isinstance(prediction, dict) or "probabilities" not in prediction:
             raise ValueError("Market engine must return a probabilities object.")
         probabilities = _probabilities(prediction["probabilities"])
+
+        try:
+            settlement = _load_verified_settlement(
+                fixture["sport"], fixture["canonical_event_key"], kickoff.isoformat()
+            )
+        except Exception as exc:
+            blocked.append({
+                "event_id": fixture["event_id"],
+                "kickoff_utc": kickoff.isoformat(),
+                "sport": fixture["sport"],
+                "market": fixture["market"],
+                "reason": f"Verified settlement lookup failed: {exc}",
+            })
+            continue
+        if not isinstance(settlement, dict) or not isinstance(settlement.get("actual"), str):
+            blocked.append({
+                "event_id": fixture["event_id"],
+                "kickoff_utc": kickoff.isoformat(),
+                "sport": fixture["sport"],
+                "market": fixture["market"],
+                "reason": "No unique two-owner final_result fact is available after kickoff.",
+            })
+            continue
+
         actual = settlement["actual"]
         if actual not in probabilities:
             raise ValueError("Verified final_result outcome does not match engine probability labels.")
@@ -202,6 +204,6 @@ def evaluate_verified_walk_forward(
         "accuracy": sum(row["predicted"] == row["actual"] for row in scored) / count if count else None,
         "predictions": scored,
         "blocked": blocked,
-        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; rights-filtered two-owner target facts observed before kickoff; final_result labels loaded from the same view at/after kickoff; actual outcome never enters the engine; blocked fixtures excluded from accuracy and retained in coverage.",
+        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; rights-filtered two-owner target facts observed before kickoff; prediction engine completes before final_result labels are fetched from the same rights-filtered view at/after kickoff; actual outcome never enters engine execution; blocked fixtures excluded from accuracy and retained in coverage.",
         "limitations": "No ROI, EV or closing-line value is reported because archived bookmaker prices and settlement rules are not part of this verified walk-forward input.",
     }
