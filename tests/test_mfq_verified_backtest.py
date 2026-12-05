@@ -90,7 +90,7 @@ class VerifiedBacktestTests(unittest.TestCase):
         result = self.evaluate([fixture(10)], settlement_loader=lambda sport, event, kickoff: None)
         self.assertEqual(result["fixtures_scored"], 0)
         self.assertEqual(result["fixtures_blocked"], 1)
-        self.assertEqual(self.calls, [])
+        self.assertEqual(len(self.calls), 1)  # prediction runs before the post-kickoff label lookup
 
     def test_short_verified_history_is_reported_as_blocked(self):
         def loader(sport, before, keys):
@@ -108,6 +108,24 @@ class VerifiedBacktestTests(unittest.TestCase):
         self.evaluate([fixture(10)])
         self.assertTrue(self.calls)
         self.assertTrue(all("actual" not in call for call in self.calls))
+
+    def test_engine_executes_before_settlement_label_is_loaded(self):
+        events = []
+
+        def engine(**kwargs):
+            events.append("engine")
+            self.calls.append(kwargs)
+            return {"probabilities": {"home": 0.7, "away": 0.3}}
+
+        def settlement_loader(sport, event, kickoff):
+            events.append("settlement")
+            return {"actual": "home"}
+
+        result = self.evaluate(
+            [fixture(10)], settlement_loader=settlement_loader, engine=engine
+        )
+        self.assertEqual(events, ["engine", "settlement"])
+        self.assertEqual(result["fixtures_scored"], 1)
 
     def test_rejects_bad_probabilities(self):
         def bad_engine(**kwargs):
