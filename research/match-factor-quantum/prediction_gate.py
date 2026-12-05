@@ -43,6 +43,25 @@ def _validate_target_kickoff(value: str) -> datetime:
     return kickoff.astimezone(timezone.utc)
 
 
+
+def _game_has_verified_provenance(game: Any, entity_key: str) -> bool:
+    if not isinstance(game, dict) or game.get("canonical_entity_key") != entity_key:
+        return False
+    try:
+        owner_count = int(game.get("independent_owner_count", 0))
+    except (TypeError, ValueError):
+        return False
+    sources = game.get("corroborating_sources")
+    return (
+        owner_count >= 2
+        and isinstance(sources, list)
+        and len({
+            str(source).strip().casefold()
+            for source in sources
+            if str(source).strip()
+        }) >= 2
+    )
+
 def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str]) -> dict[str, Any]:
     """Production-only loader: always use the server-side verified Supabase adapter."""
     from pathlib import Path
@@ -140,18 +159,7 @@ def run_verified_prediction(
                 or len(games) != 20
             ):
                 reasons.append("fewer than 20 verified pre-event matches")
-            elif any(
-                not isinstance(game, dict)
-                or game.get("canonical_entity_key") != key
-                or int(game.get("independent_owner_count", 0) or 0) < 2
-                or not isinstance(game.get("corroborating_sources"), list)
-                or len({
-                    str(source).strip().casefold()
-                    for source in game.get("corroborating_sources", [])
-                    if str(source).strip()
-                }) < 2
-                for game in games
-            ):
+            elif any(not _game_has_verified_provenance(game, key) for game in games):
                 reasons.append("one or more historical matches lack two-owner verified provenance")
             if participant.get("history_stale") is not False:
                 reasons.append("history is stale or freshness is unknown")
