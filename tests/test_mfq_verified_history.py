@@ -26,6 +26,7 @@ def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
         "qc_checked_at_utc": "2026-11-02T10:00:00Z",
         "qc_expires_at_utc": "2026-12-31T10:00:00Z", "qc_policy_version": "qc-v1",
         "qc_sample_size": 100, "qc_match_count": 98, "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
     }
     value.update(changes)
     return value
