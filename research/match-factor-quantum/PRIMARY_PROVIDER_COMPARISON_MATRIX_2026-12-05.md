@@ -240,3 +240,53 @@ The public Goalserve Terms and Conditions remain dated 30 November 2020 and are 
 - FIVB VIS Web Service introduction: https://www.fivb.org/VisSDK/VisWebService/Introduction.html
 - Goalserve public Terms and Conditions (last updated 30 November 2020): https://goalserve.com/ru/terms-and-conditions
 - Goalserve API Reference (registration and private API key required): https://documentation.goalserve.com/v1/
+
+
+## Additional candidate rights review — 2026-12-05
+
+### NCAA Football — CollegeFootballData (CFBD): strongest explicit public rights candidate
+
+CFBD Terms effective 12 August 2026 expressly permit commercial use, private caching/storage/normalization, historical analysis, backtesting, feature engineering, model training and commercial exploitation of derived outputs. They also allow retaining API data obtained while access was active after subscription/access ends, subject to continuing terms. Raw-data redistribution, bulk mirrors and substitute APIs are prohibited; API keys are non-transferable and third parties may not receive direct/programmatic access to the key or stored raw responses. Attribution is recommended, not required. No SLA or guarantee of a particular field, correction schedule, identifier or availability is promised. CFBD also expressly says the data should not be represented as official NCAA/conference/school data and grants no third-party trademark/name/likeness rights.
+
+This is strong public permission for the planned NCAA model/backtest use, but not a full provider approval: source collection/upstream provenance, field completeness, correction history, point-in-time snapshots and permission for our internal QC comparison/audit retention still need technical verification. Use must remain server-side; never expose or transfer the API key.
+
+### TennisData.App: unusually broad permitted analytical use, but third-party rights remain a blocker
+
+The Terms of Service last updated 15 November 2026 expressly permit lawful data obtained through the service to be downloaded, stored, processed, combined, transformed and analyzed for commercial purposes, including third-party AI/LLM use and training/testing/evaluation of statistical or ML models. Original derived analyses/models/outputs may be commercially exploited and lawfully downloaded files retained after subscription expiry. Raw CSV/database redistribution, substantial reproduction and substitute data services are prohibited.
+
+Important limitations:
+- The Terms explicitly say nothing transfers third-party IP rights that TennisData.App does not own or license to sublicense.
+- The service relies on external sports-data providers and may be interrupted or discontinued if a provider restricts access.
+- Data may be missing, delayed, incomplete or corrected; it is not a live-scoring provider and no complete coverage guarantee is given.
+- API access is separate from the website membership; API calls are rate-limited and some data is not live.
+- The public terms do not explicitly settle whether raw API records may be disclosed to an independent QC contractor/provider, or the exact third-party source rights for every tour/event/field.
+
+Status: a serious rights-capable tennis candidate for internal model/backtest use, subject to a written field-level upstream and third-party rights schedule, and explicit QC comparison/audit permission. No account or free credits were activated.
+
+### Retrosheet: permissive historical MLB use with attribution
+
+Retrosheet expressly permits any desired use of its information, including commercial products and transfers, provided a specified prominent attribution statement is included. It disclaims accuracy guarantees and notes data may be corrected as additional information is received. This is a strong public-use permission for historical MLB QC, but historical/season/field coverage and source provenance must still be mapped. It is not a live feed and cannot substitute for current MLB lineup, injury or odds snapshots.
+
+### Statorium: narrow public terms; API/model rights not established
+
+Statorium's Terms of Use say purchased data/news feeds are licensed to one domain/mobile app unless otherwise agreed; API tokens cannot be shared; data cannot be resold or redistributed without approval. The terms do not expressly grant Match-Factor's model training, backtesting, betting decision-support, QC comparison/audit retention or post-termination raw-data retention rights. KHL remains a technical candidate only until the specific API contract clarifies these rights and its upstream/correction lineage.
+
+### MySportsFeeds: technically interesting independent collection, but current public legal terms are not enough
+
+MySportsFeeds' FAQ describes itself as its own data source, using subscriber crowdsourced suggestions reviewed by moderators and its own data-entry staff; it says live stats are derived from play-by-play entered by staff and subscribers and reconciled. This is evidence of a distinct collection workflow and makes it a plausible technical QC candidate for NHL/NBA/NFL/MLB, subject to per-sport field provenance.
+
+However, its public Terms of Website Use are not a clear API commercial licence. They limit printed/downloaded site material to personal use, prohibit using site content in direct competition with MySportsFeeds, and provide for return/destruction of copies following breach. Its registration page describes free current-season access as non-commercial. A separate written API agreement is required to establish commercial model use, storage, QC comparisons, retention and whether Match-Factor is permitted as a competing analytics product. Do not approve it based only on the FAQ's independent collection claim.
+
+### Updated candidate rights disposition
+
+- **CFBD / NCAA:** strongest explicit public commercial/model/backtest and post-termination retention terms; source provenance and QC details remain to be verified.
+- **TennisData.App / tennis:** broad explicit analytical/model-training and derived-output rights; third-party source rights and QC disclosure remain unresolved.
+- **Retrosheet / historical MLB:** explicit commercial-use permission with mandatory attribution; historical scope and field lineage still need mapping.
+- **SportsDataIO / multiple sports:** strong rights-capable commercial license path; exact contract must cover feed/competition, QC, retention and upstream mapping.
+- **MySportsFeeds / NHL-NBA-NFL-MLB:** possible independently collected control; current public website terms do not establish commercial API rights.
+- **Statorium / KHL:** one-domain license and no redistribution without approval; model/QC/retention rights unresolved.
+- **Sportradar ATP / tennis:** official-data addendum may restrict cross-source collation, QC sharing and post-termination retention for the covered products.
+- **FIVB VIS / volleyball:** public technical access only; no commercial/model/QC licence established.
+- **Goalserve / multi-sport:** current public terms do not establish the required API/model/QC/retention rights.
+
+No candidate is approved solely by these public terms. All roles remain conditional pending source lineage and the actual API/product licence.
