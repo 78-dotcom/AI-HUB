@@ -276,6 +276,7 @@ SELECT
   ARRAY[]::text[] AS corroborating_sources,
   o.observed_at_utc AS latest_observed_at_utc,
   o.canonical_event_key, o.canonical_fact_key,
+  ARRAY[]::uuid[] AS corroborating_source_ids,
   s.source_id AS primary_source_id,
   s.source_name AS primary_source_name,
   s.upstream_owner_id AS primary_upstream_owner_id,
