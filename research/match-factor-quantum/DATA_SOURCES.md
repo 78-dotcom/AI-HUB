@@ -47,7 +47,7 @@ Additional checks narrowed the candidates further: Retrosheet is a commercially 
 
 ## Mandatory fact verification
 
-Every fact used by a feature, model, backtest or published pick must be corroborated by at least **two genuinely independent upstream owner groups**. A third source is not required and should not be sought merely to satisfy the former threshold. Mirrors, aggregators and APIs that reuse the same underlying feed count once. Disagreement, ambiguous provenance or fewer than two independent confirmations blocks the fact from model use. See [TWO_SOURCE_VERIFICATION.md](TWO_SOURCE_VERIFICATION.md).
+Every model feature comes from exactly one assigned, rights-approved **Primary** source for its sport/competition/field-group/time scope. One genuinely independent **Control** performs a scoped QC audit of a sample or period; it is not a second feature feed and its observations are never ingested as model features. No third source is required. Material discrepancies, unclear lineage, expired audits or missing rights block the affected scope. See [PRIMARY_CONTROL_SOURCE_POLICY.md](PRIMARY_CONTROL_SOURCE_POLICY.md).
 
 ## Verified references
 
