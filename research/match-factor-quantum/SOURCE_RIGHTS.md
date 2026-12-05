@@ -493,3 +493,22 @@ and betting use absent a separate written licence. No accounts, trials,
 subscriptions, enquiries or imports were initiated. Keep NHL data excluded
 from verified research, backtests and predictions pending written rights and
 field-level provenance evidence for two genuinely independent owner groups.
+
+
+### Tennis audit update (2026-12-05)
+
+The detailed circuit/provider, provenance and rights assessment is recorded in
+[TENNIS_PAIR_AUDIT_2026-12-05.md](TENNIS_PAIR_AUDIT_2026-12-05.md). No tennis
+pair is approved. ATP, WTA and ITF public terms restrict automated extraction
+and commercial reuse absent permission; Tennis Data Innovations terms expressly
+reserve data-mining/model and betting uses absent a licence. Sportradar collects
+tennis independently and states official ATP data coverage, but its public
+general terms do not establish Match-Factor model-training and commercial
+prediction rights. TennisData.App has comparatively permissive commercial and
+ML terms, but event/field-level upstream provenance and third-party rights are
+not disclosed. AcesAPI also lacks field-level source mapping. Jeff Sackmann
+historical datasets are CC BY-NC-SA 4.0 and are not admitted for commercial use.
+No accounts, trials, subscriptions, enquiries or imports were initiated. Keep
+tennis data excluded from verified research, backtests and predictions pending
+written rights and two independent upstream owner groups for each relevant
+circuit and match fact.
