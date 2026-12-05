@@ -48,6 +48,13 @@ class StructuredSourceRightsGateTests(unittest.TestCase):
         eligibility = self.sql.split("create or replace view mfq.prediction_eligible_sources", 1)[1].split(";", 1)[0]
         self.assertIn("  enabled,", eligibility)
 
+    def test_raw_supabase_tables_enforce_rights_before_insert_or_update(self):
+        self.assertIn("create or replace function mfq.require_prediction_source_rights()", self.sql)
+        for table in ("research_observations", "entity_match_history", "openligadb_match_staging"):
+            with self.subTest(table=table):
+                self.assertIn(f"before insert or update on mfq.{table}", self.sql)
+                self.assertIn("execute function mfq.require_prediction_source_rights()", self.sql)
+
     def test_all_verified_views_use_prediction_eligible_sources(self):
         self.assertEqual(self.sql.count("join mfq.prediction_eligible_sources"), 3)
         self.assertNotIn("join mfq.research_sources", self.sql)
