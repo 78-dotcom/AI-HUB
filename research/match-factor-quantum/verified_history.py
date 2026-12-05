@@ -96,7 +96,7 @@ def build_verified_participant_histories(
             "canonical_entity_key", "primary_source_id", "primary_upstream_owner_id",
             "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
             "control_rights_approved", "qc_audit_id", "qc_status", "qc_checked_at_utc",
-            "qc_expires_at_utc", "qc_policy_version", "qc_sample_size", "qc_match_count",
+            "qc_expires_at_utc", "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count",
             "qc_discrepancy_count",
         }
         missing = required_fields - set(row)
