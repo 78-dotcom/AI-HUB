@@ -133,6 +133,7 @@ WHERE NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
     WHERE other_o.canonical_event_key = o.canonical_event_key
       AND other_o.canonical_fact_key = o.canonical_fact_key
       AND (other_o.source_id <> o.source_id OR other_o.fact_value <> o.fact_value)
+      AND mfq.source_role_assignment_is_active(other_s.source_id,other_s.upstream_owner_id,other_o.sport,other_o.competition,'event_facts','primary',other_o.observed_at_utc)
   );
 
 REVOKE ALL ON TABLE mfq.verified_entity_match_history FROM PUBLIC, anon, authenticated;
@@ -215,6 +216,7 @@ WHERE NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
     WHERE other_o.canonical_event_key = o.canonical_event_key
       AND other_o.canonical_fact_key = o.canonical_fact_key
       AND (other_o.source_id <> o.source_id OR other_o.fact_value <> o.fact_value)
+      AND mfq.source_role_assignment_is_active(other_s.source_id,other_s.upstream_owner_id,other_o.sport,other_o.competition,'event_facts','primary',other_o.observed_at_utc)
   );
 REVOKE ALL ON TABLE mfq.verified_research_facts FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE mfq.verified_research_facts TO service_role;
@@ -406,6 +408,7 @@ BEGIN
       WHERE other_o.canonical_event_key = o.canonical_event_key
         AND other_o.canonical_fact_key = o.canonical_fact_key
         AND (other_o.source_id <> o.source_id OR other_o.fact_value <> o.fact_value)
+      AND mfq.source_role_assignment_is_active(other_s.source_id,other_s.upstream_owner_id,other_o.sport,other_o.competition,'event_facts','primary',other_o.observed_at_utc)
     )
   ORDER BY o.canonical_fact_key, o.observed_at_utc DESC;
 END;
