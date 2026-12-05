@@ -131,6 +131,7 @@ def _load_rpc_rows(
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
     filter_entity_keys_locally: bool = False,
+    as_of_utc: str | None = None,
 ) -> list[dict]:
     sport = sport.upper().strip()
     if sport not in SUPPORTED_SPORTS:
@@ -143,6 +144,14 @@ def _load_rpc_rows(
     base_url, key = _credentials()
     endpoint = f"{base_url}/rest/v1/rpc/{rpc_name}"
     body_payload = {"p_sport": sport, "p_before_date": cutoff}
+    if as_of_utc is not None:
+        try:
+            as_of = datetime.fromisoformat(as_of_utc.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("as_of_utc must be a valid ISO-8601 timestamp.") from exc
+        if as_of.tzinfo is None:
+            raise ValueError("as_of_utc must include a timezone.")
+        body_payload["p_as_of_utc"] = as_of.astimezone(timezone.utc).isoformat()
     if selected_keys is not None and not filter_entity_keys_locally:
         body_payload["p_entity_keys"] = selected_keys
     body = json.dumps(body_payload).encode("utf-8")
@@ -198,8 +207,9 @@ def load_verified_history(
     *,
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
+    as_of_utc: str | None = None,
 ) -> list[dict]:
-    """Fetch detailed two-owner participant rows, filtering entity keys locally.
+    """Fetch detailed primary-source participant rows with as-of independent QC, filtering entity keys locally.
 
     This calls the two-argument participant RPC only. It never routes participant
     history through the separate score-only RPC.
@@ -211,6 +221,7 @@ def load_verified_history(
         page_size=page_size,
         entity_keys=entity_keys,
         filter_entity_keys_locally=True,
+        as_of_utc=as_of_utc,
     )
 
 
