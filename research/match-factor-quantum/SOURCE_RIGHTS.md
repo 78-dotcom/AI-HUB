@@ -288,6 +288,14 @@ scopes and event-level agreement remain separate checks.
 - **Tennis Data Innovations official results site:** its terms identify the Tennis Data Innovations database affiliates as owners of the Tennis Data and prohibit commercial use, scraping and data mining for betting or model development without a licence. Do not treat it as an open second source. Source: https://results.tennisdata.com/en/terms-and-conditions.
 - **NHL/NBA derived analytics have the same publisher:** Puck Nightly and Hoops Nightly are both published by CR OU OÜ. Their independently calculated analytics may be useful for their own metric classes, but they are one owner group across the publisher's properties and their underlying league-feed facts retain the league's terms. Do not count the two sites as separate owners.
 
+
+### Cross-sport API provider candidates (2026-12-05)
+
+- **DunkAPI / OWSH Unlimited LLC**: its current terms allow storage, derived use, research, backtesting, model training and commercial products on both free and paid plans, but prohibit raw-feed redistribution. The service provides 500 free monthly credits after email verification. Crucially, OWSH states that it combines public sources and archives but does not publish a source list per dataset and grants no league rights. It is therefore a strong rights candidate but **not an independent upstream corroborator until dataset-level provenance is supplied**. OWSH also operates PuckAPI, AcesAPI and FastballAPI; these are one owner group, not four. Sources: https://dunkapi.com/terms and https://dunkapi.com/docs/timing-and-rights.
+- **SportStatsAPI / Modulout LLC**: its terms permit storage and model use, and commercial use on paid plans; its free API plan is explicitly non-commercial. It has broad NHL/KHL/volleyball coverage, but paid access is not assumed for this project. Even on a paid plan, the upstream source/attribution carried by each dataset must be preserved; the API vendor is not automatically a second upstream owner. Sources: https://sportstatsapi.com/legal/terms/ and https://sportstatsapi.com/docs/coverage/hockey/.
+- **Volleyball API**: its Archive plan advertises every match since 2001 and commercial use at USD 39/month; the free tier is limited to current/yesterday matches and is not commercially licensed. Do not bulk-ingest the free tier or silently assume the paid plan. Source: https://volleyballapi.com/.
+- For NHL/NBA/MLB/tennis, OWSH's sports-specific APIs may provide a consistent integration path, but all four are one provider-owner group and the undisclosed upstream sources prevent independent-owner counting. A separate league or licensed provider is still required for corroboration.
+
 ### Current decision
 
 The only promising pair with a plausible commercial-use path is football
