@@ -219,6 +219,7 @@ SELECT
   q.checked_at_utc AS qc_checked_at_utc,
   q.expires_at_utc AS qc_expires_at_utc,
   q.policy_version AS qc_policy_version,
+  q.threshold_policy AS qc_threshold_policy,
   q.sample_size AS qc_sample_size,
   q.match_count AS qc_match_count,
   q.discrepancy_count AS qc_discrepancy_count,
@@ -273,6 +274,7 @@ SELECT
   q.checked_at_utc AS qc_checked_at_utc,
   q.expires_at_utc AS qc_expires_at_utc,
   q.policy_version AS qc_policy_version,
+  q.threshold_policy AS qc_threshold_policy,
   q.sample_size AS qc_sample_size,
   q.match_count AS qc_match_count,
   q.discrepancy_count AS qc_discrepancy_count,
@@ -340,7 +342,7 @@ RETURNS TABLE (
   primary_source_id uuid, primary_upstream_owner_id uuid, primary_rights_approved boolean,
   control_source_id uuid, control_upstream_owner_id uuid, control_rights_approved boolean,
   qc_audit_id uuid, qc_status text, qc_checked_at_utc timestamptz,
-  qc_expires_at_utc timestamptz, qc_policy_version text,
+  qc_expires_at_utc timestamptz, qc_policy_version text, qc_threshold_policy jsonb,
   qc_sample_size integer, qc_match_count integer, qc_discrepancy_count integer,
   qc_unresolved_material_discrepancies integer
 )
@@ -369,7 +371,7 @@ BEGIN
     s.source_id, s.upstream_owner_id, true,
     q.control_source_id, q.control_upstream_owner_id, true,
     q.audit_id, q.status, q.checked_at_utc, q.expires_at_utc, q.policy_version,
-    q.sample_size, q.match_count, q.discrepancy_count, q.unresolved_material_discrepancies
+    q.threshold_policy, q.sample_size, q.match_count, q.discrepancy_count, q.unresolved_material_discrepancies
   FROM mfq.entity_match_history h
   JOIN mfq.research_sources s
     ON s.source_id = h.source_id
@@ -427,7 +429,7 @@ RETURNS TABLE (
   primary_source_id uuid, primary_upstream_owner_id uuid, primary_rights_approved boolean,
   control_source_id uuid, control_upstream_owner_id uuid, control_rights_approved boolean,
   qc_audit_id uuid, qc_status text, qc_checked_at_utc timestamptz,
-  qc_expires_at_utc timestamptz, qc_policy_version text,
+  qc_expires_at_utc timestamptz, qc_policy_version text, qc_threshold_policy jsonb,
   qc_sample_size integer, qc_match_count integer, qc_discrepancy_count integer,
   qc_unresolved_material_discrepancies integer
 )
@@ -461,7 +463,7 @@ BEGIN
     s.source_id, s.upstream_owner_id, true,
     q.control_source_id, q.control_upstream_owner_id, true,
     q.audit_id, q.status, q.checked_at_utc, q.expires_at_utc, q.policy_version,
-    q.sample_size, q.match_count, q.discrepancy_count, q.unresolved_material_discrepancies
+    q.threshold_policy, q.sample_size, q.match_count, q.discrepancy_count, q.unresolved_material_discrepancies
   FROM mfq.research_observations o
   JOIN mfq.research_sources s
     ON s.source_id = o.source_id
@@ -540,7 +542,7 @@ RETURNS TABLE (
   primary_source_id uuid, primary_upstream_owner_id uuid, primary_rights_approved boolean,
   control_source_id uuid, control_upstream_owner_id uuid, control_rights_approved boolean,
   qc_audit_id uuid, qc_status text, qc_checked_at_utc timestamptz,
-  qc_expires_at_utc timestamptz, qc_policy_version text,
+  qc_expires_at_utc timestamptz, qc_policy_version text, qc_threshold_policy jsonb,
   qc_sample_size integer, qc_match_count integer, qc_discrepancy_count integer,
   qc_unresolved_material_discrepancies integer
 )
@@ -601,7 +603,7 @@ BEGIN
     f.primary_source_id, f.primary_upstream_owner_id, f.primary_rights_approved,
     f.control_source_id, f.control_upstream_owner_id, f.control_rights_approved,
     f.qc_audit_id, f.qc_status, f.qc_checked_at_utc, f.qc_expires_at_utc,
-    f.qc_policy_version, f.qc_sample_size, f.qc_match_count,
+    f.qc_policy_version, f.qc_threshold_policy, f.qc_sample_size, f.qc_match_count,
     f.qc_discrepancy_count, f.qc_unresolved_material_discrepancies
   FROM mfq.entity_match_history h
   JOIN mfq.research_sources source
