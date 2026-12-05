@@ -112,6 +112,12 @@ class VerifiedDataTests(unittest.TestCase):
             "p_entity_keys": ["FOOTBALL:TEAM:A"],
         })
 
+    def test_entity_filter_trims_and_deduplicates_canonical_keys(self):
+        self.assertEqual(
+            verified_data._normalize_entity_keys([" NBA:TEAM:A ", "NBA:TEAM:A"]),
+            ["NBA:TEAM:A"],
+        )
+
     def test_rejects_empty_or_oversized_entity_filter(self):
         for keys in ([], ["A", "B", "C", "D", "E"]):
             with self.subTest(keys=keys):
