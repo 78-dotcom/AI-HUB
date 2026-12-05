@@ -1,3 +1,7 @@
+-- Drop the legacy score-only overload first. Otherwise its defaulted third
+-- argument can make the new two-argument participant RPC ambiguous in PostgREST.
+drop function if exists public.mfq_verified_history(text,date,text[]);
+
 create or replace function public.mfq_verified_history(
   p_sport text,
   p_before_date date
