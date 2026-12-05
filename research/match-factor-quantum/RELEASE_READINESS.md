@@ -134,6 +134,6 @@ A direct `pg_get_viewdef` audit of live Supabase confirms that all three current
 
 ## Additional restricted sources — 2026-12-05
 
-The pending structured-rights migration now also records restricted decisions and disables Flashscore/Livesport and UEFA.com. Their official terms prohibit the planned commercial/automated database and model-training use. Flashscore remains a discovery-only lead source, not a persistent data input; UEFA.com remains reference-only unless written permission is obtained. The migration is still pending and no live rows were changed.
+The pending operational-hold migration disables Flashscore/Livesport and UEFA.com pending authorized human review; it does not record formal restricted decisions. Their published terms raise material concerns about commercial/automated database and model-training use. Flashscore remains a discovery-only lead source, not a persistent data input; UEFA.com remains reference-only unless written permission is obtained. The migration is still pending and no live rows were changed.
 
 The football-data.org connector is now explicitly marked permission-gated in the source register; its current published terms do not clearly grant the complete commercial model-training and long-term retention scopes. No token was used and no API call was made.
