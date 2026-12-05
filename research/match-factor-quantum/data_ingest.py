@@ -76,7 +76,10 @@ def normalize_football_match(match, captured):
       'season':str((match.get('season') or {}).get('startDate') or ''),
       'source':'football-data.org v4', 'source_event_id':str(mid), 'captured_at_utc':captured, 'raw':match}
 
-def save_batch(db_path, source, request_url, payload, normalized, http_status=200):
+def save_batch(db_path, source, request_url, payload, normalized, http_status=200, *, rights_registry=None):
+    eligible, reason, _ = check_source_rights(source, rights_registry)
+    if not eligible:
+        raise PermissionError(f'Persistence blocked for source {source}: {reason}')
     captured, payload_text = utc_now(), canonical_json(payload)
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db_path) as con:
@@ -111,7 +114,7 @@ def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL', *
     url=f'https://api.football-data.org/v4/matches?{params}'
     payload,status=request_json(url,{'X-Auth-Token':token}); captured=utc_now()
     rows=[normalize_football_match(m,captured) for m in payload.get('matches',[])]
-    return save_batch(db_path,'football-data.org v4',url,payload,rows,status)
+    return save_batch(db_path,'football-data.org v4',url,payload,rows,status,rights_registry=rights_registry)
 
 def validate_import_rights(row, rights_registry=None):
     required = ('license_name', 'license_url', 'rights_for_betting',
@@ -158,7 +161,7 @@ def import_normalized_csv(csv_path, sport, db_path, *, rights_registry=None):
               'away_score':int(row['away_score']) if row.get('away_score','').strip() else None,
               'competition':(row.get('competition') or '').strip(),'season':(row.get('season') or '').strip(),
               'source':source,'source_event_id':sid,'captured_at_utc':captured,'raw':dict(row)})
-    return save_batch(db_path,f'{sport} CSV import',str(csv_path),raw_rows,normalized)
+    return save_batch(db_path,f'{sport} CSV import',str(csv_path),raw_rows,normalized,rights_registry=rights_registry)
 
 def main():
     p=argparse.ArgumentParser(description='Match-Factor auditable sports data ingestion'); p.add_argument('--db',default='data/match_factor.sqlite')
