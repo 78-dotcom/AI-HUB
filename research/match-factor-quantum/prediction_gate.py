@@ -109,9 +109,12 @@ def run_verified_prediction(
             missing_checks.append(check)
             continue
         owners = evidence.get("independent_owner_ids")
+        source_ids = evidence.get("source_ids")
         if (
             not isinstance(owners, list)
             or len({str(owner).strip() for owner in owners if str(owner).strip()}) < 2
+            or not isinstance(source_ids, list)
+            or len({str(source).strip() for source in source_ids if str(source).strip()}) < 2
         ):
             missing_checks.append(check)
             continue
