@@ -474,3 +474,22 @@ python research/match-factor-quantum/source_audit.py \
   --rights-registry source_rights.json \
   --output audit.json
 ```
+
+
+### NHL audit update (2026-12-05)
+
+The detailed NHL provider, provenance and rights assessment is recorded in
+[NHL_PAIR_AUDIT_2026-12-05.md](NHL_PAIR_AUDIT_2026-12-05.md). No NHL pair is
+approved. NHL.com automated/commercial restrictions and the Sportradar NHL
+Addendum do not establish the full intended model-training and commercial
+prediction scope. SportsDataIO has commercially licensable model/betting use,
+but NHL feed-level upstream provenance remains unverified. MySportsFeeds
+describes its own crowd-sourced and staff-entered event collection, but its
+publicly reviewed API terms do not establish all required Match-Factor scopes.
+PuckAPI permits model use but does not publish per-dataset source provenance;
+onice derives advanced statistics from NHL public play-by-play/shift data and
+is therefore not an independent event source. Elite Prospects prohibits AI/ML
+and betting use absent a separate written licence. No accounts, trials,
+subscriptions, enquiries or imports were initiated. Keep NHL data excluded
+from verified research, backtests and predictions pending written rights and
+field-level provenance evidence for two genuinely independent owner groups.
