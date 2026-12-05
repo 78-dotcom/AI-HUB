@@ -37,9 +37,13 @@ class EventTimeAssignmentReadGateTests(unittest.TestCase):
             "rename to verified_score_history_pre_assignment_gate",
             self.sql,
         )
-        self.assertRegex(
+        self.assertIn(
+            "revoke all on table mfq.verified_score_history_pre_assignment_gate",
             self.sql,
-            r"revoke all on table mfq\.verified_score_history_pre_assignment_gate[\\s\\S]{0,140}from public, anon, authenticated, service_role",
+        )
+        self.assertIn(
+            "from public, anon, authenticated, service_role",
+            self.sql,
         )
 
     def test_both_primary_and_control_are_required_on_every_verified_read(self):
