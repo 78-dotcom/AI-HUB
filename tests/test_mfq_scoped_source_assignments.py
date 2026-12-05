@@ -14,11 +14,16 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
     def test_assignment_registry_is_append_only_and_private(self):
         self.assertIn("create table if not exists mfq.source_role_assignments", self.sql)
         self.assertIn("before update or delete on mfq.source_role_assignments", self.sql)
+        self.assertIn("create table if not exists mfq.source_role_assignment_closures", self.sql)
+        self.assertIn("before update or delete on mfq.source_role_assignment_closures", self.sql)
         self.assertIn("enable row level security", self.sql)
         self.assertIn("revoke all on table mfq.source_role_assignments from public, anon, authenticated", self.sql)
 
     def test_only_one_primary_or_control_can_occupy_overlapping_scope(self):
         self.assertIn("pg_advisory_xact_lock", self.sql)
+        self.assertIn("mfq.source_role_assignment_closures", self.sql)
+        self.assertIn("prediction_eligible_sources", self.sql)
+        self.assertIn("r.review_id = a.rights_review_id", self.sql)
         self.assertIn("tstzrange(a.valid_from_utc, a.valid_to_utc, '[)')", self.sql)
         self.assertIn("only one primary and one control are allowed per scope", self.sql)
         self.assertIn("a.competition_scope = '*'", self.sql)
@@ -39,6 +44,7 @@ class ScopedSourceRoleAssignmentTests(unittest.TestCase):
         self.assertIn("mfq.assert_assigned_sources_for_qc_audit()", self.sql)
         self.assertIn("before insert on mfq.source_quality_audits", self.sql)
         self.assertIn("complete audit scope", self.sql)
+        self.assertIn("closed_at_utc < new.scope_end_utc", self.sql)
         self.assertIn("assignment_role = 'primary'", self.sql)
         self.assertIn("assignment_role = 'control'", self.sql)
 
