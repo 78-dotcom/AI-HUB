@@ -301,6 +301,8 @@ scopes and event-level agreement remain separate checks.
 - **Volleyball API**: its Archive plan advertises every match since 2001 and commercial use at USD 39/month; the free tier is limited to current/yesterday matches and is not commercially licensed. Do not bulk-ingest the free tier or silently assume the paid plan. Source: https://volleyballapi.com/.
 - For NHL/NBA/MLB/tennis, OWSH's sports-specific APIs may provide a consistent integration path, but all four are one provider-owner group and the undisclosed upstream sources prevent independent-owner counting. A separate league or licensed provider is still required for corroboration.
 
+**football-data.org v4 adapter — permission-gated, not approved.** The adapter exists, but the provider's published general terms are dated 2018, require visible attribution, bind an API key to a single application and state that after cancellation the customer may no longer reference the acquired football data on its own site/service. The public terms do not clearly grant the full Match-Factor scopes for long-term private retention, model training, public prediction outputs and commercial use. Keep the adapter disabled for persistent Match-Factor use until current written terms or a provider-specific licence confirms all six scopes. Sources: https://www.football-data.org/about and https://www.football-data.org/documentation/api.
+
 ### Current decision
 
 The only promising pair with a plausible commercial-use path is football
