@@ -281,4 +281,4 @@ GRANT EXECUTE ON FUNCTION public.mfq_verified_score_history(text, date, timestam
 
 COMMENT ON FUNCTION mfq.source_assignment_valid_at(
   text, text, text, uuid, uuid, text, timestamptz, timestamptz
-) IS 'Requires a server-recorded Primary or Control assignment to exist before the effective event timestamp and the requested as-of timestamp; prevents retroactive assignment leakage.';
+) IS 'Requires a server-recorded Primary or Control assignment to exist by the requested as-of cutoff and to cover the effective event timestamp; prevents historical-cutoff leakage.';
