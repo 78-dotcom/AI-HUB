@@ -154,3 +154,48 @@ Disposition: SportsDataIO is the current deep-feed technical lead; Sportradar is
 - https://developer.sportradar.com/baseball/docs/mlb-ig-historical-data
 - https://developer.sportradar.com/baseball/docs/global-baseball-ig-retrieving-historical-data
 - https://www.retrosheet.org/gamenew.htm
+
+
+## Rights and upstream-lineage findings — 2026-12-05
+
+### SportsDataIO
+- Public FAQ expressly supports commercial storage, statistical/ML models, derived analytics and betting analytics/modeling/decision-support under an appropriately scoped commercial license.
+- Raw-feed resale/redistribution is prohibited; attribution is standard.
+- Raw/derived post-termination retention is negotiable and must be written into the individual contract.
+- Discovery Lab is personal/non-commercial only.
+- Open gaps: field-level upstream owner and correction path; express permission for independent QC copies/comparisons and retained audit evidence; exact leagues/feeds/use case; retention after termination.
+- Status: best public rights language among current broad candidates, but still not rights-cleared.
+
+### Sportradar ATP / TDI
+- Official ATP Addendum (02 Dec 2024) says TDI owns/licences Official ATP Data and Sportradar supplies under a sublicense.
+- Under the addendum, match-related data/information may not be shared beyond Sportradar, TDI and ITIA without written permission (subject to legal/regulatory exceptions); licensed materials must be removed and returned/destroyed at termination.
+- For customers buying Official ATP Live Odds/Data, extra restrictions prohibit collating data, using unofficial TDI feeds, using unauthorised third-party odds feeds, or creating markets with unauthorised third-party data.
+- These conditions are scope-specific, not automatically universal across every Sportradar tennis API. But they may directly conflict with Match-Factor's independent QC, cross-source comparisons, odds inputs and long-term historical retention if the chosen product/license is covered.
+- Status: no ATP approval until the actual feed schedule expressly authorizes model/backtest use, QC sharing/audit retention, permitted odds sources, retention and termination handling.
+
+### FIVB VIS
+- Public documentation confirms third-party access to public volleyball/beach-volleyball/event data; registered users can access additional data and modify data.
+- It does not itself grant commercial storage, model training, betting decision-support, redistribution, QC sharing or post-termination retention. Upstream owner and correction lineage by field are also undocumented in the reviewed public material.
+- Status: technical reference candidate only; rights and lineage unresolved.
+
+### Goalserve
+- Public website terms are dated 30 Nov 2020 and framed around website/service subscriptions. They do not affirmatively grant the API rights required for model training/backtesting, commercial derived outputs, betting decision-support, QC comparisons, raw retention or post-termination retention.
+- The API docs say registration and a private API key are required; they are not a licence schedule.
+- Status: no approval without signed API/feed terms, third-party rights, field-level upstream maps, correction history and retention rights. No trial/account was opened.
+
+### Independence implications
+- Different ATP/TDI distributors can share the same underlying umpire/scoring origin. A separate secondary feed is a different distribution route, not automatically an independent data source.
+- FIVB VIS and vendors consuming the same official competition feed are potentially common lineage until proven otherwise.
+- SportsDataIO's in-house operations claims do not establish independent upstream ownership for every field.
+- If the control shares the primary's authoritative event/scoring lineage, mark QC control unavailable for that field; do not waive independence.
+
+### Required written confirmations before approval
+1. Exact legal licensor and rights chain for every feed/field/competition.
+2. Upstream data owner, collection method, correction source and any shared distribution partner.
+3. Explicit permission for commercial storage, model training, backtesting, betting decision-support and derived outputs.
+4. Explicit permission to query a separate control provider, compare data, retain QC samples and audit evidence, and disclose necessary fields to the control.
+5. Point-in-time snapshots and immutable correction/revision history, including event timestamps and availability timestamps.
+6. Retention period during and after contract termination, including backups and derived datasets.
+7. Attribution, sublicensing, geographic scope, event/tier restrictions, SLA, API cadence, and deletion/return obligations.
+
+No provider has been approved or connected. No contract, trial, account, API key, payment, data import or production change was initiated.
