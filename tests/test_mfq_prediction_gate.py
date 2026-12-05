@@ -97,6 +97,16 @@ class PredictionGateTests(unittest.TestCase):
         self.assertIn("fewer than 20 verified pre-event matches",
                       result["blocked_participants"][self.keys[1]])
 
+    def test_single_owner_history_row_blocks_engine(self):
+        def loader(sport, before, keys):
+            value = ready_history(keys)
+            value["participants"][keys[0]]["last_games"][0]["corroborating_sources"] = ["feed-a", " FEED-A "]
+            return value
+        result = self.call_gate(history_loader=loader)
+        self.engine.assert_not_called()
+        self.assertIn("one or more historical matches lack two-owner verified provenance",
+                      result["blocked_participants"][self.keys[0]])
+
     def test_missing_sport_specific_stats_blocks_engine(self):
         def loader(sport, before, keys):
             value = ready_history(keys)
