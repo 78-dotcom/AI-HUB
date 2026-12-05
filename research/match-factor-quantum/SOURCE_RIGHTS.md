@@ -533,3 +533,34 @@ Hockey's reviewed public materials do not confirm KHL coverage. No accounts,
 trials, subscriptions, enquiries or imports were initiated. Keep KHL data
 excluded from verified research, backtests and predictions pending written
 rights and two independent upstream owner groups.
+
+
+### NBA audit update (2026-12-05)
+
+The detailed provider, provenance and rights assessment is recorded in
+[NBA_PAIR_AUDIT_2026-12-05.md](NBA_PAIR_AUDIT_2026-12-05.md). No NBA pair is
+approved. NBA.com terms limit NBA Statistics to news reporting/private
+non-commercial use and expressly prohibit gambling-related and commercial use
+without consent. Sportradar is the official NBA statistics provider and collects
+on-venue data under the NBA relationship, so it is not an independent second
+owner. SportsDataIO has commercial licensing options for storage, ML and betting
+analytics, but its NBA field-level upstream provenance remains undisclosed.
+Goalserve aggregates stadium/TV reporting, collection and data exchange without
+an NBA field-level map. No NBA data is admitted to verified research, backtests
+or predictions pending written rights and two independent upstream owner groups.
+
+### Volleyball audit update (2026-12-05)
+
+The detailed provider, provenance and rights assessment is recorded in
+[VOLLEYBALL_PAIR_AUDIT_2026-12-05.md](VOLLEYBALL_PAIR_AUDIT_2026-12-05.md). No
+volleyball pair is approved. FIVB VIS and Volleyball World operate within a
+shared rights-holder terms ecosystem and are not proven independent sources.
+Genius Sports has a strong NCAA volleyball data relationship, but this does not
+provide equivalent coverage for FIVB/international and pro-club events.
+Volleyball API (DeveloperData.net) advertises commercial/archive plans, but its
+terms prohibit bulk database rebuilding and do not expressly grant model-training
+corpus rights; field-level upstream provenance is undisclosed. Outlier and
+Statorium are independent-operator candidates but lack complete public upstream
+provenance and/or full model-use rights. No volleyball data is admitted to
+verified research, backtests or predictions pending written rights and two
+independent upstream owners for the same competition and facts.
