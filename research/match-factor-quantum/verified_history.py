@@ -219,9 +219,9 @@ def build_verified_participant_histories(
         "before_date": cutoff.isoformat(),
         "lookback": n,
         "participants": participants,
-        "source_policy": "Three independent upstream owner groups; verified Supabase facts only.",
+        "source_policy": "At least two genuinely independent upstream owner groups; verified Supabase facts only.",
         "leakage_guard": "Only completed verified rows strictly earlier than before_date and collected before the target date are accepted.",
-        "model_scope": "Three-owner detailed participant rows only; prediction readiness additionally requires 20 fresh matches with sport-specific normalized statistics. Score-only rows are never substituted.",
+        "model_scope": "Two-owner detailed participant rows only; prediction readiness additionally requires 20 fresh matches with sport-specific normalized statistics. Score-only rows are never substituted.",
     }
 
 
