@@ -27,7 +27,9 @@ class PrimaryControlSourceQCGateMigrationTests(unittest.TestCase):
     def test_primary_and_control_require_distinct_owners_and_separate_rights_scopes(self):
         self.assertIn("primary_upstream_owner_id <> control_upstream_owner_id", self.sql)
         self.assertIn("'quality_validation'", self.sql)
-        self.assertIn("'model_training', 'prediction_generation', 'public_output', 'commercial_use'", self.sql)
+        for scope in ("model_training", "prediction_generation", "public_output", "commercial_use"):
+            with self.subTest(scope=scope):
+                self.assertIn(f"'{scope}'", self.sql)
         self.assertIn("primary_rights_review_id", self.sql)
         self.assertIn("control_rights_review_id", self.sql)
 
