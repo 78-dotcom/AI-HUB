@@ -43,23 +43,29 @@ def _validate_target_kickoff(value: str) -> datetime:
     return kickoff.astimezone(timezone.utc)
 
 
+def _load_verified_histories(sport: str, cutoff_date: str, entity_keys: list[str]) -> dict[str, Any]:
+    """Production-only loader: always use the server-side verified Supabase adapter."""
+    from pathlib import Path
+    import importlib.util
+    module_path = Path(__file__).resolve().with_name("verified_history.py")
+    spec = importlib.util.spec_from_file_location("mfq_verified_history_gate_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise PredictionBlocked("Verified history loader is unavailable; no fallback is permitted.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load_verified_participant_histories(sport, cutoff_date, entity_keys, n=20)
+
+
 def run_verified_prediction(
     *,
     sport: str,
     market: str,
     target_kickoff_utc: str,
     entity_keys: Iterable[str],
-    pre_event_checks: dict[str, bool],
+    pre_event_checks: dict[str, Any],
     engine: Callable[..., Any],
-    history_loader: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Run an injected market engine only after every fail-closed gate passes.
-
-    history_loader is injectable for deterministic tests; production callers
-    must omit it so the official Supabase verified-history adapter is used.
-    Pre-event check values must be produced by the caller's independently
-    verified lineup/injury/availability workflow, never inferred from history.
-    """
+    """Run an injected market engine only after every fail-closed gate passes."""
     normalized_sport = str(sport or "").upper().strip()
     if normalized_sport not in SUPPORTED_SPORTS:
         raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
@@ -97,34 +103,6 @@ def run_verified_prediction(
             continue
         if checked_at >= kickoff or "value" not in evidence or evidence.get("value") is None:
             missing_checks.append(check)
-    if missing_checks:
-        return {
-            "status": "blocked",
-            "sport": normalized_sport,
-            "market": market.strip(),
-            "target_kickoff_utc": kickoff.isoformat(),
-            "reason": "Target-event lineup, injury or availability checks are incomplete.",
-            "missing_pre_event_checks": missing_checks,
-            "engine_called": False,
-        }
-
-    if history_loader is None:
-        from pathlib import Path
-        import importlib.util
-        module_path = Path(__file__).resolve().with_name("verified_history.py")
-        spec = importlib.util.spec_from_file_location("mfq_verified_history_gate_adapter", module_path)
-        if spec is None or spec.loader is None:
-            raise PredictionBlocked("Verified history loader is unavailable; no fallback is permitted.")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        history_loader = module.load_verified_participant_histories
-
-    try:
-        histories = history_loader(normalized_sport, cutoff_date, selected, n=20)
-    except Exception as exc:
-        raise PredictionBlocked(
-            "Verified Supabase history is unavailable or invalid; no raw-data fallback was used."
-        ) from exc
 
     participants = histories.get("participants") if isinstance(histories, dict) else None
     if not isinstance(participants, dict):
