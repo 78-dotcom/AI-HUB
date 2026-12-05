@@ -12,6 +12,12 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Match-Factor archive Edge Function
+        run: deno check supabase/functions/mfq-archive/index.ts
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
