@@ -69,6 +69,11 @@ not cover the planned Match-Factor use:
   rebuild its database or build a competing product. That does not fit the
   current persistent-history/model-training pipeline.
 
+Additional explicit restrictions verified in this pass:
+
+- **Flashscore / Livesport** — its official Terms of Use limit the site to personal use, prohibit commercial use, automated requests, scraping, aggregation/recreation, and substantial database extraction without express consent. It is not an ingestion or model-training source for Match-Factor. Source: https://www.flashscore.com/terms-of-use/.
+- **UEFA.com** — its official terms allow only private non-commercial access/viewing, prohibit systematic collection into databases, automated scraping, and use of content to develop or train software, models, algorithms or AI tools. It is not eligible for the automated commercial pipeline. Source: https://www.uefa.com/termsconditions/.
+
 These sources are disabled and their restricted decisions are recorded in the
 append-only review log when the pending migration chain is applied. The reviewer
 field explicitly marks these as conservative AI-assisted triage with human
