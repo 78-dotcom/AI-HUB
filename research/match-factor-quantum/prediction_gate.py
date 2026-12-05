@@ -77,10 +77,26 @@ def run_verified_prediction(
     required_checks = REQUIRED_PRE_EVENT_CHECKS[normalized_sport]
     if not isinstance(pre_event_checks, dict):
         pre_event_checks = {}
-    missing_checks = [
-        check for check in required_checks
-        if pre_event_checks.get(check) is not True
-    ]
+    missing_checks = []
+    for check in required_checks:
+        evidence = pre_event_checks.get(check)
+        if not isinstance(evidence, dict) or evidence.get("verified") is not True:
+            missing_checks.append(check)
+            continue
+        owners = evidence.get("independent_owner_ids")
+        if (
+            not isinstance(owners, list)
+            or len({str(owner).strip() for owner in owners if str(owner).strip()}) < 2
+        ):
+            missing_checks.append(check)
+            continue
+        try:
+            checked_at = _validate_target_kickoff(evidence.get("checked_at_utc", ""))
+        except ValueError:
+            missing_checks.append(check)
+            continue
+        if checked_at >= kickoff or "value" not in evidence or evidence.get("value") is None:
+            missing_checks.append(check)
     if missing_checks:
         return {
             "status": "blocked",
