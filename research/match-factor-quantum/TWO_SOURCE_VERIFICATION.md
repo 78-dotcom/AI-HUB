@@ -31,8 +31,9 @@ majority-vote override.
 - `unverified`: fewer than two independent owner groups corroborate the fact.
 - `conflict`: source values or identity metadata disagree.
 
-The audit utility enforces a minimum of two. Missing or unreviewed sources fail
-closed.
+The audit utility enforces exactly two as the fixed minimum; it has no option
+to raise the threshold to three or lower it to one. Missing or unreviewed
+sources fail closed.
 
 ## Database and application enforcement
 
