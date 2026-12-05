@@ -49,12 +49,14 @@ filled from unverified data. Event time and collection time must both be
 strictly before the target event date. A full sample can still be stale; stale
 history is not prediction-ready.
 
-## Current Bundesliga evidence
+## Current Bundesliga evidence (audit as of 2026-12-05)
 
-- OpenLigaDB and OpenFootball provide 294 exact 2025/26 Bundesliga score overlaps. Those observations have **two owners only** and remain excluded from verified views unless a third independent owner corroborates the exact fact.
-- A Wikipedia 2025/26 Borussia Mönchengladbach season table (revision 1360431319, CC BY-SA 4.0, match rows cite Kicker) was compared row by row. Of 34 listed matches, 29 overlap OpenFootball canonical events and all 29 scores agree with OpenFootball and OpenLigaDB; zero conflicts. Five page rows have no OpenFootball canonical event and were not promoted.
-- The 29 three-owner facts produce 58 score-only team-event rows. The remaining 265 two-owner facts remain unverified. These 29 facts are from 2025/26, latest match 2026-05-16, and the third-owner observations were timestamped 2026-12-04 23:50:32 UTC; they are stale for current form and cannot be used for backtests with target dates at or before that cutoff.
-- The 2026/27 OpenLigaDB pilot found 100 completed fixtures. OpenFootball had 33 full-time scores, all 33 matching; 66 completed results lack a second score source and one completed fixture identity is unmatched. No current-season rows were promoted.
+- OpenLigaDB and OpenFootball provide 294 exact 2025/26 Bundesliga score overlaps. These are **two owner groups only** and remain unverified under the mandatory three-owner rule.
+- A Wikipedia 2025/26 Borussia Mönchengladbach season table (revision 1360431319, CC BY-SA 4.0) lists 34 matches. Twenty-nine rows overlap OpenFootball canonical events and their scores match OpenFootball and OpenLigaDB; five rows have no OpenFootball canonical event. The match rows cite Kicker reports. This does not yet establish Wikipedia as a distinct upstream owner for the score facts, so the Wikipedia source is disabled and the 29 candidate observations are retained for audit only.
+- After disabling that provisional source, the live Supabase views contain **0 verified research facts, 0 verified entity-match-history rows and 0 verified score-history rows**. The 29 candidate observations do not appear in verified views, participant histories, predictions or backtests.
+- The 2026/27 OpenLigaDB pilot found 100 completed fixtures. OpenFootball had 33 full-time scores and all 33 matched; 66 completed results lack a second score source and one completed fixture identity is unmatched. No current-season rows meet the three-owner threshold.
+- The 29 candidate score observations concern 2025/26 matches through 2026-05-16 and were collected on 2026-12-04 23:50:32 UTC. Even if their provenance is later cleared, they are stale for current-form analysis and cannot be used in backtests whose target date is on or before their collection timestamp.
+- No sport currently has a complete, verified last-20 participant sample from the three-owner views.
 
 ## Rights and provenance
 
@@ -66,7 +68,12 @@ must remain disabled regardless of how many other sources agree.
 
 Wikipedia content is licensed CC BY-SA 4.0. Preserve attribution and share-alike
 obligations for any derived database; do not copy article prose, logos or images.
-Only score/date/team facts from cited match rows were used in the pilot.
+The candidate page's match rows cite Kicker reports. Kicker's current terms
+(https://produkte.kicker.de/nutzungsbedingungen, status 2026-11-26) limit portal
+data to personal, non-commercial use and prohibit automated extraction,
+analysis and text/data mining absent permission. The project therefore does
+not count the Wikipedia compilation as a third independent upstream owner and
+keeps it disabled pending a documented provenance and rights review.
 
 ## Tool
 
