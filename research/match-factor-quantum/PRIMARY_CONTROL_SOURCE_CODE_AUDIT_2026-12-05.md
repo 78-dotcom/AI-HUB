@@ -115,3 +115,24 @@ The earlier CI run at the initial implementation checkpoint passed the focused M
 - The full chain completed successfully. This caught and fixed a view-column compatibility issue: the new verified-facts view now preserves the existing `corroborating_source_ids` column (as an empty legacy compatibility field) before appending primary/QC provenance fields.
 - Post-rollback verification: the live ledger remains at `20261205071914` with 41 applied migrations; the rights-review table, QC audit table, and control-eligibility view remain absent.
 - Latest GitHub Actions run `47502996869` passed all steps: focused Match-Factor tests, repository tests, quantum simulator tests, and compile checks.
+
+
+### Second-pass cross-layer audit — 2026-12-05
+
+Audited the current PR head after the provider research updates and traced the primary/QC contract through the Python adapters, prediction gate, SQL RPCs, archive Edge Function and archive trigger.
+
+Two concrete hardening gaps were found and corrected:
+
+1. **Python participant-history adapter did not independently recheck the QC audit against the requested as-of timestamp.** The SQL RPC already filtered audits by `checked_at_utc <= p_as_of_utc` and `expires_at_utc > p_as_of_utc`, and the prediction gate also rechecked each selected game. The adapter's own validation nevertheless omitted that same cutoff. It now passes `as_of_utc` into `_validate_row` and the shared validator, so a bad/stale RPC response fails closed at the adapter boundary too.
+2. **Archive trigger did not verify that the QC audit's declared time scope covered the archived primary-source snapshot.** It checked status, rights, owner independence, audit check time and expiry, but not `scope_start_utc`/`scope_end_utc`. It now requires the snapshot's `captured_at_utc` to fall inside the audit scope.
+3. **QC count parsing accepted coercible non-integers in Python** (for example `100.5` truncated by `int()`, numeric strings, and booleans). The validator now requires actual integer values and tests reject those malformed inputs.
+
+Regression coverage was added for archive scope coverage and strict QC count types.
+
+Verification on implementation head `f7d2ba5d6596f82c5680675270abcf4c58c08c0b`:
+- GitHub Actions run `47506973684`: focused Match-Factor tests — passed.
+- Same run: full repository tests — passed.
+- Same run: quantum simulator tests — passed.
+- Same run: compile checks — passed.
+
+**Still open before technical acceptance:** replay the complete pending migration chain plus the edited forward-only QC migration in a disposable/rollback-only database after the archive-scope SQL change, then verify the live Supabase migration ledger and schema remain unchanged. The earlier rollback replay predates this latest SQL predicate change and is not being represented as a fresh replay. Also perform a final diff-based review of every changed file and verify the complete RPC signatures/grants against their callers. No live migration, deployment, source approval, provider contact or merge has been performed.
