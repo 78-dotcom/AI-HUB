@@ -128,38 +128,46 @@ payload shapes, and both event-date and collection-time cutoffs on every row.
 ## Verified walk-forward backtest
 
 `verified_backtest.py` runs chronological fixtures through the production
-prediction gate and scores only outputs whose history and target-event checks
-passed. Actual outcomes must themselves carry two independent owner-group IDs, two distinct source IDs and a settlement timestamp at or after kickoff. It never loads SQLite/raw match history, never passes the actual result
-to the engine, and reports blocked fixtures separately so low data coverage
-cannot be hidden. It reports multiclass Brier score, log loss and accuracy;
-it deliberately does not report ROI/EV/CLV without archived bookmaker prices
-and explicit settlement rules. The evaluator is an orchestration/evaluation
-layer, not a source of predictions or evidence of model quality.
+prediction gate and scores only outputs whose history and target-event facts
+passed. It obtains the final result from the same rights-filtered Supabase
+verified-facts RPC, requiring two independent owners and a post-kickoff
+observation; callers cannot supply or override the settlement label. It never
+loads SQLite/raw match history, never passes the actual result to the engine,
+and reports blocked fixtures separately so low data coverage cannot be hidden.
+It reports multiclass Brier score, log loss and accuracy; it deliberately does
+not report ROI/EV/CLV without archived bookmaker prices and explicit settlement
+rules. The evaluator is an orchestration/evaluation layer, not a source of
+predictions or evidence of model quality.
 
 ## Verified prediction gate (integration seam)
 
 `prediction_gate.py` is the single fail-closed orchestration seam between the
 verified participant-history reader and any future sport/market engine. It
 requires two to four canonical participants, a timezone-aware target kickoff,
-a market identifier, every sport-specific target-event check, and 20 fresh
-verified matches per participant with every required normalized statistic.
-It passes only those selected verified histories to the injected engine.
-Missing/stale/short/conflicting/unavailable history or incomplete target
-checks block execution; loader errors raise `PredictionBlocked`. There is no
-SQLite, raw-table, score-only, or unverified fallback.
+a canonical event key, a market identifier, every sport-specific target fact,
+and 20 fresh verified matches per participant with every required normalized
+statistic. Target facts are loaded only through the server-side
+`mfq_verified_event_facts` RPC from `mfq.verified_research_facts`; each fact
+must have at least two independent upstream owner groups, two distinct source
+IDs, and an observation timestamp strictly before kickoff. Callers cannot
+inject target-check claims or a history loader. Missing/stale/short/conflicting/
+unavailable history or target facts block execution; there is no SQLite,
+raw-table, score-only, or unverified fallback.
 
 The module is a gate, **not a calibrated prediction engine**. Its injected
 engine must still be a separately reviewed, sport/market-specific model with
 validated inputs and walk-forward calibration. The current NBA/tennis Monte
 Carlo routines remain research simulators and must not be treated as production
-engines merely because they can be called behind this gate. Target-event check
-flags must be populated by independent verified lineup/injury/availability
-workflows, not inferred from historical participant rows.
+engines merely because they can be called behind this gate. The RPC and source
+IDs are defined in pending migration
+`20261205242500_mfq_verified_event_facts_rpc.sql`; do not deploy the updated
+reader until the coordinated migration chain is applied.
 
 Tests: `tests/test_mfq_prediction_gate.py` exercises successful dispatch and
-fail-closed behavior for missing lineups, missing injuries, stale or short
-history, missing model statistics, missing participants, invalid targets,
-and unavailable Supabase history.
+fail-closed behavior for missing or single-owner target facts, post-kickoff
+observations, stale or short history, missing model statistics, invalid
+targets, and unavailable Supabase history. `tests/test_mfq_verified_event_facts.py`
+covers RPC filters, credentials, source provenance and point-in-time windows.
 
 `ready_for_prediction` is stricter than `history_complete`: it requires the full
 20-match sample, a fresh latest match, and every normalized field in
