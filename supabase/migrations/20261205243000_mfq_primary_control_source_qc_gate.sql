@@ -245,12 +245,16 @@ JOIN mfq.research_sources s
  AND s.source_role IN ('primary', 'both')
 JOIN mfq.prediction_eligible_sources primary_rights
   ON primary_rights.source_id = s.source_id
+  AND primary_rights.upstream_owner_id = s.upstream_owner_id
 JOIN LATERAL (
   SELECT a.*
   FROM mfq.source_quality_audits a
   JOIN mfq.quality_control_eligible_sources control_rights
     ON control_rights.source_id = a.control_source_id
+    AND control_rights.upstream_owner_id = a.control_upstream_owner_id
   WHERE a.primary_source_id = h.source_id
+  AND a.primary_upstream_owner_id = s.upstream_owner_id
+AND a.control_upstream_owner_id <> s.upstream_owner_id
     AND a.sport = h.sport
     AND a.competition_scope IN (h.competition, '*')
     AND a.field_group = 'participant_history'
@@ -301,12 +305,16 @@ JOIN mfq.research_sources s
  AND s.source_role IN ('primary', 'both')
 JOIN mfq.prediction_eligible_sources primary_rights
   ON primary_rights.source_id = s.source_id
+  AND primary_rights.upstream_owner_id = s.upstream_owner_id
 JOIN LATERAL (
   SELECT a.*
   FROM mfq.source_quality_audits a
   JOIN mfq.quality_control_eligible_sources control_rights
     ON control_rights.source_id = a.control_source_id
+    AND control_rights.upstream_owner_id = a.control_upstream_owner_id
   WHERE a.primary_source_id = o.source_id
+  AND a.primary_upstream_owner_id = s.upstream_owner_id
+AND a.control_upstream_owner_id <> s.upstream_owner_id
     AND a.sport = o.sport
     AND a.competition_scope IN (o.competition, '*')
     AND a.field_group = 'event_facts'
@@ -394,12 +402,16 @@ BEGIN
    AND s.source_role IN ('primary', 'both')
   JOIN mfq.prediction_eligible_sources primary_rights
     ON primary_rights.source_id = s.source_id
+    AND primary_rights.upstream_owner_id = s.upstream_owner_id
   JOIN LATERAL (
     SELECT a.*
     FROM mfq.source_quality_audits a
     JOIN mfq.quality_control_eligible_sources control_rights
       ON control_rights.source_id = a.control_source_id
+      AND control_rights.upstream_owner_id = a.control_upstream_owner_id
     WHERE a.primary_source_id = h.source_id
+    AND a.primary_upstream_owner_id = s.upstream_owner_id
+AND a.control_upstream_owner_id <> s.upstream_owner_id
       AND a.sport = h.sport
       AND a.competition_scope IN (h.competition, '*')
       AND a.field_group = 'participant_history'
@@ -486,12 +498,16 @@ BEGIN
    AND s.source_role IN ('primary', 'both')
   JOIN mfq.prediction_eligible_sources primary_rights
     ON primary_rights.source_id = s.source_id
+    AND primary_rights.upstream_owner_id = s.upstream_owner_id
   JOIN LATERAL (
     SELECT a.*
     FROM mfq.source_quality_audits a
     JOIN mfq.quality_control_eligible_sources control_rights
       ON control_rights.source_id = a.control_source_id
+      AND control_rights.upstream_owner_id = a.control_upstream_owner_id
     WHERE a.primary_source_id = o.source_id
+    AND a.primary_upstream_owner_id = s.upstream_owner_id
+AND a.control_upstream_owner_id <> s.upstream_owner_id
       AND a.sport = o.sport
       AND a.competition_scope IN (o.competition, '*')
       AND a.field_group = 'event_facts'
@@ -628,6 +644,7 @@ BEGIN
    AND source.source_role IN ('primary', 'both')
   JOIN mfq.prediction_eligible_sources primary_rights
     ON primary_rights.source_id = source.source_id
+    AND primary_rights.upstream_owner_id = source.upstream_owner_id
   CROSS JOIN LATERAL public.mfq_verified_event_facts(
     upper(btrim(p_sport)), h.canonical_event_key, p_as_of_utc, NULL,
     ARRAY['final_score_after_90']::text[]
