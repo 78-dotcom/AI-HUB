@@ -294,3 +294,105 @@ Disposition: **technical candidate only; no trial/account.** Require feed-level 
 
 Reference:
 - https://developer.sportradar.com/football/docs/nfl-ig-historical-data
+
+
+## Follow-up: unified sports APIs and independent collection candidates (5 December 2026)
+
+### SportsAPI (sportsapi.app; 456MEDYA LTD) — broad technical candidate, rights/lineage not qualified
+
+This is a distinct company/product from SportAPI.ai and sportapidata.com; do not merge their terms or source lineage.
+
+Technical findings from its public API docs:
+- The catalog advertises 24–25 sports and 9,662 leagues; coverage is calculated from indexed data, not a guarantee of statistical depth. Public coverage docs explicitly warn that scores/tables extend further back than lineups and statistics.
+- Endpoints include match fixtures, lineups, statistics, events, play-by-play, team/player fixtures, player statistics, tennis point-by-point, volleyball point sequence, and American-football drives.
+- Its player last-12-month endpoint (Pro+) returns match-by-match player rating, minutes, goals, assists, xG, bench/missed/injury/transfer events for football and ice hockey where source data exists. The endpoint is not universal across all sports.
+- The API schema documents many sport-specific event and statistic types. This is a credible technical lead for selected football/hockey/tennis/volleyball match features, but actual field depth must be sampled by league and participant; headline league/fixture totals do not prove 20 complete participant matches.
+
+Terms dated 3 Dec 2026:
+- Free plan is explicitly non-commercial; paid plan required for commercial/production use.
+- Customer may use data in its own website/app/service and store fetched data in its own database to run that product.
+- Raw data may not be redistributed, resold, sublicensed or provided to others as a feed, API, dataset or bulk export.
+- Data is third-party sourced, can be late/incomplete/wrong and corrected afterwards.
+- After account termination, customer may retain fetched data in its own product, subject to continuing redistribution restrictions.
+- The terms do not expressly mention model training/backtesting, betting decision-support, independent QC sharing or retention of raw comparison evidence. No per-field upstream owner/collector/correction map was found in the reviewed public docs.
+
+Disposition: **advance to candidate list only; not approved.** Require written confirmation that commercial predictive analytics/model training/backtesting and betting decision-support are within paid-plan rights; determine whether independent QC can receive the necessary records or only derived comparison outcomes; obtain source/collector/official correction lineage by sport, competition and field; verify historical revision/as-of behavior and per-participant last-20 coverage. Do not create an account/key or download data.
+
+References:
+- https://sportsapi.app/terms
+- https://sportsapi.app/docs/catalog/sports-coverage
+- https://sportsapi.app/docs/reference
+- https://sportsapi.app/docs/players/last-year
+
+### SportAPI (sportapidata.com) — multi-sport enterprise aggregator, not an independent control
+
+This is a separate product from SportsAPI (sportsapi.app). Public compliance documentation identifies upstream sources as official league feeds (where licensed), Sportradar, Genius Sports, IMG, Second Spectrum and a licensed-publisher news pipeline.
+
+The public licensing model distinguishes:
+- Standard tier: scores, stats, schedules and news for editorial/fantasy/analytics/consumer apps.
+- Betting tier: odds, props and settlement-grade data, requiring compliance review and jurisdiction/use-case details; public docs say it is intended for regulated operators and require sportsbook licence evidence or a B2B-only use case.
+- Tracking tier: Second Spectrum / Next Gen Stats style feeds under bespoke enterprise terms; per-game tracking requires review and has redistribution/competitive-product restrictions.
+
+Technical endpoint index includes NBA box scores/PBP/injuries/odds; NFL drives/PBP/depth charts/injuries/props; MLB pitch-by-pitch/box scores/lineups/Statcast; NHL shift charts/PBP/advanced stats/lines; and soccer events/lineups. This is broad technical coverage, but a product endpoint index is not proof of historical completeness or exact last-20 per-participant fields.
+
+Disposition: **not an independent QC candidate against Sportradar, Genius Sports or official league feeds for overlapping fields.** It may be a commercial primary candidate for selected leagues only after the actual contract identifies the upstream source per field, permitted model/backtest and betting use, retention, correction lineage and independent-QC rights. The public betting-tier requirements may be a material mismatch for a commercial analytics/picks product that is not itself a licensed sportsbook or B2B sportsbook supplier; obtain written applicability before considering it further.
+
+References:
+- https://www.sportapidata.com/docs/concepts/compliance
+- https://www.sportapidata.com/docs
+- https://www.sportapidata.com/coverage
+
+### SportsLeader Data (WalrusQuant) — ESPN-derived open archive, useful for engineering only
+
+Public repository publishes Parquet game, player, team and roster datasets for MLB, NBA, NFL, NHL, college football and men's college basketball, rebuilt nightly for current seasons. Its coverage notes:
+- NFL from 1999;
+- NBA from 1993–94;
+- NHL from 1993–94 (excluding the 2004–05 lockout season);
+- MLB from 2003;
+- CFB from 2021;
+- CBB from 2020–21.
+The README identifies ESPN event/team/player IDs and describes the data as ESPN player-box-derived.
+
+Disposition:
+- Technically useful for schema prototyping, player/team identity reconciliation and pipeline tests.
+- Not independent QC against ESPN-derived data or vendors using ESPN as an upstream source.
+- Public repository metadata reviewed here does not establish a sufficiently clear commercial licence for the compiled dataset, model-training permission, immutable point-in-time versions, or rights to retain and share raw records for QC.
+- **Do not ingest into the commercial corpus or use in backtests until licence and source rights are cleared.** It is not a production source.
+
+Reference:
+- https://github.com/WalrusQuant/sportsleader-data
+
+### Opta / Stats Perform — premium football primary candidate; potential independent collection path, contract needed
+
+Stats Perform describes Opta as a proprietary collection system using expert analysts, computer vision and automation; its public materials advertise live and deep historical match/player data, play-by-play and detailed metrics across hundreds of thousands of games and 20+ sports. It markets data to sportsbooks and prediction products. This makes Opta a serious football technical/primary candidate and a potentially distinct collection path from generic league API aggregators.
+
+However:
+- Public marketing and FAQs do not constitute a Match-Factor licence schedule.
+- Exact league/season/field availability, model training/backtesting, commercial derived outputs, betting decision-support, internal raw retention, independent QC sharing, post-termination retention and correction history require written contractual confirmation.
+- Do not assume Opta is independent for every field: official competition feeds, event correction and licensed source overlaps must be mapped at field/event/correction-state level.
+- High-end enterprise pricing and product-specific licensing are likely material; no quote or contact requested.
+
+Disposition: **high-priority football primary candidate for a future contract qualification, not approved.** Ask for a written matrix of competitions and fields for last-20 player/team match logs, historic lineup/availability snapshots, data capture and correction lineage, and explicit Match-Factor rights.
+
+References:
+- https://www.statsperform.com/products/opta-data/
+- https://www.statsperform.com/faqs/stats-perform-faqs-opta-brand-data-products/
+- https://www.statsperform.com/insights/how-much-does-sport-data-cost/
+
+### Revised candidate roles
+
+| Candidate | Possible role | Cannot be treated as independent from | Current gate |
+|---|---|---|---|
+| SportsAPI (sportsapi.app) | Selected-sport primary candidate | Unknown until upstream field map is disclosed | Paid-plan rights, model/QC scope, provenance, PIT and 20-match completeness |
+| SportAPI (sportapidata.com) | Selected-league primary candidate | Sportradar, Genius Sports, official leagues, Second Spectrum on overlapping fields | Betting-tier eligibility, upstream field map, contract and PIT |
+| SportsLeader Data | Engineering fixture only | ESPN and ESPN-derived feeds | Commercial rights and immutable revision evidence absent |
+| Opta / Stats Perform | Premium football primary candidate | Any shared official/league feed or licensed source at field level | Exact licence, coverage, provenance, correction and retention schedule |
+| SportsDataIO | North American primary candidate | Official league correction path for final stats; exact overlap to map | Historical PIT limitation remains |
+
+### QC rule for aggregated APIs
+
+An aggregator's internal source list is useful but not sufficient. For a control audit, the candidate must identify the actual upstream owner/collector for the specific audited field and event, including correction authority and whether the same official correction later overwrote both feeds. If the aggregator cannot disclose this at a level sufficient to establish independence, mark the field `lineage_unknown`; do not count it as an independent control. Different brands, separate API keys, different endpoint names, or different polling intervals are not evidence of independence.
+
+### Acquisition state
+
+No account/key/trial/payment, provider contact, bulk export, data download/import, source promotion, Supabase migration or deployment occurred during this follow-up.
