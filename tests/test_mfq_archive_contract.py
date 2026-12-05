@@ -9,7 +9,7 @@ class MatchFactorArchiveContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.edge = EDGE.read_text(encoding="utf-8")
-        cls.migration = MIGRATION.read_text(encoding="utf-8")
+        cls.migration = MIGRATION.read_text(encoding="utf-8").lower()
 
     def test_all_internal_sport_codes_are_supported(self):
         for sport in ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB"):
