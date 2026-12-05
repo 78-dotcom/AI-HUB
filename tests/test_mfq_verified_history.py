@@ -171,7 +171,7 @@ class VerifiedHistoryTests(unittest.TestCase):
             row("2026-11-01", stats=None),
             row("2026-11-01", entity_type="coach"),
             row("2026-11-01", corroborating_sources=["feed-a", " FEED-A "]),
-            row("2026-11-01", corroborating_sources=["feed-a", "feed-b"]),
+            row("2026-11-01", corroborating_sources=["feed-a"]),
         ):
             with self.subTest(bad_row=bad_row):
                 with self.assertRaises(history.VerifiedHistoryError):
