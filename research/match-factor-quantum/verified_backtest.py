@@ -7,7 +7,7 @@ and are not silently dropped from coverage reporting.
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
 try:
@@ -44,17 +44,48 @@ def _probabilities(value: Any) -> dict[str, float]:
     return probabilities
 
 
+def _load_verified_settlement(
+    sport: str, canonical_event_key: str, kickoff_utc: str
+) -> dict[str, Any] | None:
+    """Load one two-owner final-result fact from the private Supabase view."""
+    from pathlib import Path
+    import importlib.util
+    module_path = Path(__file__).resolve().with_name("verified_data.py")
+    spec = importlib.util.spec_from_file_location("mfq_verified_settlement_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Verified settlement adapter is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    rows = module.load_verified_event_facts(
+        sport,
+        canonical_event_key,
+        datetime.now(timezone.utc).isoformat(),
+        after_utc=kickoff_utc,
+        fact_types=["final_result"],
+    )
+    if len(rows) != 1:
+        return None
+    row = rows[0]
+    value = row.get("fact_value")
+    if not isinstance(value, dict) or not isinstance(value.get("outcome"), str):
+        return None
+    if row.get("fact_type") != "final_result" or row.get("canonical_event_key") != canonical_event_key:
+        return None
+    return {"actual": value["outcome"], "evidence": row}
+
+
 def evaluate_verified_walk_forward(
     fixtures: Iterable[dict[str, Any]],
     *,
     engine: Callable[..., Any],
 ) -> dict[str, Any]:
-    """Evaluate fixtures in kickoff order; score only predictions passing the gate.
+    """Evaluate fixtures in kickoff order; load predictions and labels from verified sources.
 
     Each fixture requires a canonical event_id, sport, market, kickoff_utc,
-    entity_keys, two-owner pre_event_checks, actual, and two-owner
-    actual_evidence timestamped at or after kickoff. The actual result is held
-    outside the gate and is never passed to the prediction engine.
+    canonical_event_key and participant entity_keys. Target facts are read
+    before kickoff; the final_result label is independently loaded from the
+    same rights-filtered Supabase view at/after kickoff. Actual results never
+    enter the prediction engine.
     """
     ordered = list(fixtures)
     normalized = []
@@ -62,13 +93,15 @@ def evaluate_verified_walk_forward(
     for fixture in ordered:
         if not isinstance(fixture, dict):
             raise ValueError("Every walk-forward fixture must be an object.")
-        required = {"event_id", "sport", "market", "kickoff_utc", "entity_keys", "pre_event_checks", "actual", "actual_evidence"}
+        required = {"event_id", "sport", "market", "kickoff_utc", "canonical_event_key", "entity_keys"}
         missing = required - set(fixture)
         if missing:
             raise ValueError(f"Fixture is missing required fields: {sorted(missing)}")
         kickoff = _utc(fixture["kickoff_utc"])
         if not isinstance(fixture["event_id"], str) or not fixture["event_id"].strip():
             raise ValueError("event_id must be a non-empty canonical event identifier.")
+        if not isinstance(fixture["canonical_event_key"], str) or not fixture["canonical_event_key"].strip():
+            raise ValueError("canonical_event_key must be non-empty.")
         event_key = (fixture["event_id"], str(fixture["sport"]).upper(),
                      str(fixture["market"]), kickoff.isoformat(), tuple(fixture["entity_keys"]))
         if event_key in seen:
@@ -80,44 +113,26 @@ def evaluate_verified_walk_forward(
     scored = []
     blocked = []
     for kickoff, fixture in normalized:
-        evidence = fixture["actual_evidence"]
-        if not isinstance(evidence, dict) or evidence.get("verified") is not True:
-            blocked.append({
-                "event_id": fixture["event_id"],
-                "kickoff_utc": kickoff.isoformat(),
-                "sport": fixture["sport"],
-                "market": fixture["market"],
-                "reason": "Actual result lacks verified settlement evidence.",
-            })
-            continue
-        owners = evidence.get("independent_owner_ids")
-        source_ids = evidence.get("source_ids")
-        if (
-            not isinstance(owners, list)
-            or len({str(owner).strip() for owner in owners if str(owner).strip()}) < 2
-            or not isinstance(source_ids, list)
-            or len({str(source).strip() for source in source_ids if str(source).strip()}) < 2
-            or evidence.get("value") != fixture["actual"]
-        ):
-            blocked.append({
-                "event_id": fixture["event_id"],
-                "kickoff_utc": kickoff.isoformat(),
-                "sport": fixture["sport"],
-                "market": fixture["market"],
-                "reason": "Actual result lacks two-owner agreement or does not match settlement evidence.",
-            })
-            continue
         try:
-            settled_at = _utc(evidence.get("checked_at_utc", ""))
-        except (TypeError, ValueError):
-            settled_at = None
-        if settled_at is None or settled_at < kickoff:
+            settlement = _load_verified_settlement(
+                fixture["sport"], fixture["canonical_event_key"], kickoff.isoformat()
+            )
+        except Exception as exc:
             blocked.append({
                 "event_id": fixture["event_id"],
                 "kickoff_utc": kickoff.isoformat(),
                 "sport": fixture["sport"],
                 "market": fixture["market"],
-                "reason": "Settlement evidence must be timestamped at or after kickoff.",
+                "reason": f"Verified settlement lookup failed: {exc}",
+            })
+            continue
+        if not isinstance(settlement, dict) or not isinstance(settlement.get("actual"), str):
+            blocked.append({
+                "event_id": fixture["event_id"],
+                "kickoff_utc": kickoff.isoformat(),
+                "sport": fixture["sport"],
+                "market": fixture["market"],
+                "reason": "No unique two-owner final_result fact is available after kickoff.",
             })
             continue
 
@@ -127,7 +142,7 @@ def evaluate_verified_walk_forward(
                 market=fixture["market"],
                 target_kickoff_utc=kickoff.isoformat(),
                 entity_keys=fixture["entity_keys"],
-                pre_event_checks=fixture["pre_event_checks"],
+                canonical_event_key=fixture["canonical_event_key"],
                 engine=engine,
             )
         except PredictionBlocked as exc:
@@ -155,9 +170,9 @@ def evaluate_verified_walk_forward(
         if not isinstance(prediction, dict) or "probabilities" not in prediction:
             raise ValueError("Market engine must return a probabilities object.")
         probabilities = _probabilities(prediction["probabilities"])
-        actual = fixture["actual"]
-        if not isinstance(actual, str) or actual not in probabilities:
-            raise ValueError("Actual outcome must match one of the engine probability labels.")
+        actual = settlement["actual"]
+        if actual not in probabilities:
+            raise ValueError("Verified final_result outcome does not match engine probability labels.")
         brier = sum(
             (probability - (1.0 if outcome == actual else 0.0)) ** 2
             for outcome, probability in probabilities.items()
@@ -187,6 +202,6 @@ def evaluate_verified_walk_forward(
         "accuracy": sum(row["predicted"] == row["actual"] for row in scored) / count if count else None,
         "predictions": scored,
         "blocked": blocked,
-        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; two-owner pre-kickoff target checks; two-owner post-kickoff settlement evidence; actual outcome never enters the engine; blocked fixtures excluded from accuracy and retained in coverage.",
-        "limitations": "No ROI, EV or closing-line value is reported because archived bookmaker odds and settlement rules are not part of this verified walk-forward input.",
+        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; rights-filtered two-owner target facts observed before kickoff; final_result labels loaded from the same view at/after kickoff; actual outcome never enters the engine; blocked fixtures excluded from accuracy and retained in coverage.",
+        "limitations": "No ROI, EV or closing-line value is reported because archived bookmaker prices and settlement rules are not part of this verified walk-forward input.",
     }
