@@ -151,6 +151,145 @@ for NHL, NBA, KHL, tennis, volleyball, MLB and American football. Do not treat
 multiple brands under one owner as separate sources and do not seek a third
 owner.
 
+## Additional independent-owner and rights findings (2026-12-05)
+
+This pass evaluates the other seven directions as well as the football pair.
+A candidate is not an approved source merely because it has an API, a free
+download, or a separate website. Ownership, row-level provenance, exact use
+scopes and event-level agreement remain separate checks.
+
+### American football (NFL and NCAA — one Match-Factor direction)
+
+- **CollegeFootballData (CFBD), operated by Rad Sports Analytics LLC** is a
+  strong rights candidate: its Terms effective 2026-08-12 expressly permit
+  commercial applications, private caching/storage, historical analysis,
+  backtesting, feature engineering, model training and commercialization of
+  independently created predictions. Raw API data may not be redistributed
+  as a standalone dataset or feed; attribution is recommended, not mandatory.
+  An API key and quota apply. Source: https://collegefootballdata.com/terms.
+- **nflverse** publishes most of its data releases under CC BY 4.0, but its
+  own licensing notes say FTN datasets use CC BY-SA 4.0 and each feed/release
+  must be checked individually. Do not blanket-approve the entire repository.
+  Source: https://github.com/nflverse/nflverse-data.
+- CFBD and nflverse are candidate provider groups, not yet accepted as
+  independent corroboration for the same fact. Preserve per-feed provenance
+  and confirm whether the particular schedule, score, team-stat or player-stat
+  row is independently collected rather than copied from the NCAA/NFL source.
+  NFL and NCAA remain separate competition identities within this single
+  Match-Factor direction; do not merge their team histories.
+
+### MLB
+
+- **Retrosheet** explicitly permits any use of its downloadable information,
+  including commercial products, provided its required copyright/attribution
+  notice is displayed prominently. This makes it a strong independent
+  historical-data candidate. It does not guarantee accuracy; exact season
+  coverage and row-level game identity must be checked before import.
+  Sources: https://www.retrosheet.org/downloads/csvoverview.html and
+  https://www.retrosheet.org/gamenew.htm.
+- MLB Official Stats and Baseball Savant remain one MLB upstream-owner group.
+  MLB.com terms prohibit automated scripts collecting information and limit
+  website materials to private non-commercial use absent permission. Do not
+  treat Baseball Savant as an independent second owner for MLB Stats.
+  Source: https://www.mlb.com/official-information/terms-of-use.
+
+### NHL
+
+- NHL.com Terms prohibit unauthorized automated scraping/harvesting and limit
+  NHL Content to personal, non-commercial informational use absent written
+  permission. The existing NHL.com Stats and NHL EDGE records therefore remain
+  one owner group and are not cleared for the planned automated commercial
+  pipeline. Source: https://www.nhl.com/info/terms-of-service.
+- **Puck Nightly** publishes its own xG, GSAx and other model-derived analytics
+  under CC BY 4.0, including commercial reuse with attribution. However, its
+  own methodology states that scores, play-by-play, shot locations, box scores,
+  shifts, rosters and standings come from NHL public feeds. Therefore it may
+  be a separate owner for its own derived analytics only; it is NOT an
+  independent second owner for NHL scores, shots or raw box-score facts.
+  Sources: https://pucknightly.com/data-license and
+  https://pucknightly.com/methodology.
+- No second owner for raw NHL game facts is approved in this pass. Keep
+  automated NHL collection blocked until written permission or an independently
+  licensed feed is documented.
+
+### NBA
+
+- NBA.com Terms identify NBA Media Ventures and related NBA entities as
+  operators and prohibit public/commercial reuse of Basketball Content without
+  written permission; NBA Statistics have additional restrictions. Source:
+  https://www.nba.com/termsofuse.
+- Sports Reference's data-use policy expressly prohibits using its material
+  to build competing databases or train/fine-tune AI and predictive models
+  without permission. Source: https://www.sports-reference.com/data_use.html.
+- The large Kaggle NBA history dataset labelled CC0 is described by its
+  downstream consumers as derived from NBA.com box scores. It is not a
+  separate independent upstream owner from NBA.com. Do not count it as a
+  second source. A separately hosted CSV or Kaggle mirror does not change
+  provenance.
+- No pair of rights-cleared, genuinely independent owners for NBA box-score
+  facts is established. Keep the NBA model-data gate closed pending a suitable
+  licensed source or written permission.
+
+### KHL
+
+- KHL.ru and KHL Webcaster remain the same upstream owner.
+- IceStat explicitly says its schedule, results and box scores come from
+  khl.ru. It is an independent analytics project, but not an independent
+  upstream owner for those underlying game facts. Source:
+  https://icestat.ru/en/.
+- Ice Hockey API advertises deep KHL historical coverage, and SportStatsAPI
+  advertises a KHL feed; their commercial-use, retention, model-training and
+  redistribution scopes have not been established here. SportStatsAPI's free
+  tier is described as non-commercial. Do not ingest either without a
+  source-specific licence review. Sources: https://icehockeyapi.com/leagues/lg_r92era2x
+  and https://sportstatsapi.com/coverage/hockey/russia/khl/.
+- No approved independent second owner for KHL game facts is established.
+
+### Volleyball
+
+- FIVB VIS and Volleyball World are mapped to the same FIVB/VBW owner group.
+  The Volleyball World terms grant only personal, non-commercial use and
+  prohibit scraping, caching, storing or redistributing content absent
+  authorization. Source: https://www.volleyballworld.com/terms-of-service.
+- Volleybox terms prohibit scraping/harvesting without permission and state
+  that platform content is owned by Volleybox or its licensors. It is not an
+  approved bulk-history source. Source: https://volleybox.net/terms.
+- The Volleyball API free feed prohibits bulk database reconstruction and
+  competing-product use (already blocked in the rights queue).
+- No second rights-cleared independent owner for persistent volleyball
+  match history is established.
+
+### Tennis
+
+- ATP Tour, WTA and ITF are distinct official owner groups, but each must be
+  reviewed separately for automated collection, storage, model training,
+  derived predictions and commercial use. Public visibility is not approval.
+- TennisDataset.com advertises a no-login 30-day sample under CC BY 4.0 and a
+  much larger paid archive. This is a candidate for limited sample evaluation,
+  not a blanket approval: the exact downloadable file, attribution, source
+  provenance and whether its factual rows are independently compiled must be
+  inspected before it is counted as a second owner. Source:
+  https://tennisdataset.com/.
+- Tennis Abstract / Sackmann-derived data carries CC BY-NC-SA 4.0 restrictions
+  in the reviewed dataset licence and is not suitable for the intended
+  commercial pipeline. Tennis Data's terms expressly prohibit commercial use
+  without a licence and prohibit scraping/data mining for betting or model
+  training. Sources: https://github.com/ryantjx/tennis-match-data/blob/main/DATA_LICENSE.md
+  and https://results.tennisdata.com/en/terms-and-conditions.
+- No two-owner, rights-cleared tennis match-history pair is approved yet.
+
+### Current decision
+
+The only promising pair with a plausible commercial-use path is football
+(OpenLigaDB + OpenFootball), but it remains blocked pending the OpenLigaDB
+accuracy-risk clause review and OpenFootball row-level provenance. Retrosheet
+is a strong MLB historical candidate; CFBD is a strong American-football
+rights candidate; nflverse is a feed-specific CC BY candidate; Puck Nightly
+can supply separately licensed NHL-derived analytics only. None of these
+findings automatically approves a source or changes the live database.
+No source has been auto-enabled, no raw feed has been ingested, and no
+third source is being sought.
+
 ## Database enforcement
 
 Migration
