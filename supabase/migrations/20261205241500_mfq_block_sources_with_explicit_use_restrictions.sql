@@ -54,7 +54,9 @@ WITH blocked_sources AS (
     'LiveScores Football Results Archive',
     'NBA Official Injury Report',
     'NBA.com Game Recaps',
-    'NBA.com Stats'
+    'NBA.com Stats',
+    'Flashscore',
+    'UEFA.com'
   )
 )
 INSERT INTO mfq.source_rights_reviews (
