@@ -133,9 +133,10 @@ def validate_import_rights(row, rights_registry=None):
         raise PermissionError(f'Data source is not cleared for this project: {denied}')
     if not source_label:
         raise ValueError('CSV source is required to match an exact rights-review record')
-    eligible, reason, _ = check_source_rights(row['source'].strip(), rights_registry)
+    source_name = row['source'].strip()
+    eligible, reason, _ = check_source_rights(source_name, rights_registry)
     if not eligible:
-        raise PermissionError(f'Source {row[\"source\"].strip()} is not rights-cleared: {reason}')
+        raise PermissionError(f'Source {source_name} is not rights-cleared: {reason}')
     return True
 
 def import_normalized_csv(csv_path, sport, db_path, *, rights_registry=None):
