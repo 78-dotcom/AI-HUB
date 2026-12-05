@@ -181,3 +181,18 @@ Also strengthened the participant-history builder so it independently revalidate
 - No live migration, source approval, QC audit insertion, Edge Function deployment or merge occurred.
 
 **Status:** the added owner-binding and participant as-of checks are implemented and automated tests pass. Production remains blocked on rights-cleared providers, real QC samples, verified 20-match coverage, calibration, walk-forward backtests and prospective paper trading.
+
+
+## QC audit timestamp integrity — 2026-12-05
+
+A final point-in-time review identified that a caller could otherwise backdate `checked_at_utc` when inserting a QC audit. That would let an audit recorded after a historical kickoff appear eligible for that earlier prediction cutoff.
+
+The QC audit insert trigger now stamps both `checked_at_utc` and `created_at_utc` from the same database `clock_timestamp()`. Caller-supplied values cannot backdate or future-date audit availability. Existing as-of SQL and Python checks then ensure the audit was available by the prediction cutoff and had not expired.
+
+Verification after this change:
+- GitHub Actions run `47519029658` passed focused Match-Factor tests, full repository tests, quantum simulator tests and compile checks.
+- The 19-file pending migration chain (18 migrations after the live ledger plus the new QC migration) replayed successfully in one explicit transaction and was rolled back.
+- Live Supabase remains at 41 applied migrations, latest `20261205071914`; QC/rights objects remain absent after rollback.
+- A second attached CI run was still in progress at the time of this record; no production action depends on it.
+
+No live migration or deployment occurred.
