@@ -73,3 +73,14 @@ OpenLigaDB states that its match data is entered by its own registered users and
 ## Technical note
 
 The audit was read-only against the live database. The pending rights-gate migration was not applied. The GitHub PR remains draft and unmerged.
+
+
+## Architecture update — primary source plus independent QC control
+
+This audit was originally written under the earlier rule requiring two independent owners for every verified fact. Match-Factor's current proposed architecture is now **one rights-approved primary source plus a separate independent control source used for scoped QC audits**. Accordingly, the earlier pair tables and "no pair admitted" conclusions are historical candidate assessments, not the current ingestion contract.
+
+Do not infer that any provider in this audit is now approved. Re-evaluate each candidate for its role:
+- primary feed: exact rights for collection, storage, model training, prediction generation, derived commercial outputs and retention;
+- control feed: independent upstream provenance for the audited fields, plus rights to perform QC comparison and retain audit evidence.
+
+Use `INDEPENDENT_QC_CONTROL_CANDIDATES_2026-12-05.md` and `SPORTSDATAIO_PROVIDER_QUALIFICATION_2026-12-05.md` for the current candidate assessment. All sources remain fail-closed pending written rights review, field-level provenance, feed-depth validation and human approval.
