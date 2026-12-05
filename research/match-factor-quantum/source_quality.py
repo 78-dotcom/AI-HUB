@@ -25,6 +25,7 @@ REQUIRED_PRIMARY_QC_FIELDS = {
     "qc_sample_size",
     "qc_match_count",
     "qc_discrepancy_count",
+    "qc_unresolved_material_discrepancies",
 }
 
 
@@ -99,8 +100,16 @@ def validate_primary_control_provenance(
         raise SourceQualityError("QC audit counts must be integers.") from exc
     if sample <= 0 or matched < 0 or discrepancies < 0:
         raise SourceQualityError("QC audit counts are outside their valid range.")
+    try:
+        unresolved = int(row["qc_unresolved_material_discrepancies"])
+    except (TypeError, ValueError) as exc:
+        raise SourceQualityError("QC unresolved-discrepancy count must be an integer.") from exc
+    if unresolved < 0:
+        raise SourceQualityError("QC unresolved-discrepancy count cannot be negative.")
     if matched + discrepancies != sample:
         raise SourceQualityError("QC audit denominator does not reconcile.")
+    if status == "pass" and unresolved != 0:
+        raise SourceQualityError("Passing QC audit cannot contain unresolved material discrepancies.")
 
     checked = _utc(row["qc_checked_at_utc"], "qc_checked_at_utc")
     expires = _utc(row["qc_expires_at_utc"], "qc_expires_at_utc")
