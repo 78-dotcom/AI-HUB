@@ -28,6 +28,24 @@ class EventTimeAssignmentReadGateTests(unittest.TestCase):
         self.assertIn("a.valid_to_utc > p_effective_at", self.sql)
         self.assertIn("c.closed_at_utc <= p_effective_at", self.sql)
 
+    def test_archive_requires_assignments_and_qc_by_prediction_time(self):
+        self.assertIn(
+            "create or replace function mfq.assert_archive_primary_qc_assignments()",
+            self.sql,
+        )
+        self.assertGreaterEqual(
+            self.sql.count("a.created_at_utc <= new.prediction_time_utc"),
+            2,
+        )
+        self.assertIn(
+            "v_audit_row.checked_at_utc > new.prediction_time_utc",
+            self.sql,
+        )
+        self.assertIn(
+            "v_audit_row.expires_at_utc <= new.prediction_time_utc",
+            self.sql,
+        )
+
     def test_legacy_score_view_is_retired_as_a_direct_read_path(self):
         self.assertIn(
             "alter view mfq.verified_score_history",
