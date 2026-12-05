@@ -101,7 +101,7 @@ SportStatsAPI advertises KHL fixtures, results, standings, live scores and match
 
 The public page has a material coverage inconsistency: its match section says box scores with team and player lines are included, while the teams/players section says player stats are not included at the Full data level. Resolve this before treating it as a deep-stat feed.
 
-SportStatsAPI's terms (published 11 November 2026) permit paid-plan customers to use data in commercial products, build predictions/statistical models/AI-assisted applications, and keep historical factual records without a fixed deletion deadline, subject to law and third-party rights. However:
+The SportStatsAPI terms page is internally date-inconsistent: it says it was published 11 November 2026, but also refers to a version dated 11 December 2026, which is future relative to this audit date. The rights analysis below is provisional and must be confirmed against the version that would apply to the intended account. The page states that paid-plan customers may use data in commercial products, build predictions/statistical models/AI-assisted applications, and keep historical factual records without a fixed deletion deadline, subject to law and third-party rights. However:
 - the provider aggregates public sources, openly licensed datasets and commercial providers;
 - commercial supplier identities and agreements are confidential;
 - the standard plan does not include supplier agreements or sublicence certificates;
