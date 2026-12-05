@@ -138,6 +138,34 @@ six-scope approval before making a network request or persisting data. The old
 cannot bypass the registry. NHL automated collection remains hard-disabled
 pending written permission.
 
+## Legacy rows and retention gap (live audit, 2026-12-05)
+
+A read-only count of the live raw tables found existing records from sources
+that are now restricted or still lack a rights decision:
+
+| Source | Research observations | Participant-history rows |
+|---|---:|---:|
+| LiveScores Football Results Archive | 0 | 42 |
+| NBA Official Injury Report | 6 | 0 |
+| NBA.com Stats | 5 | 44 |
+| KHL Webcaster Keyless API | 22 | 813 |
+| KHL.ru | 3 | 4 |
+| OpenFootball Public Domain Results and Fixtures | 415 | 7,206 |
+| OpenLigaDB Community Match Results | 294 | 0 |
+
+No rows were found for football-data.co.uk, TennisMyLife or Volleyball API Free
+Results Feed. NBA Game Recaps also had no rows.
+
+The pending rights migration and BEFORE INSERT/UPDATE triggers do **not** delete
+or rewrite these legacy records. The new verified views will exclude every
+source without current approval, but raw rows remain in their original tables.
+This is intentional: no destructive live cleanup was authorized. A separate
+retention review must determine which legacy rows may lawfully remain stored,
+which must be quarantined or deleted, and whether provider-specific retention
+or attribution conditions apply. Until that review is completed, legacy
+unreviewed/restricted rows are audit-only and must not be used for training,
+prediction generation, publication or commercial output.
+
 ## Offline audit registry
 
 The offline `source_audit.py` command requires a separate rights JSON file in
