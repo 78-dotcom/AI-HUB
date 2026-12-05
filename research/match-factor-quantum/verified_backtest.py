@@ -51,9 +51,10 @@ def evaluate_verified_walk_forward(
 ) -> dict[str, Any]:
     """Evaluate fixtures in kickoff order; score only predictions passing the gate.
 
-    Each fixture requires sport, market, kickoff_utc, entity_keys,
-    pre_event_checks and actual. The actual result is held outside the gate and
-    is never passed to the prediction engine.
+    Each fixture requires a canonical event_id, sport, market, kickoff_utc,
+    entity_keys, two-owner pre_event_checks, actual, and two-owner
+    actual_evidence timestamped at or after kickoff. The actual result is held
+    outside the gate and is never passed to the prediction engine.
     """
     ordered = list(fixtures)
     normalized = []
@@ -128,6 +129,7 @@ def evaluate_verified_walk_forward(
             )
         except PredictionBlocked as exc:
             blocked.append({
+                "event_id": fixture["event_id"],
                 "kickoff_utc": kickoff.isoformat(),
                 "sport": fixture["sport"],
                 "market": fixture["market"],
@@ -137,6 +139,7 @@ def evaluate_verified_walk_forward(
 
         if gated["status"] != "engine_completed":
             blocked.append({
+                "event_id": fixture["event_id"],
                 "kickoff_utc": kickoff.isoformat(),
                 "sport": fixture["sport"],
                 "market": fixture["market"],
@@ -158,7 +161,6 @@ def evaluate_verified_walk_forward(
         )
         log_loss = -math.log(max(1e-15, probabilities[actual]))
         scored.append({
-            "event_id": fixture["event_id"],
             "event_id": fixture["event_id"],
             "kickoff_utc": kickoff.isoformat(),
             "sport": fixture["sport"],
@@ -182,6 +184,6 @@ def evaluate_verified_walk_forward(
         "accuracy": sum(row["predicted"] == row["actual"] for row in scored) / count if count else None,
         "predictions": scored,
         "blocked": blocked,
-        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; two-owner pre-kickoff target checks; actual outcome never enters the engine; blocked fixtures excluded from accuracy and retained in coverage.",
+        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; two-owner pre-kickoff target checks; two-owner post-kickoff settlement evidence; actual outcome never enters the engine; blocked fixtures excluded from accuracy and retained in coverage.",
         "limitations": "No ROI, EV or closing-line value is reported because archived bookmaker odds and settlement rules are not part of this verified walk-forward input.",
     }
