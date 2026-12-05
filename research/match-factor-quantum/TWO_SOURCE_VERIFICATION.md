@@ -39,7 +39,10 @@ sources fail closed.
 
 The Supabase views `mfq.verified_research_facts`,
 `mfq.verified_entity_match_history`, and `mfq.verified_score_history` require
-at least two distinct enabled `upstream_owner_id` values. The server-only RPCs
+at least two distinct upstream owners **and** source-specific rights approval
+for collection, storage, model training, prediction generation, public output
+and commercial use. They join `mfq.prediction_eligible_sources`; an enabled
+flag or owner mapping alone is never sufficient. See [SOURCE_RIGHTS.md](SOURCE_RIGHTS.md). The server-only RPCs
 remain restricted to `service_role`. The Python adapter and participant
 history builder independently reject rows with fewer than two distinct owners
 or fewer than two distinct corroborating source names.
@@ -61,13 +64,16 @@ No third source is required merely to raise the count.
 
 ## Audit command
 
-`python research/match-factor-quantum/source_audit.py --csv observations.csv --registry source_ownership.json --output audit.json`
+`python research/match-factor-quantum/source_audit.py --csv observations.csv --registry source_ownership.json --rights-registry source_rights.json --output audit.json`
 
 CSV columns:
 `event_key,fact_key,fact_value,source_name,source_url,retrieved_at_utc`
 
-The JSON registry maps exact source names to reviewed owner-group IDs. Aliases
-under one publisher must map to the same owner-group ID. Exit code 0 means every
-audited fact passed the two-owner gate. Exit code 2 means at least one fact is
+The owner JSON maps exact source names to reviewed owner-group IDs. A separate
+rights JSON maps each source to an explicit approved/restricted/rejected review,
+permitted scopes, timestamp, reviewer and HTTPS evidence URL. Missing rights
+records or required scopes are excluded from corroboration. Aliases under one
+publisher must map to the same owner-group ID. Exit code 0 means every audited
+fact passed both the two-owner and rights gates. Exit code 2 means at least one fact is
 unverified or conflicting. Unknown source names and malformed provenance are
 rejected.
