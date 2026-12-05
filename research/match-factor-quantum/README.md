@@ -125,6 +125,31 @@ back to SQLite or raw tables. The participant adapter calls only the two-argumen
 threshold, distinct corroborating source names, canonical keys, required
 payload shapes, and both event-date and collection-time cutoffs on every row.
 
+## Verified prediction gate (integration seam)
+
+`prediction_gate.py` is the single fail-closed orchestration seam between the
+verified participant-history reader and any future sport/market engine. It
+requires two to four canonical participants, a timezone-aware target kickoff,
+a market identifier, every sport-specific target-event check, and 20 fresh
+verified matches per participant with every required normalized statistic.
+It passes only those selected verified histories to the injected engine.
+Missing/stale/short/conflicting/unavailable history or incomplete target
+checks block execution; loader errors raise `PredictionBlocked`. There is no
+SQLite, raw-table, score-only, or unverified fallback.
+
+The module is a gate, **not a calibrated prediction engine**. Its injected
+engine must still be a separately reviewed, sport/market-specific model with
+validated inputs and walk-forward calibration. The current NBA/tennis Monte
+Carlo routines remain research simulators and must not be treated as production
+engines merely because they can be called behind this gate. Target-event check
+flags must be populated by independent verified lineup/injury/availability
+workflows, not inferred from historical participant rows.
+
+Tests: `tests/test_mfq_prediction_gate.py` exercises successful dispatch and
+fail-closed behavior for missing lineups, missing injuries, stale or short
+history, missing model statistics, missing participants, invalid targets,
+and unavailable Supabase history.
+
 `ready_for_prediction` is stricter than `history_complete`: it requires the full
 20-match sample, a fresh latest match, and every normalized field in
 `MODEL_REQUIRED_STATS` for that sport on every selected row. A score-only row,
