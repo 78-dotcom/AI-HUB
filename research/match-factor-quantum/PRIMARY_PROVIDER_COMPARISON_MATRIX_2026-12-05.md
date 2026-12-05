@@ -109,3 +109,52 @@ A provider advances from candidate only after all of the following are available
 - MySportsFeeds terms: https://www.mysportsfeeds.com/terms-use/
 - Retrosheet event-file rights: https://www.retrosheet.org/gamenew.htm
 - TennisData.App terms: https://tennisdata.app/terms/
+
+
+## Football and tennis qualification update — 2026-12-05
+
+### Major football: competition-specific comparison
+
+Sportradar is now a serious technical candidate alongside Goalserve and SportsDataIO, but its coverage is explicitly tiered by competition and season. Its Soccer API coverage matrix defines nine tiers. Tier 1 includes live extended player statistics, deeper team statistics, detailed timelines, pre-match lineups and formations, rosters and a missing-players service. Tier 2 includes deeper stats and lineups (formations for most matches); Tier 3 has hard facts and pre-match lineups but formations only for a few matches; Tiers 4–5 add lineups and hard facts only post-match. Tiers 7–9 lack meaningful lineup/player-stat depth. Therefore a league name appearing in the catalogue is not enough: record exact season tier and the Season Info coverage flags before admitting a competition.
+
+Sportradar's historical guide says soccer data can extend to 2007 depending on competition and tier, but the normal rule of thumb is current season plus two previous seasons. Historical match stats are retrieved event by event from season schedules and sport-event feeds. It also says data is primarily collected by Sportradar. This establishes historical result/stat retrieval, not a complete immutable archive of what was knowable before kickoff; historical pre-match lineup, missing-player and injury timestamps still need field-level proof.
+
+SportsDataIO publicly documents projected/confirmed XI and substitute benches, formation/pitch positions, injury fields, and confirmed lineups available 10 minutes to one hour before kickoff. Its public injury list is competition-limited (including Premier League, La Liga, Bundesliga, Serie A, Ligue 1, Eredivisie, Champions League and selected international tournaments). Its soccer odds feed documents opening price, line movements and closing price for supported leagues. The historical guide's general archive limitation remains material: latest revision only, no as-of query or revision trail. Do not assume that current lineup/injury endpoints reconstruct historical pre-match states.
+
+Goalserve publicly claims 500+ live soccer leagues, historical results back to 2006, detailed player/team statistics from 2016, historical lineups/cards/goals/substitutions, and prematch/inplay odds. Its FAQ says live lineups/formations arrive 45–60 seconds before kickoff and player statistics include shots, passes, crosses, assists and goals. These are vendor claims and do not by themselves prove historical point-in-time lineup/injury snapshots, xG, complete competition-specific field coverage, immutable corrections or upstream independence. Its aggregation/data-exchange model and 2020 public terms remain unresolved blockers.
+
+Football disposition: no universal winner. Shortlist by competition/field:
+- Sportradar: technically strongest documented coverage taxonomy and deep Tier 1/2 data; verify each competition-season, historical lineup/missing-player snapshots, correction history, contract rights and upstream.
+- SportsDataIO: useful lineup/bench/formation/injury and timestamped odds workflow for the expressly covered competitions; historical as-of reconstruction is not established.
+- Goalserve: broad historical/competition reach candidate; lineup timing and player stats advertised, but provenance, rights and point-in-time archive remain unresolved.
+- xG, advanced event coordinates and any other non-explicit metric remain not-established until the exact competition/season endpoint and sample payload prove them.
+
+### Tennis: tour/tier and official-rights distinction
+
+Sportradar's Tennis coverage matrix gives a precise but non-uniform map: Grand Slams Tier 1 have extended stats, full point-by-point from round 1 and post-match corrections; ATP Tour and Challenger Tier 2 have official data, standard stats, point-by-point from round 1 and corrections; WTA upper tiers have standard stats and point-by-point from round 1; ITF Tier 5 is documented only through 2024, without post-match corrections or court information; WTA 250/125 Tier 6 has point-by-point only from semifinals. Qualification rounds can have lower coverage than main draws. Every candidate match must therefore carry its competition tier and actual per-match coverage flags; do not infer qualifier coverage from the main draw.
+
+The official ATP/Tennis Data Innovations announcement says Sportradar holds global ATP data and betting-streaming rights for ATP Tour and Challenger events for a six-year cycle beginning 2024. Sportradar's API FAQ separately says it independently collects tennis data generally, but supplies official data for ATP tournaments only. Consequently:
+- ATP/Challenger: Sportradar is a strong official-data primary candidate, but it is not automatically independent control for another feed that sources the same ATP/TDI distribution.
+- WTA: Sportradar says its tennis data is independently collected, not official WTA data. This may make it a control candidate against a different primary, but field-level collection and rights still require proof.
+- ITF: the documented Sportradar Tier 5 data stops at 2024; it cannot be assumed to provide current ITF point-by-point coverage.
+- Qualifiers and lower-tier events must be checked match by match through the coverage object.
+
+TennisData.App's commercial API docs expose ATP/WTA match identity, stats, point-by-point, bookmaker odds and odds movements as separate endpoints; the docs state no live/in-play odds and that not all data is live. It is an alternative candidate, but endpoint availability is not proof of complete tour/qualifier coverage, independent provenance, pre-event snapshots or licensed rights for every source component. Its terms and third-party rights limitations remain part of the approval gate.
+
+Goalserve advertises ATP/WTA/Grand Slam point-by-point and 10+ years of history, but exact Challenger/ITF/qualifier coverage, match-level completeness, corrections, rights and upstream lineage remain unproven in the public evidence reviewed.
+
+Tennis disposition: Sportradar leads for ATP/Challenger and explicitly documented WTA tiers; TennisData.App and Goalserve remain alternatives pending event-level samples and rights/provenance review. None is approved. A 20-match player history must not be assembled by silently blending tours or filling missing Challenger/ITF records from a different source.
+
+### New public evidence
+
+- Sportradar soccer coverage tiers: https://developer.sportradar.com/soccer/docs/soccer-ig-data-coverage-tiers
+- Sportradar soccer historical data: https://developer.sportradar.com/soccer/docs/soccer-ig-historical-data
+- Sportradar soccer API basics / extended stats: https://developer.sportradar.com/soccer/docs/soccer-ig-api-basics
+- SportsDataIO soccer coverage: https://sportsdata.io/developers/coverages/soccer
+- SportsDataIO soccer workflow: https://sportsdata.io/developers/workflow-guide/soccer
+- Goalserve football coverage: https://www.goalserve.com/en/sport-data-feeds/football-api/coverage
+- Goalserve soccer coverage and lineup timing: https://www.goalserve.com/en/sport-data-feeds/soccer-api/coverage
+- Sportradar tennis tiers: https://developer.sportradar.com/tennis/docs/tennis-ig-data-coverage-tiers
+- Sportradar tennis API FAQ (official ATP data vs independent collection): https://developer.sportradar.com/tennis/reference/faq
+- ATP/TDI announcement of Sportradar ATP and Challenger rights from 2024: https://www.atptour.com/en/news/sportradar-atp-partnership-december-2023
+- TennisData.App commercial API docs: https://tennisdata.app/tennis-api/docs/
