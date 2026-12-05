@@ -68,7 +68,7 @@ class VerifiedEventFactAdapterTests(unittest.TestCase):
             )
         return result, urlopen
 
-    def test_accepts_two_owner_pre_event_fact_and_sends_exact_rpc_filters(self):
+    def test_accepts_primary_with_independent_qc_and_sends_exact_rpc_filters(self):
         result, urlopen = self.call_loader([valid_row()])
         self.assertEqual(len(result), 1)
         request = urlopen.call_args.args[0]
