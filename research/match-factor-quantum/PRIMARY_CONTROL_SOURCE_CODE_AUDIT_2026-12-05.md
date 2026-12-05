@@ -90,3 +90,11 @@ Implemented on `mfq/primary-control-source-gate` (draft PR #52):
 ### Verification state
 
 The earlier CI run at the initial implementation checkpoint passed the focused Match-Factor, repository, and quantum simulator suites. A later run exposed two test-fixture errors after making the as-of participant-history argument mandatory; both fixture errors have been corrected in subsequent commits. The updated head still requires a fresh complete CI run and a rollback-only SQL replay before the implementation can be marked complete.
+
+
+### Additional verification update
+
+- Replayed the prerequisite rights migrations plus `20261205243000_mfq_primary_control_source_qc_gate.sql` inside one explicit transaction and rolled the transaction back.
+- SQL replay completed without an error.
+- Post-rollback verification: migration ledger still ends at `20261205071914` (41 applied migrations); `mfq.source_rights_reviews`, `mfq.source_quality_audits`, and `mfq.quality_control_eligible_sources` remain absent. No live schema change persisted.
+- The latest full repository CI attempt before the last assertion correction had 9 failures, all from a case-sensitive sport-code assertion in the new archive contract test; that assertion has been corrected. The focused Match-Factor tests passed on that run. A fresh full CI result on the corrected head is still pending.
