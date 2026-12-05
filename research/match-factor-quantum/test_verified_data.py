@@ -42,6 +42,11 @@ class VerifiedDataTests(unittest.TestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
 
+    def test_participant_and_score_history_rpc_names_are_distinct(self):
+        self.assertEqual(verified_data.PARTICIPANT_RPC, "mfq_verified_history")
+        self.assertEqual(verified_data.SCORE_RPC, "mfq_verified_score_history")
+        self.assertNotEqual(verified_data.PARTICIPANT_RPC, verified_data.SCORE_RPC)
+
     def test_reads_verified_history_through_server_only_rpc(self):
         seen = {}
         def fake_open(request, timeout):
