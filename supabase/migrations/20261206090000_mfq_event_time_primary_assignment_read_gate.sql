@@ -117,6 +117,14 @@ REVOKE ALL ON TABLE mfq.verified_research_facts
   FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE mfq.verified_research_facts TO service_role;
 
+-- The legacy score-history view depends on the pre-gate research-facts view.
+-- Model code uses the dedicated as-of RPC, not this direct view. Retire its
+-- direct service-role read path so renaming the dependency cannot leave a bypass.
+ALTER VIEW mfq.verified_score_history
+  RENAME TO verified_score_history_pre_assignment_gate;
+REVOKE ALL ON TABLE mfq.verified_score_history_pre_assignment_gate
+  FROM PUBLIC, anon, authenticated, service_role;
+
 -- Rename the existing RPC implementations, retaining their rights/QC and
 -- point-in-time checks. The public RPCs below add the missing assignment gate.
 ALTER FUNCTION public.mfq_verified_history(text, date, timestamptz)
