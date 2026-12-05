@@ -155,7 +155,8 @@ class VerifiedHistoryTests(unittest.TestCase):
     def test_rejects_post_cutoff_or_unverified_rows(self):
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
-                [row("2026-12-01")], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+                [row("2026-12-01")], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T19:00:00Z",
             )
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
@@ -219,7 +220,7 @@ class VerifiedHistoryTests(unittest.TestCase):
             result = history.load_verified_participant_histories(
                 "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
             )
-        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"], as_of_utc=None)
+        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"], as_of_utc="2026-12-01T19:00:00Z")
         self.assertEqual(result["participants"]["NBA:TEAM:ALPHA"]["sample_size"], 1)
 
     def test_requires_canonical_entity_keys(self):
