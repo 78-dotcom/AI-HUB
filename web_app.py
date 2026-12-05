@@ -46,6 +46,42 @@ app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
 @app.on_event("startup")
+async def verify_tavily_connection():
+    """Optional one-shot live integration check; never exposes the API key or search data."""
+    if os.getenv("TAVILY_STARTUP_SMOKE_TEST", "").strip() != "1":
+        return
+    api_key = os.getenv("TAVILY_API_KEY", "").strip()
+    if not api_key:
+        logger.error("Tavily startup smoke test failed: API key is not configured")
+        return
+    payload = {
+        "api_key": api_key,
+        "query": "AI HUB Tavily connectivity smoke test",
+        "search_depth": "basic",
+        "topic": "general",
+        "max_results": 1,
+        "include_answer": False,
+        "include_raw_content": False,
+        "include_images": False,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0)) as client:
+            response = await client.post("https://api.tavily.com/search", json=payload)
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise ValueError("Unexpected Tavily response")
+        logger.info(
+            "Tavily live startup smoke test passed; results=%s; response_time=%s",
+            len(data["results"]), data.get("response_time"),
+        )
+    except httpx.HTTPStatusError as exc:
+        logger.error("Tavily live startup smoke test failed; HTTP status=%s", exc.response.status_code)
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.error("Tavily live startup smoke test failed; error=%s", type(exc).__name__)
+
+
+@app.on_event("startup")
 async def verify_supabase_bridge():
     if not _bridge_configured():
         logger.warning("Supabase account database bridge is not configured")
