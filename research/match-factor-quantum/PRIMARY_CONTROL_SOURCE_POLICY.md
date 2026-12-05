@@ -13,11 +13,9 @@ This replaces the previous rule that every individual fact, match-history row, t
 
 For every prediction, build the form window separately for each participating team or player from that participant's **20 most recent completed matches before the target event's cutoff**. Never pool opponents, substitute score-only rows, or silently shorten the window. A smaller sample may be returned for diagnostics, but it is not prediction-ready; the implementation's readiness gate requires exactly 20 available records and the sport-specific model fields.
 
-For every match in that window:
-- retain one rights-approved primary-source record as the routine data input;
-- use the independent control resource to audit the primary feed's event identity and result, and the relevant model-critical field groups where the control resource has coverage;
-- record the control audit's actual scope, denominator, match count, discrepancy count, unresolved discrepancies, policy version and expiry. Do not claim that every field was checked if the control feed did not cover it;
-- quarantine any event or field with an unresolved material disagreement. A missing control observation is not a match and cannot be treated as a successful check.
+For every match in that window, retain one rights-approved primary-source record as the routine data input. Separately, apply the current QC policy to the primary feed: audit a reproducible representative sample through the independent control resource, and run targeted rechecks for critical fields, anomalies and material changes. The QC policy's configured `min_sample_size` determines the required control sample; it is not automatically all 20 matches and is not the model's 20-match history count.
+
+Record the control audit's actual scope, sample-selection method, denominator, fields checked, match/discrepancy counts, unresolved discrepancies, policy version and expiry. Do not claim that every match or field was checked if it was not. A missing control observation is not a successful check. Quarantine material disagreements and block the affected source/sport/competition/field/time scope until resolved.
 
 The 20-match window is distinct from the QC audit's configurable `min_sample_size`: one controls the model's historical form sample; the other controls whether a provider-quality audit has enough observations to pass. They must never be conflated.
 
