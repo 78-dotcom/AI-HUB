@@ -156,3 +156,28 @@ This section supersedes the earlier checkpoint above that said a fresh complete 
 4. Only then establish the required 20-match histories, run calibrated walk-forward backtests and prospective paper trading.
 
 **Current technical status:** implementation and automated verification are passing on the latest PR head; production acceptance remains blocked by the remaining cross-layer review and real source/rights/QC qualification. No source is approved, no QC audit is recorded, no Edge Function is deployed, and live betting remains disabled.
+
+
+## Current-owner binding hardening — 2026-12-05
+
+A further review found that QC audit insertion validated the primary/control owner IDs, but the verified read paths did not all re-check those IDs against the *current* source registry. If a source's upstream-owner mapping changed later, a previously passing audit could otherwise be treated as independent using stale owner IDs.
+
+Corrected in the forward-only QC migration:
+
+- Both verified views and both as-of RPCs now require the current primary source owner to match the audit's recorded primary owner.
+- Those readers now require the current control source owner to match the audit's recorded control owner and remain different from the current primary owner.
+- The score-only RPC also checks the current primary-owner binding before using the event-facts RPC.
+- The archive trigger already performed these current-owner comparisons; its checks were retained.
+- Added a regression test that asserts these owner-binding predicates remain present in all SQL read paths.
+
+Also strengthened the participant-history builder so it independently revalidates the QC audit against the requested prediction-time cutoff, rather than relying solely on the preceding RPC adapter check. Added tests for audits checked after the cutoff and audits expired at the cutoff. Renamed a legacy event-facts test whose name still described the retired per-row two-owner contract.
+
+### Verification after these changes
+
+- Latest branch head before this documentation update: `fc7b17bd830da600569cccbb88348754e4d327fc`.
+- Both attached GitHub Actions runs passed: focused Match-Factor tests, full repository tests, quantum simulator tests and compile checks.
+- Replayed all 18 migrations pending after the live ledger plus the new QC migration (19 files total) in one explicit transaction; the replay completed successfully and was rolled back.
+- Post-rollback live checks: 41 applied migrations, latest `20261205071914`; `source_rights_reviews`, `source_quality_audits` and `quality_control_eligible_sources` remain absent.
+- No live migration, source approval, QC audit insertion, Edge Function deployment or merge occurred.
+
+**Status:** the added owner-binding and participant as-of checks are implemented and automated tests pass. Production remains blocked on rights-cleared providers, real QC samples, verified 20-match coverage, calibration, walk-forward backtests and prospective paper trading.
