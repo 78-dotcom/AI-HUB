@@ -169,8 +169,12 @@ BEGIN
       AND (a.competition_scope = NEW.competition_scope
            OR a.competition_scope = '*'
            OR NEW.competition_scope = '*')
-      AND tstzrange(a.valid_from_utc, a.valid_to_utc, '[)')
-          && tstzrange(NEW.valid_from_utc, NEW.valid_to_utc, '[)')
+      AND tstzrange(
+            a.valid_from_utc,
+            coalesce((SELECT c.closed_at_utc FROM mfq.source_role_assignment_closures c
+                      WHERE c.assignment_id = a.assignment_id), a.valid_to_utc),
+            '[)'
+          ) && tstzrange(NEW.valid_from_utc, NEW.valid_to_utc, '[)')
       AND a.assignment_role <> NEW.assignment_role
       AND a.upstream_owner_id = NEW.upstream_owner_id
   ) THEN
