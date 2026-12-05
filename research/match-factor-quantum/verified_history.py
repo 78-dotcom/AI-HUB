@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime, time, timezone
 from functools import lru_cache
 import importlib.util
+import math
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -49,6 +50,16 @@ MODEL_REQUIRED_STATS = {
     "MLB": ("starter_era", "starter_fip", "bullpen_era",
             "batting_order_strength", "park_factor"),
 }
+
+MODEL_TEXT_STATS = {"TENNIS": {"surface"}}
+
+
+def _valid_model_stat(sport: str, field: str, value: Any) -> bool:
+    if field in MODEL_TEXT_STATS.get(sport, set()):
+        return isinstance(value, str) and bool(value.strip())
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(float(value))
 
 
 class VerifiedHistoryError(RuntimeError):
@@ -162,7 +173,7 @@ def build_verified_participant_histories(
             field
             for row in selected
             for field in required_stats
-            if row["stats"].get(field) is None
+            if not _valid_model_stat(sport, field, row["stats"].get(field))
         })
         prediction_sample_complete = n == 20 and count >= 20
         history_ready = prediction_sample_complete and not history_stale
@@ -179,7 +190,7 @@ def build_verified_participant_histories(
             )
         if missing_stats:
             warnings.append(
-                "Sport-specific model fields are missing across the selected sample: "
+                "Sport-specific model fields are missing or invalid across the selected sample: "
                 + ", ".join(missing_stats)
                 + "."
             )
