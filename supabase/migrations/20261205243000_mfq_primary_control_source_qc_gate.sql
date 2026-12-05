@@ -54,7 +54,12 @@ CREATE TABLE IF NOT EXISTS mfq.source_quality_audits (
     jsonb_typeof(threshold_policy) = 'object'
     AND threshold_policy ? 'min_sample_size'
     AND jsonb_typeof(threshold_policy->'min_sample_size') = 'number'
-    AND (threshold_policy->>'min_sample_size') ~ '^[1-9][0-9]*
+    AND (threshold_policy->>'min_sample_size') ~ '^[1-9][0-9]*$'
+    AND (threshold_policy->>'min_sample_size')::numeric <= 2147483647
+    AND threshold_policy ? 'max_discrepancy_rate'
+    AND jsonb_typeof(threshold_policy->'max_discrepancy_rate') = 'number'
+    AND (threshold_policy->>'max_discrepancy_rate')::numeric BETWEEN 0 AND 1
+  ),
   discrepancy_refs jsonb NOT NULL DEFAULT '[]'::jsonb
     CHECK (jsonb_typeof(discrepancy_refs) = 'array'),
   status text NOT NULL CHECK (status IN ('pass', 'warning', 'fail', 'expired')),
