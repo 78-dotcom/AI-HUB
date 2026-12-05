@@ -120,6 +120,16 @@ class DataIngestionTests(unittest.TestCase):
                 raw = con.execute('SELECT raw_json FROM events').fetchone()[0]
             self.assertIn('Permissive terms', raw)
 
+    def test_persistence_boundary_fails_closed_without_rights_record(self):
+        with tempfile.TemporaryDirectory() as td:
+            db = Path(td) / 'blocked.sqlite'
+            row = {'event_id': 'NBA:test:1', 'sport': 'NBA', 'source': 'unreviewed',
+                   'source_event_id': '1', 'captured_at_utc': '2026-12-02T17:00:00+00:00',
+                   'raw': {'id': 1}}
+            with self.assertRaises(PermissionError):
+                ingest.save_batch(db, 'test', 'https://example.test', [], [row], rights_registry={})
+            self.assertFalse(db.exists())
+
     def test_snapshot_is_saved_and_event_upserted(self):
         with tempfile.TemporaryDirectory() as td:
             db = Path(td) / 'events.sqlite'
