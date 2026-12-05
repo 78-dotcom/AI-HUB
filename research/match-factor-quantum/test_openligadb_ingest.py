@@ -1,6 +1,9 @@
 import importlib.util
+import io
 import sys
 import unittest
+import urllib.error
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -92,6 +95,39 @@ class OpenLigaDBIngestTests(unittest.TestCase):
     def test_rejects_malformed_season_payload(self):
         with self.assertRaises(ValueError):
             ingest.normalize_season({"not": "an array"}, CAPTURED)
+
+
+    def test_request_retries_rate_limit_and_identifies_application(self):
+        class FakeResponse:
+            status = 200
+            def __enter__(self):
+                return self
+            def __exit__(self, exc_type, exc, tb):
+                return False
+            def read(self):
+                return b"[]"
+
+        attempts = []
+        rate_limit = urllib.error.HTTPError(
+            "https://api.openligadb.de/test", 429, "Too Many Requests",
+            {"Retry-After": "1"}, io.BytesIO(b"rate limited")
+        )
+
+        def fake_open(request, timeout):
+            attempts.append(request)
+            if len(attempts) == 1:
+                raise rate_limit
+            return FakeResponse()
+
+        with mock.patch.object(ingest.urllib.request, "urlopen", side_effect=fake_open), \
+             mock.patch.object(ingest.time, "sleep") as sleep:
+            payload, status = ingest._request_json("https://api.openligadb.de/test")
+
+        self.assertEqual(payload, [])
+        self.assertEqual(status, 200)
+        self.assertIn("github.com/78-dotcom/AI-HUB/issues", attempts[0].get_header("User-agent"))
+        sleep.assert_called_once_with(1.0)
+
 
 
 if __name__ == "__main__":
