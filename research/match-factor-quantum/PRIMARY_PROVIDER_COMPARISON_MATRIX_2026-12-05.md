@@ -158,3 +158,43 @@ Tennis disposition: Sportradar leads for ATP/Challenger and explicitly documente
 - Sportradar tennis API FAQ (official ATP data vs independent collection): https://developer.sportradar.com/tennis/reference/faq
 - ATP/TDI announcement of Sportradar ATP and Challenger rights from 2024: https://www.atptour.com/en/news/sportradar-atp-partnership-december-2023
 - TennisData.App commercial API docs: https://tennisdata.app/tennis-api/docs/
+
+
+## Volleyball and MLB qualification update — 2026-12-05
+
+### Volleyball: FIVB VIS is a material technical candidate
+
+FIVB's VIS Web Service documentation says third-party applications can access public data for volleyball, beach volleyball and other events; registered users can access additional data and modify data. The live volleyball export schema is unusually relevant to Match-Factor: it documents match events and identifiers, event time offsets, tournament/match/team/player information, set-start lineups, player/ball positions, score, set statistics, rally-by-rally lineups, rally scores, match statistics and player/team statistic metadata. This is substantially deeper than the publicly documented Goalserve volleyball feed, which confirms fixtures, scores, odds and standings but does not establish player/lineup/set-event depth.
+
+A separate volleyball API documentation site also advertises match-level every-set results, every rally, per-player serve/reception/attack/block figures, starting six by court zone for every set, substitutions and coaches. It is a technical candidate only; the reviewed evidence does not settle the operator's legal identity, source lineage, full competition coverage or commercial model/QC rights.
+
+**Volleyball disposition:** FIVB VIS becomes the leading official technical reference candidate for deep match structure and statistics, with Goalserve remaining a broad schedule/result/odds candidate. VIS public-data access is not equivalent to permission for commercial storage, model training, betting decision-support or QC audit retention. Its upstream may also be the same official competition data distributed to other vendors; no independence is assumed. Require rights confirmation, competition-by-competition coverage, sample payloads, timestamp/history semantics and upstream/correction mapping before approval.
+
+### MLB: stronger multi-candidate evidence, but historical pre-match snapshots remain a gap
+
+SportsDataIO's MLB coverage documentation lists:
+- game schedules with probable pitchers and game-day state;
+- team/player box scores and player game logs;
+- pitch-by-pitch play-by-play, including pitch and at-bat outcomes and involved-player statistics;
+- projected and confirmed starting lineups, daily depth charts, injury/IL/suspension information and transactions;
+- timestamped opening, movement and closing odds for supported markets.
+
+This is strong technical evidence for a current MLB primary candidate. Its historical archive caveat still applies: no prior revision trail or general as-of-time query; historical injury status is a game-start snapshot and depth charts are current-state only. Therefore the feed can support completed-game statistics but does not, by itself, reconstruct all historical pregame lineup, injury, depth-chart and probable-pitcher states.
+
+Sportradar's MLB API documents historical regular-season, preseason, postseason and All-Star data from 2013; Statcast data from 2020. Its historical documentation says new fields are generally not backfilled to older seasons. Its Global Baseball historical guide says completed games can still be corrected and that updates are exposed through a rolling 24-hour Sport Events Updated feed. This is useful for correction monitoring, but it is not an immutable multi-year revision archive. Official MLB distribution lineage and correction path must be compared with the selected primary before Sportradar can be considered an independent control.
+
+Retrosheet remains a rights-favorable historical candidate for commercial products with required attribution, but coverage varies by era and it is not a live feed. Its historical lineups/batting orders/starting pitchers can help validate selected historical fields where the exact season and event are covered.
+
+**MLB disposition:** SportsDataIO is the strongest current deep-feed technical candidate; Sportradar is a substantial alternate/control candidate subject to official-source overlap and contract review; Retrosheet is a possible historical QC resource on covered fields. No provider is approved.
+
+### New public evidence
+
+- FIVB VIS Web Service introduction: https://www.fivb.org/VisSDK/VisWebService/Introduction.html
+- FIVB volleyball live export fields: https://www.fivb.org/VisSDK/VisWebService/VolleyLiveExportOption.html
+- FIVB live data object model: https://docs.api.fivb.com/dotNetSDK/api/Fivb.Vis.Events.Live.html
+- Volleyball API endpoint documentation: https://volleyballapi.com/documentation
+- SportsDataIO MLB coverage: https://sportsdata.io/developers/coverages/mlb
+- SportsDataIO MLB workflow: https://sportsdata.io/developers/workflow-guide/mlb
+- Sportradar MLB historical data: https://developer.sportradar.com/baseball/docs/mlb-ig-historical-data
+- Sportradar Global Baseball historical retrieval and correction monitoring: https://developer.sportradar.com/baseball/docs/global-baseball-ig-retrieving-historical-data
+- Retrosheet commercial-use notice: https://www.retrosheet.org/gamenew.htm
