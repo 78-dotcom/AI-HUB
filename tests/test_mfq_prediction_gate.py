@@ -28,7 +28,13 @@ def ready_history(keys):
 class PredictionGateTests(unittest.TestCase):
     def setUp(self):
         self.keys = ["NBA:TEAM:ALPHA", "NBA:TEAM:BETA"]
-        self.checks = {"starting_lineups": True, "injuries": True}
+        evidence = lambda value: {
+            "verified": True,
+            "value": value,
+            "checked_at_utc": "2026-12-10T17:00:00Z",
+            "independent_owner_ids": ["official-owner-a", "official-owner-b"],
+        }
+        self.checks = {"starting_lineups": evidence("confirmed"), "injuries": evidence("checked")}
         self.engine = Mock(return_value={"probability": 0.61})
 
     def call_gate(self, **changes):
@@ -52,9 +58,28 @@ class PredictionGateTests(unittest.TestCase):
         self.assertEqual(set(result["result"]), {"probability"})
 
     def test_missing_target_lineup_check_blocks_engine(self):
-        result = self.call_gate(pre_event_checks={"starting_lineups": True})
+        result = self.call_gate(pre_event_checks={"starting_lineups": self.checks["starting_lineups"]})
         self.engine.assert_not_called()
         self.assertEqual(result["status"], "blocked")
+        self.assertIn("injuries", result["missing_pre_event_checks"])
+
+    def test_single_owner_or_post_kickoff_check_evidence_blocks_engine(self):
+        bad_owner = dict(self.checks)
+        bad_owner["injuries"] = {
+            **self.checks["injuries"],
+            "independent_owner_ids": ["official-owner-a", "official-owner-a"],
+        }
+        result = self.call_gate(pre_event_checks=bad_owner)
+        self.engine.assert_not_called()
+        self.assertIn("injuries", result["missing_pre_event_checks"])
+
+        late_check = dict(self.checks)
+        late_check["injuries"] = {
+            **self.checks["injuries"],
+            "checked_at_utc": "2026-12-10T19:00:00Z",
+        }
+        result = self.call_gate(pre_event_checks=late_check)
+        self.engine.assert_not_called()
         self.assertIn("injuries", result["missing_pre_event_checks"])
 
     def test_incomplete_participant_sample_blocks_engine(self):
@@ -64,7 +89,7 @@ class PredictionGateTests(unittest.TestCase):
             return value
         result = self.call_gate(history_loader=loader)
         self.engine.assert_not_called()
-        self.assertIn(keys_reason := "fewer than 20 verified pre-event matches",
+        self.assertIn("fewer than 20 verified pre-event matches",
                       result["blocked_participants"][self.keys[1]])
 
     def test_missing_sport_specific_stats_blocks_engine(self):
