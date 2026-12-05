@@ -31,7 +31,7 @@ REQUIRED_FIELDS = {
     "primary_source_id", "primary_upstream_owner_id", "primary_rights_approved",
     "control_source_id", "control_upstream_owner_id", "control_rights_approved",
     "qc_audit_id", "qc_status", "qc_checked_at_utc", "qc_expires_at_utc",
-    "qc_policy_version", "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
+    "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
     "canonical_event_key", "canonical_entity_key",
 }
 
@@ -339,7 +339,7 @@ def load_verified_event_facts(
                 "primary_source_id", "primary_upstream_owner_id", "primary_rights_approved",
                 "control_source_id", "control_upstream_owner_id", "control_rights_approved",
                 "qc_audit_id", "qc_status", "qc_checked_at_utc", "qc_expires_at_utc",
-                "qc_policy_version", "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
+                "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
             }
             missing = required - set(row)
             if missing:
