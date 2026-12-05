@@ -45,6 +45,7 @@ def valid_row(**changes):
         "qc_sample_size": 100,
         "qc_match_count": 98,
         "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
         "latest_observed_at_utc": "2026-12-10T17:00:00Z",
         "canonical_event_key": "NBA:2026-12-10:ALPHA:BETA",
         "canonical_fact_key": "lineup:alpha",
