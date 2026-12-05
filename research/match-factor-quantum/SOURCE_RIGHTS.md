@@ -179,24 +179,52 @@ scopes and event-level agreement remain separate checks.
 
 ### American football (NFL and NCAA — one Match-Factor direction)
 
-- **CollegeFootballData (CFBD), operated by Rad Sports Analytics LLC** is a
-  strong rights candidate: its Terms effective 2026-08-12 expressly permit
+NFL and NCAA football remain separate competition datasets. A provider for
+college football cannot corroborate an NFL event, and vice versa.
+
+- **CollegeFootballData (CFBD), operated by Rad Sports Analytics LLC**, has
+  strong NCAA rights terms: its Terms effective 2026-08-12 expressly permit
   commercial applications, private caching/storage, historical analysis,
   backtesting, feature engineering, model training and commercialization of
-  independently created predictions. Raw API data may not be redistributed
-  as a standalone dataset or feed; attribution is recommended, not mandatory.
-  An API key and quota apply. Source: https://collegefootballdata.com/terms.
-- **nflverse** publishes most of its data releases under CC BY 4.0, but its
-  own licensing notes say FTN datasets use CC BY-SA 4.0 and each feed/release
-  must be checked individually. Do not blanket-approve the entire repository.
-  Source: https://github.com/nflverse/nflverse-data.
-- CFBD and nflverse are candidate provider groups, not yet accepted as
-  independent corroboration for the same fact. Preserve per-feed provenance
-  and confirm whether the particular schedule, score, team-stat or player-stat
-  row is independently collected rather than copied from the NCAA/NFL source.
-  NFL and NCAA remain separate competition identities within this single
-  Match-Factor direction; do not merge their team histories.
+  independently created predictions. Raw API data may not be redistributed as
+  a standalone dataset or feed. Its game and box-score APIs are for college
+  football; CFBD is not an NFL second source. API key and quota apply.
+  Sources: https://collegefootballdata.com/terms and
+  https://api.collegefootballdata.com/data-availability.
+- **nflverse** publishes most data releases under CC BY 4.0, while FTN data
+  is CC BY-SA 4.0 as of October 2026. The licence is feed-specific. Its
+  play-by-play pipelines scrape/curate upstream data and its documentation
+  identifies several origins across feeds (including NFL Next Gen Stats,
+  FTN and Pro-Football-Reference). It cannot be counted as an independent
+  owner for a fact when its feed traces to that same upstream provider.
+  Sources: https://github.com/nflverse/nflverse-data and
+  https://github.com/nflverse/nflfastR.
+- **SportsDataIO** says commercial licences can cover storage, model inputs
+  and derived analytics, but its Discovery Lab is personal/non-commercial.
+  The intended Match-Factor use requires a commercial agreement. Public
+  materials do not disclose sufficient event-level upstream provenance for
+  its NFL/NCAA feeds, so it remains a candidate only.
+  Sources: https://sportsdata.io/help/data-rights-and-licensing-questions,
+  https://sportsdata.io/help/historical-data-integration-guide.
+- **GridIron Data** documents ESPN as the source for schedules, stats and
+  lines; ESPN/Sleeper for injuries; nflverse for depth charts/inactives; and
+  nflverse/Pro-Football-Reference for snap counts. Its commercial licence
+  permits certain model and output uses, but it is not an independent second
+  owner for those underlying ESPN/nflverse/PFR facts.
+  Source: https://www.gridirondata.com/pages/docs.html.
+- **NFLMeta** explicitly excludes model training/fine-tuning and systematic
+  extraction under its published terms, so it is not eligible for the current
+  Match-Factor historical training/backtest pipeline.
+  Sources: https://nflmeta.org/api-docs/commercial-use and
+  https://nflmeta.org/terms.
 
+CFBD and nflverse are not a pair for the same event: they cover different
+competitions. SportsDataIO is a possible second provider for either competition,
+but no feed-level provenance or commercial agreement has been established.
+No two-owner pair is approved for NFL or NCAA football. No API key, free trial,
+paid subscription, sales enquiry or import was made. See
+[AMERICAN_FOOTBALL_PAIR_AUDIT_2026-12-05.md](AMERICAN_FOOTBALL_PAIR_AUDIT_2026-12-05.md)
+for the full feed-by-feed audit.
 ### MLB
 
 - **Retrosheet** explicitly permits any use of its downloadable information,
