@@ -107,3 +107,11 @@ The earlier CI run at the initial implementation checkpoint passed the focused M
 - Cleaned the migration to one definition of each object after reviewing the generated SQL text.
 - Full GitHub Actions run `47502780208` completed successfully: focused Match-Factor tests, all repository tests, quantum simulator tests, and compile checks all passed.
 - A fresh rollback-only SQL replay of the prerequisite rights migrations plus `20261205243000` completed successfully. Post-rollback checks again confirmed the live ledger remains at `20261205071914` with 41 migrations and no QC/rights tables or control view persisted.
+
+
+### Full migration-chain compatibility checkpoint
+
+- Replayed all 18 migrations pending after the live ledger, in version order, followed by `20261205243000_mfq_primary_control_source_qc_gate.sql`, inside one transaction and rolled it back.
+- The full chain completed successfully. This caught and fixed a view-column compatibility issue: the new verified-facts view now preserves the existing `corroborating_source_ids` column (as an empty legacy compatibility field) before appending primary/QC provenance fields.
+- Post-rollback verification: the live ledger remains at `20261205071914` with 41 applied migrations; the rights-review table, QC audit table, and control-eligibility view remain absent.
+- Latest GitHub Actions run `47502996869` passed all steps: focused Match-Factor tests, repository tests, quantum simulator tests, and compile checks.
