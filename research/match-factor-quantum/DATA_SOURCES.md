@@ -5,13 +5,15 @@
 | Sport | Connector | Status | Notes |
 |---|---|---|---|
 | NHL | Normalized CSV import | Permission-gated | Automated NHL API harvesting/persistence is disabled pending written permission for the exact feed and intended use |
-| Football | football-data.org v4 | Implemented | Requires token; free-plan coverage and quotas apply |
+| Football | football-data.org v4 | Permission-gated | Adapter exists, but current published terms do not explicitly clear commercial model training or retained historical use after cancellation; no rights approval is recorded |
 | NBA | Normalized CSV import | Available | Live provider not enabled until terms, fields and quota are verified |
 | KHL | Normalized CSV import | Available | No undocumented/private endpoint is called |
 | Tennis | Normalized CSV import | Available | Source license must be recorded before bulk import |
 | American football (NFL/NCAA) | Normalized CSV import | Not source-cleared | NFL and NCAA are one Match-Factor direction; provider rights and coverage must be verified |
 | Volleyball | Normalized CSV import | Not source-cleared | Provider rights, competition coverage and match-stat fields must be verified |
 | MLB | Normalized CSV import | Not source-cleared | Provider rights and coverage must be verified |
+
+The football-data.org adapter is technically implemented but must remain disabled for persistent Match-Factor use until written terms or a current licence explicitly cover collection, storage/retention, model training, derived predictions, public output and commercial use. Its published general terms require attribution and restrict use after cancellation; they do not clearly grant all required scopes. Sources: https://www.football-data.org/about and https://www.football-data.org/documentation/api.
 
 ## Source eligibility and legal-use gate
 
