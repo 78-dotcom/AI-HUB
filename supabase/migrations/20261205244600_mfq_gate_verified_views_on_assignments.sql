@@ -220,7 +220,7 @@ REVOKE ALL ON TABLE mfq.verified_research_facts FROM PUBLIC, anon, authenticated
 GRANT SELECT ON TABLE mfq.verified_research_facts TO service_role;
 
 -- Point-in-time RPCs must enforce the same assignment ledger as the views.
-CREATE FUNCTION public.mfq_verified_history(
+CREATE OR REPLACE FUNCTION public.mfq_verified_history(
   p_sport text,
   p_before_date date,
   p_as_of_utc timestamptz
@@ -306,7 +306,7 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.mfq_verified_history(text,date,timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mfq_verified_history(text,date,timestamptz) TO service_role;
-CREATE FUNCTION public.mfq_verified_event_facts(
+CREATE OR REPLACE FUNCTION public.mfq_verified_event_facts(
   p_sport text,
   p_canonical_event_key text,
   p_before_utc timestamptz,
@@ -412,7 +412,7 @@ END;
 $function$;
 REVOKE ALL ON FUNCTION public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[]) TO service_role;
-CREATE FUNCTION public.mfq_verified_score_history(
+CREATE OR REPLACE FUNCTION public.mfq_verified_score_history(
   p_sport text,
   p_before_date date,
   p_as_of_utc timestamptz,
