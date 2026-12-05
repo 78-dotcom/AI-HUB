@@ -243,6 +243,8 @@ def load_verified_participant_histories(
     as_of_utc: str | None = None,
 ) -> dict[str, Any]:
     """Load primary-source rows with an as-of QC audit and build participant samples."""
+    if as_of_utc is None:
+        raise ValueError("as_of_utc is required for point-in-time participant histories.")
     selected_keys = list(dict.fromkeys(str(key).strip() for key in entity_keys))
     if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
         raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
