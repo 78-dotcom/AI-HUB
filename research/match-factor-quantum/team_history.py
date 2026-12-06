@@ -1,4 +1,7 @@
-"""Sport-neutral, leakage-aware last-N event history for all Match-Factor directions.
+"""Exploratory SQLite-only last-N history; never a verified prediction input.
+
+This utility is not connected to the production prediction gate. Use the server-side
+field-lineage reader for model features; this output is explicitly ineligible.
 
 American football is one of the eight directions, with NFL and NCAA_FOOTBALL
 kept as separate competition codes and never pooled. This is a history/feature
@@ -153,7 +156,9 @@ def build_team_history(events: list[dict], target_event_id: str, n: int = 20) ->
         "lookback": n,
         "participants": participants,
         "leakage_guard": "Only completed matches strictly earlier than target kickoff were used.",
-        "model_scope": "History features only; not a calibrated prediction.",
+        "model_scope": "Exploratory SQLite history only; not a calibrated or verified prediction input.",
+        "model_eligible": False,
+        "data_provenance": "local_sqlite_unverified",
     }
 
 
