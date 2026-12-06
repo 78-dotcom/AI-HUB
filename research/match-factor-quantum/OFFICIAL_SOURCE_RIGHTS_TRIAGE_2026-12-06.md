@@ -83,8 +83,9 @@ This is a source-screening record, not legal advice. A provider's current writte
 - API terms: https://www.openligadb.de/en/terms-of-use
 - The data is licensed under ODbL 1.0, which permits free commercial use with attribution and share-alike if a modified database is redistributed. The license is separate from API access terms.
 - API access is currently free and does not require registration. Fair-use guidance asks clients to cache centrally, use `getlastchangedate`, and limit live polling to roughly one request every 30-60 seconds per league.
-- Data is entered and maintained by registered users, has no editorial review and no guarantee of accuracy, completeness or timeliness. Coverage is selective, and there is no public change history or immutable historical snapshot.
-- **Decision:** rights-compatible candidate for fixtures and match results in supported leagues. It is not a substitute for player statistics, lineups, injuries, advanced metrics or a verified Control source. Preserve ODbL attribution and assess share-alike obligations before redistributing a modified database.
+- Data is entered and maintained by registered users, has no editorial review and no guarantee of accuracy, completeness or timeliness. Coverage is selective, and there is no public change history or immutable historical snapshot. The API terms explicitly warn not to use the data where an incorrect entry could cause harm; that is directly relevant to betting decisions.
+- Production state checked read-only: the OpenLigaDB source is registered and enabled at reliability tier `C_community`, but `mfq.openligadb_match_staging` currently contains **0 rows**.
+- **Decision:** rights-compatible candidate for fixture discovery and non-decisive match-result cross-checks, not a standalone betting/prediction source. Require an independent Control and stronger evidence before any model use. Preserve ODbL attribution and assess share-alike obligations before redistributing a modified database.
 
 ### nflverse — NFL historical play-by-play and player data
 
