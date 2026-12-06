@@ -123,6 +123,7 @@ BEGIN
     AND e.as_of_utc <= p_as_of_utc
     AND e.observed_at_utc <= p_as_of_utc
     AND e.ingested_at_utc <= p_as_of_utc
+    AND e.created_at_utc <= p_as_of_utc
     AND q.checked_at_utc <= p_as_of_utc
     AND q.expires_at_utc > p_as_of_utc
     AND pa.assignment_role = 'primary'
