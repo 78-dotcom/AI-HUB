@@ -2,7 +2,7 @@
 
 ## Database reality check
 
-The live Supabase query currently finds exactly **620 historical_match_result observations**, all under `sport=FOOTBALL` and `confidence=single_source`. No historical match-result observations are yet stored for NHL, NBA, KHL, tennis, American football (NFL/NCAA), volleyball or MLB. This is a hard coverage gap, not an assumption.
+The live Supabase query now finds **5,451 historical_match_result observations**: 620 football and 4,831 volleyball. Volleyball rows are all NCAA Division I women's indoor matches from the 2019 season. No historical match-result observations are yet stored for NHL, NBA, KHL, tennis, American football (NFL/NCAA) or MLB.
 
 The existing 620 football rows remain:
 - Football Charts CSL 2025: 240.
@@ -55,7 +55,7 @@ The existing 620 football rows remain:
 | Major football | 620 | Two bounded imports; continue deeper coverage |
 | Tennis | 0 | Valuebetennis CC BY 4.0 archive identified; download/validation/import pending |
 | American football (NFL + NCAA) | 0 | nflverse release candidate; NCAA/CFBD rights review still needed |
-| Volleyball | 0 | Existing broad leads are non-commercial or unlicensed; rights-cleared archive needed |
+| Volleyball | 4,831 | Indoor NCAA Division I women 2019 imported; expand seasons, men and professional leagues; beach remains supplementary |
 | MLB | 0 | Retrosheet historical archive candidate; pin exact release and import |
 
 ## Sports Data helper connection
@@ -70,5 +70,5 @@ The existing 620 football rows remain:
 1. Connect the private Sports Data plugin in ChatGPT, then use its discovery/status/export tools for every direction it supports. It currently documents six historical export sports (MLB, NBA, NFL, NHL, NCAA football, men's college basketball); it does not document KHL or volleyball. Its ESPN-derived data remains one upstream family and is subject to ESPN rights.
 2. Download and validate Valuebetennis annual CSV files; import tennis results first, with odds separated and attributed.
 3. Pursue a rights-cleared KHL archive; do not ingest the unlicensed CSV lead.
-4. Pursue indoor volleyball historical results with a commercial-use grant; do not bulk ingest FIVB/CEV restricted feeds.
+4. Expand indoor volleyball history beyond NCAA women 2019; beach volleyball is optional and separately tagged. Do not bulk ingest FIVB/CEV restricted feeds.
 5. Continue Retrosheet, nflverse and permitted football imports, without leaving any of the eight directions untracked.
