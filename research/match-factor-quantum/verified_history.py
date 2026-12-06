@@ -66,6 +66,35 @@ class VerifiedHistoryError(RuntimeError):
     """Raised when verified participant history violates its data contract."""
 
 
+
+def _verified_field_paths_for_history(row: dict[str, Any], sport: str, as_of_utc: str | None) -> tuple[set[str], str | None]:
+    """Validate every model statistic against its own Primary/Control field pair."""
+    required_paths = [f"/stats/{field}" for field in MODEL_REQUIRED_STATS[sport]]
+    if as_of_utc is None:
+        return set(), "an explicit as-of timestamp is required for per-field evidence"
+    history_id = row.get("history_id")
+    evidence = row.get("field_lineage")
+    if not history_id or not isinstance(evidence, list):
+        return set(), "history_id and a list of per-field evidence rows are required"
+    module_path = Path(__file__).resolve().with_name("participant_field_provenance.py")
+    spec = importlib.util.spec_from_file_location("mfq_participant_field_provenance_history", module_path)
+    if spec is None or spec.loader is None:
+        return set(), "participant field-lineage validator is unavailable"
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        validated = module.validate_participant_field_lineage(
+            {"stats": row.get("stats", {}), "lineup_context": row.get("lineup_context", {})},
+            evidence,
+            history_id=str(history_id),
+            required_paths=required_paths,
+            as_of_utc=as_of_utc,
+        )
+    except module.ParticipantFieldProvenanceError as exc:
+        return set(), str(exc)
+    return set(validated), None
+
+
 def build_verified_participant_histories(
     rows: Iterable[dict[str, Any]],
     sport: str,
@@ -143,6 +172,12 @@ def build_verified_participant_histories(
 
         normalized = dict(row)
         normalized["match_date"] = event_date.isoformat()
+        verified_paths, lineage_error = _verified_field_paths_for_history(
+            normalized, sport, as_of_utc
+        )
+        normalized["verified_field_paths"] = sorted(verified_paths)
+        normalized["field_lineage_error"] = lineage_error
+        normalized.pop("field_lineage", None)
         prior = grouped[entity_key].get(event_key)
         if prior is not None:
             compare_fields = ("match_date", "match_id", "entity_name", "opponent_name",
@@ -171,7 +206,10 @@ def build_verified_participant_histories(
             field
             for row in selected
             for field in required_stats
-            if not _valid_model_stat(sport, field, row["stats"].get(field))
+            if (
+                not _valid_model_stat(sport, field, row["stats"].get(field))
+                or f"/stats/{field}" not in row.get("verified_field_paths", [])
+            )
         })
         prediction_sample_complete = n == 20 and count >= 20
         history_ready = prediction_sample_complete and not history_stale
@@ -219,7 +257,7 @@ def build_verified_participant_histories(
         "participants": participants,
         "source_policy": "Rights-approved primary-source facts with current independent QC; verified Supabase facts only.",
         "leakage_guard": "Only completed verified rows strictly earlier than before_date and collected before the target date are accepted.",
-        "model_scope": "Primary-source detailed participant rows with current independent QC only; prediction readiness additionally requires 20 fresh matches with sport-specific normalized statistics. Score-only rows are never substituted.",
+        "model_scope": "Prediction readiness requires 20 fresh matches and an exact valid Primary/Control evidence pair for every sport-specific model statistic in every row. Parent-row provenance alone is insufficient; score-only rows are never substituted.",
     }
 
 
