@@ -104,6 +104,16 @@ class ParticipantIngestPreflightTests(unittest.TestCase):
         self.assertNotIn('"shots_for": 31', serialized)
         self.assertNotIn("field_pointers", serialized)
 
+    def test_duplicate_manifest_keys_are_rejected(self):
+        raw = b'{"sport":"NBA","sport":"NHL"}'
+        with self.assertRaises(preflight.ParticipantIngestPreflightError):
+            preflight._decode_json_document(raw, "Manifest")
+
+    def test_duplicate_field_path_document_keys_are_rejected(self):
+        raw = b'{"paths":["/stats/shots_for"],"paths":["/stats/shots_against"]}'
+        with self.assertRaises(preflight.ParticipantIngestPreflightError):
+            preflight._decode_json_document(raw, "Field-path document")
+
     def test_duplicate_json_object_keys_are_rejected(self):
         primary = b'{"statistics":{"shots_for":31,"shots_for":32,"shots_against":22},"outcome":"W","final_score":"110-100","opponent":"Beta"}'
         with self.assertRaises(preflight.ParticipantIngestPreflightError):
