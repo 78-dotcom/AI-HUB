@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(40);
+SELECT extensions.plan(41);
 
 -- Mixed-owner fixture: one canonical parent row, two separate feature paths,
 -- and four actual publishers. Only the first field receives a valid evidence pair.
@@ -317,6 +317,26 @@ SELECT extensions.is(
   OR has_table_privilege('service_role','mfq.participant_history_field_evidence','TRUNCATE'),
   false,
   'service_role cannot mutate or truncate participant manifests or evidence'
+);
+
+SELECT extensions.is(
+  has_table_privilege('service_role','mfq.source_role_assignments','UPDATE')
+  OR has_table_privilege('service_role','mfq.source_role_assignments','DELETE')
+  OR has_table_privilege('service_role','mfq.source_role_assignments','TRUNCATE')
+  OR has_table_privilege('service_role','mfq.source_role_assignment_closures','UPDATE')
+  OR has_table_privilege('service_role','mfq.source_role_assignment_closures','DELETE')
+  OR has_table_privilege('service_role','mfq.source_role_assignment_closures','TRUNCATE')
+  OR has_table_privilege('service_role','mfq.source_rights_reviews','UPDATE')
+  OR has_table_privilege('service_role','mfq.source_rights_reviews','DELETE')
+  OR has_table_privilege('service_role','mfq.source_rights_reviews','TRUNCATE')
+  OR has_table_privilege('service_role','mfq.source_quality_audits','UPDATE')
+  OR has_table_privilege('service_role','mfq.source_quality_audits','DELETE')
+  OR has_table_privilege('service_role','mfq.source_quality_audits','TRUNCATE')
+  OR has_table_privilege('service_role','mfq.source_qc_quarantine_events','UPDATE')
+  OR has_table_privilege('service_role','mfq.source_qc_quarantine_events','DELETE')
+  OR has_table_privilege('service_role','mfq.source_qc_quarantine_events','TRUNCATE'),
+  false,
+  'service_role cannot mutate or truncate source, rights, assignment, QC or quarantine ledgers'
 );
 
 SELECT extensions.ok(
