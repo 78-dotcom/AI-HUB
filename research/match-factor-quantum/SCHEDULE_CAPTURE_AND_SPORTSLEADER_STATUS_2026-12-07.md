@@ -1,0 +1,80 @@
+# Match-Factor — schedule capture and Sportsleader integration status (2026-12-07)
+
+## Database changes completed
+
+### Evidence model
+- Added `single_source` to the allowed confidence values in `mfq.research_observations`.
+- This supports the dependency-tolerant source policy: one suitable source can be recorded without pretending it is independently corroborated.
+- Existing RLS and access policies were not changed.
+
+### Daily schedule snapshot — 2026-12-07
+Inserted 48 event-card observations into `mfq.research_observations`, all with `confidence='single_source'`, source URL, capture time, competition and canonical event key:
+- NHL: 4
+- NBA: 4
+- Major football: 5
+- Tennis: 19 (Monastir 3 and Nonthaburi 3; listed local times retained without timezone conversion)
+- American football: 1 NFL fixture
+- Volleyball: 15
+
+Three additional schedule-coverage observations:
+- KHL: official KHL notice says the Channel One Cup break runs 7–14 December; league resumes 15 December.
+- NCAA FBS: the NCAA scoreboard showed no FBS game listed for 7 December.
+- MLB: MLBDB weekly calendar showed no MLB games scheduled in the week beginning 7 December; this is a third-party calendar observation, not an official MLB statement.
+
+These are calendar observations, not betting picks, settled results or a claim that every fixture was independently confirmed. Unknown time zones are not converted to UTC.
+
+### Source-stack reviews
+Added one source-stack metadata observation for each of the eight fixed directions:
+1. NHL — Hockey Summary Project historical archive, 1917-18 to 2008-09; required prominent attribution.
+2. NBA — BoxScore Lab candidate; upstream provenance and rights still require review; NBA.com-origin statistics remain restricted for gambling/commercial modelling absent express consent.
+3. KHL — IceStat as a dependent KHL.ru-derived context source; same KHL source family.
+4. Major football — WFD historical results candidate, CC BY 4.0, local file validation pending.
+5. Tennis — Valuebetennis ATP/WTA singles dataset candidate, CC BY 4.0; field-level upstream rights remain under review.
+6. American football — nflverse exact release assets as the historical NFL candidate; keep NCAA records separately labelled within the same direction.
+7. Volleyball — Live Score Today fixture aggregator for daily schedule; timezone and historical coverage limitations recorded.
+8. MLB — Retrosheet historical archive with required attribution; file validation pending.
+
+## Sportsleader MCP — existing Render service
+
+The deployed service was inspected without changing or redeploying it:
+- Render service: `match-factor-sports-data`, free plan, Frankfurt.
+- Endpoint: `https://match-factor-sports-data.onrender.com/mcp`.
+- Repository: `https://github.com/WalrusQuant/sports-leader-mcp`.
+- README documents 54 tools and 30 verified leagues across 11 sports.
+- Historical Parquet exports cover MLB, NBA, NFL, NHL, NCAA football and men's college basketball from 2021 onward. The live catalogue also includes soccer and tennis.
+- It does not cover KHL or volleyball. Historical exports do not include soccer or tennis.
+- The server's live and historical data are ESPN-derived. The wrapper/repository MIT licence is a code licence, not a licence for upstream ESPN data. Record this as one ESPN source family.
+- Current ChatGPT tool context does not expose this hosted MCP's 54 actions. Render request logs for `/mcp` returned no calls during this inspection. Therefore no data is claimed to have been fetched from the hosted MCP.
+- Initial Render build logs reported 10 npm audit vulnerabilities (4 moderate, 4 high, 2 critical). No `npm audit fix`, configuration change, deploy or restart was performed.
+
+The Sportsleader source records in `mfq.research_sources` now explicitly identify ESPN as the upstream family. The MCP record covers the live in-scope directions (NHL, NBA, major football, tennis, American football, MLB); the historical-release record remains limited to its documented export scope.
+
+## Current database counts (after this capture)
+
+| Direction | Source records | Enabled source records | Total observations | 2026-12-07 schedule events | Schedule coverage statuses | Source-stack reviews |
+|---|---:|---:|---:|---:|---:|---:|
+| NHL | 34 | 31 | 240 | 4 | 0 | 1 |
+| NBA | 33 | 27 | 90 | 4 | 0 | 1 |
+| KHL | 17 | 14 | 37 | 0 | 1 | 1 |
+| Major football | 40 | 34 | 763 | 5 | 0 | 1 |
+| Tennis | 34 | 30 | 33 | 19 | 0 | 1 |
+| American football | 14 | 12 | 80 | 1 | 1 | 1 |
+| Volleyball | 9 | 6 | 20 | 15 | 0 | 1 |
+| MLB | 10 | 9 | 35 | 0 | 1 | 1 |
+
+Observation totals include earlier research records, not just this schedule capture. Source-record counts may include multi-sport entries, so they are not mutually exclusive.
+
+## Not yet completed
+
+- No bulk historical match dataset was downloaded or ingested in this pass.
+- WFD, Retrosheet, nflverse, HSP and Valuebetennis remain registered historical dataset candidates pending file retrieval, hash/schema checks, field mapping and intended-use review.
+- NBA, NHL, KHL and FIVB source-specific terms still apply. The user's approval of dependent sources does not waive provider terms.
+- No Render deployment, paid API, account/key creation, source promotion to production, or PR merge occurred.
+
+## Next implementation sequence
+
+1. Make the Sportsleader MCP callable from the authorized ChatGPT integration context, or use a supported local/worker client; then test a read-only scoreboard and `get_data_status` call.
+2. Validate and pin the first small historical files from the clearly reusable datasets (nflverse exact CC BY 4.0 release; WFD v1.0.0; Retrosheet CSV/event files; HSP; Valuebetennis), preserving source hashes and attribution.
+3. Build a dry-run importer that maps each dataset into the existing observation/history tables with event IDs, dates, source IDs, hashes, timestamps and dependency metadata.
+4. Run dry-run checks and compare counts, duplicates, nulls, team/player ID mappings and date coverage before any larger import.
+5. Keep all eight directions in the coverage matrix. Do not silently substitute CBB for volleyball or KHL.
