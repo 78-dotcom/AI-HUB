@@ -212,6 +212,9 @@ class VerifiedDataTests(unittest.TestCase):
             [valid_participant_field_row(control_upstream_owner_id="60000000-0000-0000-0000-000000000001")],
             [valid_participant_field_row(field_value=32)],
             [valid_participant_field_row(primary_retrieved_at_utc="2026-12-05T10:00:00Z")],
+            [valid_participant_field_row(field_group="participant_stats")],
+            [valid_participant_field_row(primary_source_id="")],
+            [valid_participant_field_row(control_payload_pointer="/bad~2pointer")],
         ):
             with self.subTest(records=records), self.assertRaises(module.ParticipantFieldProvenanceError):
                 module.validate_participant_field_lineage(values, records, **args)
