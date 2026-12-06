@@ -287,8 +287,26 @@ def load_verified_participant_histories(
     selected_keys = list(dict.fromkeys(str(key).strip() for key in entity_keys))
     if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
         raise ValueError("entity_keys must contain between one and four non-empty canonical keys.")
+    normalized_sport = sport.upper().strip()
+    if normalized_sport not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
+    if not 1 <= n <= 20:
+        raise ValueError("n must be between 1 and 20")
+    required_paths = [
+        "/result",
+        "/score",
+        "/opponent_name",
+        *[f"/stats/{field}" for field in MODEL_REQUIRED_STATS[normalized_sport]],
+    ]
     adapter = _load_verified_data_adapter()
-    rows = adapter.load_verified_history(sport, before_date, entity_keys=selected_keys, as_of_utc=as_of_utc)
+    rows = adapter.load_verified_participant_history_rows(
+        normalized_sport,
+        before_date,
+        selected_keys,
+        required_paths,
+        as_of_utc,
+        limit_per_entity=n,
+    )
     return build_verified_participant_histories(
-        rows, sport, before_date, selected_keys, n=n, as_of_utc=as_of_utc
+        rows, normalized_sport, before_date, selected_keys, n=n, as_of_utc=as_of_utc
     )
