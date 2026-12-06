@@ -70,10 +70,25 @@ def _timestamp(value: Any, label: str) -> datetime:
 
 def _https_url(value: Any, label: str) -> str:
     url = str(value or "").strip()
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
+    try:
+        parts = urlsplit(url)
+        hostname = parts.hostname
+        _ = parts.port
+    except ValueError as exc:
+        raise ParticipantIngestPreflightError(f"{label} must be a valid HTTPS URL.") from exc
+    if parts.scheme != "https" or not hostname or parts.username or parts.password:
         raise ParticipantIngestPreflightError(f"{label} must be an HTTPS URL without embedded credentials.")
     return url
+
+
+def _source_url_origin(value: str) -> str:
+    """Expose only the publisher origin; paths and query strings may contain private tokens."""
+    parts = urlsplit(value)
+    hostname = (parts.hostname or "").lower()
+    if ":" in hostname and not hostname.startswith("["):
+        hostname = f"[{hostname}]"
+    port = f":{parts.port}" if parts.port is not None else ""
+    return f"https://{hostname}{port}"
 
 
 def _pointer_tokens(pointer: str) -> list[str]:
@@ -124,6 +139,16 @@ def _jsonb_equal(left: Any, right: Any) -> bool:
     return left == right
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys instead of silently accepting the last provider value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ParticipantIngestPreflightError(f"Duplicate JSON object key {key!r} is not allowed.")
+        result[key] = value
+    return result
+
+
 def _decode_payload(raw: bytes, label: str) -> Any:
     if not isinstance(raw, bytes) or not raw:
         raise ParticipantIngestPreflightError(f"{label} payload must be non-empty raw bytes.")
@@ -133,6 +158,7 @@ def _decode_payload(raw: bytes, label: str) -> Any:
         value = json.loads(
             raw.decode("utf-8"),
             parse_float=Decimal,
+            object_pairs_hook=_unique_json_object,
             parse_constant=lambda constant: (_ for _ in ()).throw(
                 ParticipantIngestPreflightError(f"Non-standard JSON numeric constant {constant} is not allowed.")
             ),
@@ -259,7 +285,7 @@ def preflight_participant_history_pair(
             "upstream_owner_id": normalized["primary"]["upstream_owner_id"],
             "assignment_id": normalized["primary"]["assignment_id"],
             "rights_review_id": normalized["primary"]["rights_review_id"],
-            "source_url": normalized["primary"]["source_url"],
+            "source_url_origin": _source_url_origin(normalized["primary"]["source_url"]),
             "source_event_id": normalized["primary"]["source_event_id"],
             "source_participant_id": normalized["primary"]["source_participant_id"],
             "source_published_at_utc": normalized["primary"]["source_published_at_utc"].isoformat(),
@@ -271,7 +297,7 @@ def preflight_participant_history_pair(
             "upstream_owner_id": normalized["control"]["upstream_owner_id"],
             "assignment_id": normalized["control"]["assignment_id"],
             "rights_review_id": normalized["control"]["rights_review_id"],
-            "source_url": normalized["control"]["source_url"],
+            "source_url_origin": _source_url_origin(normalized["control"]["source_url"]),
             "source_event_id": normalized["control"]["source_event_id"],
             "source_participant_id": normalized["control"]["source_participant_id"],
             "source_published_at_utc": normalized["control"]["source_published_at_utc"].isoformat(),
