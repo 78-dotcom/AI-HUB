@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(24);
+SELECT extensions.plan(27);
 
 -- Bypass assignment-validation triggers and foreign keys only for deterministic
 -- helper-predicate fixtures. The production trigger behavior is covered by the
@@ -184,6 +184,21 @@ SELECT extensions.ok(
 SELECT extensions.ok(
   pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure) ILIKE '%observation_assignment_valid_at%',
   'event-facts RPC applies the event-time assignment gate'
+);
+
+SELECT extensions.ok(
+  pg_get_viewdef('mfq.verified_research_facts'::regclass, true) ILIKE '%control_o.source_id = v.control_source_id%',
+  'verified event-facts view requires a separate observation from the assigned Control source'
+);
+
+SELECT extensions.ok(
+  pg_get_viewdef('mfq.verified_research_facts'::regclass, true) ILIKE '%control_o.observed_at_utc = v.latest_observed_at_utc%',
+  'Control observation must match the Primary observation timestamp'
+);
+
+SELECT extensions.ok(
+  pg_get_viewdef('mfq.verified_research_facts'::regclass, true) ILIKE '%control_o.fact_value = v.fact_value%',
+  'Control observation must independently corroborate the same fact value'
 );
 
 SELECT extensions.ok(
