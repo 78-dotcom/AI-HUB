@@ -559,3 +559,45 @@ Reference:
 8. **MLB** — Retrosheet remains the conditional historical candidate; the new Apify wrapper is paid and Retrosheet-derived.
 
 **Global conclusion unchanged:** no complete, commercially/betting-cleared independent Primary/Control pair is qualified for any direction. The pass found useful historical candidates and clarified several false positives, but promoted nothing. Research/documentation only: no paid services, API calls, account/key creation, downloads, ingestion, database writes, source promotions, Render changes, deployments or merges.
+
+
+## Follow-up audit — Proyecto Libero and source-rights cross-check (2026-12-07)
+
+### Major football — Proyecto Libero: strongest new bounded Control lead, not yet qualified
+
+- Proyecto Libero's public catalogue reports one sport (football), five competitions (Balkan Cup, UEFA European Championship, FIFA Confederations Cup, Nordic Championships, FIFA World Cup), 76 editions and 12,173 matches in release 2026.10 dated 2026-10-12.
+- Its methodology states that every datum has an identified source and retrieval date; each edition records a primary source, discarded alternatives and reasons, plus explicit complete/partial/absent coverage. It describes automatic publication checks.
+- The site's licence page says the data and compilation are CC BY 4.0 and may be reused commercially, copied, adapted and combined with attribution. Crucial exception: verbatim match sheets reproduce cited sources and are NOT relicensed; rights remain with their original authors. Therefore the CC BY claim cannot be applied indiscriminately to those sheets or upstream source material.
+- A reviewed World Cup 1930 edition names RSSSF as primary source, records three RSSSF references with retrieval dates, and says no alternative sources were recorded. This is a plausible independent historical comparison against WFD rows sourced from openfootball/aisteve, but RSSSF's own reuse rights and exact row/field coverage still need checking. WFD also contains World Cup results, so overlap is possible and should be measured rather than assumed.
+- Scope is narrow and historical. The site explicitly is not live results; several editions are marked incomplete. It is not a broad league-results feed and supplies no odds, lineups, injuries or event-level live data.
+- Decision: **PROMISING, BOUNDED FOOTBALL CONTROL CANDIDATE — NOT PROMOTED**. Next qualification: inspect the underlying JSON/release metadata without downloading it into production; map overlapping WFD/Proyecto Libero match IDs; inspect the exact primary-source terms per edition and field; verify source independence and corrections/version history. Do not ingest or mirror verbatim sheets.
+
+References:
+- https://proyectolibero.org/en/
+- https://proyectolibero.org/en/metodologia/
+- https://proyectolibero.org/en/licencia/
+- https://proyectolibero.org/en/futbol/copa-del-mundo/1930/
+
+### Rights cross-check — public data catalogues are discovery aids, not rights grants
+
+- Hawalius' sports source register is a useful licence-discovery index, but it explicitly says its summaries are not legal advice and that the publisher's own licence/terms control. It notes a Football DataCo rights claim for English and Scottish league fixture lists/match data, including commercial/betting use. Treat this as a competition- and dataset-specific rights flag to investigate, not as proof that every historical football result or every openfootball record is restricted.
+- WFD v1.0.0 explicitly limits its release to rows attributed to CC0 upstream sources and excludes football-data.co.uk, commercial API-Football, Wikipedia and undocumented sources. Preserve that per-row filter; do not broaden the release based on a general public-domain claim.
+- AllSportData's newly published data-transparency page says commercial permissions for third-party inputs are under review, uses nflverse for NFL and SportsDataverse/hoopR for NBA, and distinguishes its own analysis from upstream results. It is not an independent raw-data source or Control. Its NBA use statement does not override NBA Terms §9 or establish gambling-related rights for our project.
+- Decision: these pages improve source-lineage discovery but promote no source and authorize no extraction, ingestion or reuse.
+
+References:
+- https://hawalius.com/sources
+- https://www.allsportdata.com/legal/data-sources
+
+### Eight-direction status after this follow-up
+
+1. **NHL** — HSP remains a promising historical independent-source candidate for 1917-18–2008-09; not qualified as same-field Control.
+2. **NBA** — blocked; new platform disclosures still point to NBA-origin SportsDataverse/hoopR or official-feed lineage; no gambling-rights clearance.
+3. **KHL** — blocked; no new independently sourced, rights-cleared Control.
+4. **Major football** — WFD remains the broad historical Primary candidate; Proyecto Libero is a promising narrow historical Control lead for five international competitions, pending per-source rights and overlap checks.
+5. **Tennis** — blocked for broad/live commercial use; no new rights-cleared independent Control.
+6. **American football (NFL + NCAA Football)** — FiveThirtyEight NFL and James Howell NCAA remain historical candidates only; no proven independent same-game Control pair.
+7. **Volleyball** — blocked; no new independently observed, commercially cleared source.
+8. **MLB** — Retrosheet remains the conditional historical candidate; no new independent, zero-cost, rights-cleared same-field Control.
+
+Global conclusion: **no production-ready Primary/Control pair is yet qualified**. The football finding is a bounded lead only. Research/documentation only: no API calls, downloads, accounts/keys, paid services, ingestion, database writes, source promotions, Render changes, deployments or merges.
