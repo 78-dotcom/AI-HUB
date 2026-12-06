@@ -4,7 +4,7 @@
 
 This is a read-only audit of the connected Production Supabase project, Render services, GitHub PR chain and the current source qualification research. No Production writes, migrations, deployments, provider registrations, purchases or source promotions were performed.
 
-**The corpus is larger than the verified corpus.** Production contains 32,778 participant-history rows, but the live verified participant-history view returns zero rows. The live verified score-history view returns 588 rows and the live verified-facts view returns 294 rows; both are exclusively FOOTBALL. This is not sufficient coverage for the five priority directions (NHL, NBA, KHL, major football and tennis), and it is not model-ready.
+**The corpus is larger than the verified corpus.** Production contains 32,778 participant-history rows, but the live verified participant-history view returns zero rows. The live verified score-history view returns 588 rows and the live verified-facts view returns 294 rows; both are exclusively FOOTBALL. This is not sufficient coverage for any of the project's eight directions: NHL, NBA, KHL, major football, tennis, American football (NFL and NCAA), volleyball and MLB. The verified participant-history view returns zero rows across all eight; verified score/fact rows currently exist only for major football. No direction is model-ready.
 
 ## 1. Production Supabase snapshot
 
