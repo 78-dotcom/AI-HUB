@@ -262,7 +262,6 @@ BEGIN
     SELECT 1
     FROM mfq.source_quality_audits newer
     WHERE newer.primary_source_id = v_audit.primary_source_id
-      AND newer.control_source_id = v_audit.control_source_id
       AND newer.sport = v_audit.sport
       AND newer.competition_scope = v_audit.competition_scope
       AND newer.field_group = v_audit.field_group
