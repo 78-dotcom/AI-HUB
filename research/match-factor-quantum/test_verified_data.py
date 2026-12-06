@@ -247,12 +247,14 @@ class VerifiedDataTests(unittest.TestCase):
         row["field_values"].pop("/stats/pace")
         duplicate_evidence_row = valid_bulk_participant_history_row()
         duplicate_evidence_row["field_lineage"].append(dict(duplicate_evidence_row["field_lineage"][0]))
+        mismatched_identity_row = valid_bulk_participant_history_row()
+        mismatched_identity_row["field_lineage"][0]["canonical_event_key"] = "NBA:OTHER:EVENT"
         paths = [
             "/result", "/score", "/opponent_name",
             "/stats/pace", "/stats/possessions", "/stats/offensive_rating",
             "/stats/defensive_rating", "/stats/turnover_rate", "/stats/rebound_rate",
         ]
-        for invalid_row in (row, duplicate_evidence_row):
+        for invalid_row in (row, duplicate_evidence_row, mismatched_identity_row):
             with patch.object(verified_data.urllib.request, "urlopen", return_value=Response([invalid_row])), patch.dict(
                 os.environ,
                 {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "test-key"},
