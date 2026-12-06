@@ -52,6 +52,24 @@ A second read-only aggregation grouped the MCP-labelled rows by sport, exact not
 
 Counts above are counts of participant-history rows, not unique games; the same match can contribute multiple team/player rows. Note text is an audit clue, not cryptographic proof that a cross-check was performed. In particular, do not treat a note string as an actual Control observation unless the original Control URL, exact field/value, observation time, owner and rights basis can be recovered.
 
+## 1.2 Reconciliation against the separate Production source registry
+
+The source registry already contains some distinct providers, but the corresponding row-level evidence is uneven:
+
+| Source record | Registry state | Existing history / observations | Assessment |
+|---|---|---:|---|
+| ESPN Sports | enabled; owner unmapped | 0 history / 119 observations | Owner must be identified before use. The 119 observations include 56 probable NHL goalie items, 31 NHL injury items and 29 NBA injury items; these are not verified facts. |
+| Land of Basketball Player Game Logs | enabled; owner unmapped | 0 history / 0 observations | The 16 cross-check mentions in Sportsleader notes have no separate Control observation rows. No independent QC credit. |
+| MLB Official Stats | enabled; MLB owner mapped | 28 history / 2 observations | Has 14 distinct match IDs in participant history; some notes also mention Baseball-Reference. Potential MLB score Control evidence is narrow and must be checked field-by-field. |
+| NBA.com Stats | disabled; NBA owner mapped | 44 history / 12 observations | Raw legacy records remain present although the source is disabled. They must not be used in betting analysis or as a Control source. |
+| NBA.com Game Recaps | disabled; NBA owner mapped | 0 history / 2 observations | Same gambling-related restriction; not eligible as Primary or Control. |
+| NHL.com Stats | enabled; NHL owner mapped | 8 history / 110 observations | Official NHL owner group. This does not automatically make every generic schedule/lineup observation rights-cleared or a valid match-level Control. |
+| NHL EDGE | enabled; same NHL owner group | 0 history / 0 observations | Same owner as NHL.com Stats; never count as a second independent owner. |
+
+**Additional source-attribution defect:** the source record named `ESPN Sports` contains NBA and NFL `final_result` observations whose URLs are CBS Sports, plus an NBA recap URL on `espntoday.pages.dev`. These URLs do not establish ESPN as the publisher. The notes themselves call the CBS entries “CBS/ESPN” or “ESPN/CBS”, which is not a valid single-owner attribution. Split source identity by the actual publisher and preserve the ESPN adapter separately, or leave these observations unqualified until exact upstream lineage is recovered.
+
+The NBA.com Stats participant-history rows have URLs on `nba.com` and notes describing final-score/quarter-score checks. Although the source is currently disabled and the read gates should exclude it, the raw rows remain in Production. This is another reason to keep the historical raw archive distinct from verified model inputs.
+
 ## 2. Upstream map from the deployed MCP and data-repository documentation
 
 The deployed MCP commit inspected was `2b7b9b3ed63f2c606264892483577b23e595628e` (Render reports version 0.10.1). Its README documents 43 live-data tools plus historical Parquet query tools. The MCP's live scoreboard, game summary, player/team stats, injuries, transactions, odds and search functions primarily call ESPN. The MCP's historical export reads Parquet files published by `WalrusQuant/sportsleader-data` GitHub Releases.
