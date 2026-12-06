@@ -6,12 +6,13 @@ This proposal is intentionally separate from the pending Primary + Control migra
 
 ## Implementation status — 2026-12-06
 
-- Draft migration `20261206140000_mfq_field_lineage_evidence.sql` adds append-only per-field evidence with exact Primary/Control assignments and DB-computed value hashes.
-- Draft migration `20261206150000_mfq_verified_field_lineage_rpc.sql` adds a service-role-only, as-of RPC. It currently returns `event_fact` evidence only.
-- Participant-history reads are deliberately blocked in the Python adapter. The legacy `entity_match_history.source_id` cannot establish the upstream owner of each nested `stats` or `lineup_context` field.
+- Draft migration `20261206140000_mfq_field_lineage_evidence.sql` adds append-only per-field evidence for `event_fact`, with exact Primary/Control observations, assignments and DB-computed value hashes.
+- Draft migration `20261206150000_mfq_verified_field_lineage_rpc.sql` adds a service-role-only, as-of RPC for `event_fact` only.
+- Participant-history evidence is deliberately excluded from this table. The legacy `entity_match_history` has `UNIQUE (sport, match_id, entity_type, entity_name)`, so a second Control history row for the same event/entity cannot be inserted. The parent row's single `source_id` also cannot prove mixed-owner nested fields.
 - The Python adapter consumes the RPC's actual return schema and rejects missing, duplicate, stale, rights-ineligible, same-owner, or non-event-fact evidence.
 - This is still a Draft CI-only implementation. No Production migrations, source promotions, rights approvals, historical backfills, or ingestion have been performed.
-- Next implementation gate: add immutable ingest-batch manifests and explicit per-field Primary/Control source attribution for participant history, then prove a mixed-owner fixture where one metric passes and an adjacent metric is blocked.
+- A schema review found that the earlier dual-history-row design was structurally impossible under the existing event/entity unique constraint. The implementation migration and pgTAP now explicitly limit this evidence table to event facts; no participant-history support is claimed.
+- Next implementation gate: add immutable, source-homogeneous ingest-batch manifests and a participant field-evidence pair table. Primary and Control values must be stored as separate role-tagged field records tied to the same canonical history row, not as duplicate `entity_match_history` rows. The new RPC must return Primary field values only and require exactly one valid independent Control pair for each requested field. Prove a mixed-owner fixture where one metric passes and an adjacent metric is blocked.
 
 ## 1. Why the existing gate is insufficient
 
@@ -46,21 +47,21 @@ The adapter is metadata only. It must not be inserted as a source owner or promo
 
 ### 2.2 Participant field lineage
 
-Add append-only `mfq.entity_match_history_field_lineage`, linked by FK to `entity_match_history.history_id`. One row represents one exact model-relevant field in one participant-history record.
+Add append-only participant field evidence linked by FK to the canonical `entity_match_history.history_id`. Store separate role-tagged Primary and Control field records (or an equivalently enforced pair) against that same canonical history row. Do not require a second `entity_match_history` row: the existing event/entity unique constraint forbids it.
 
 Required columns:
 
-- `lineage_id uuid PK`, `history_id uuid FK`, `ingest_batch_id uuid FK`;
+- `lineage_id uuid PK`, `history_id uuid FK`, `ingest_batch_id uuid FK`, `evidence_role` (`primary` or `control`), and a stable pair key;
 - `field_path text`: canonical JSON Pointer, e.g. `/stats/shots_for`, `/lineup_context/starting_goalie`;
 - `field_group text` and `metric_key text`: controlled taxonomy used by role assignments and model contracts;
-- `source_id uuid`, `upstream_owner_id uuid`: actual publisher, not adapter;
+- `source_id uuid`, `upstream_owner_id uuid`, `assignment_id uuid`, `qc_audit_id uuid`: actual publisher and exact role/QC assignment, not adapter;
 - `source_event_id text`, `source_url text`;
 - `source_published_at_utc timestamptz NULL`, `source_updated_at_utc timestamptz NULL`;
 - `observed_at_utc timestamptz`, `ingested_at_utc timestamptz` (server-assigned);
 - `value_sha256 char(64)`: hash of the canonical serialized field value, not the whole parent JSON;
 - `rights_review_id bigint`.
 
-Unique key: `(history_id, field_path, ingest_batch_id)`. Multiple competing lineage candidates must be retained and explicitly resolved; never silently overwrite one candidate.
+Each Primary/Control pair must share `(history_id, field_path, pair_key, qc_audit_id)` while having different evidence roles, source IDs and upstream owners. Keep competing candidates append-only; the verified RPC blocks zero or multiple valid pairs instead of silently choosing one. The returned model value always comes from the Primary record; Control is QC evidence only.
 
 ### 2.3 Event-fact lineage
 
@@ -86,14 +87,14 @@ The verified participant read must not return the entire `stats` or `lineup_cont
 
 For every requested feature path:
 
-1. Require exactly one resolved Primary lineage candidate for that history ID and field path.
+1. Require exactly one resolved Primary/Control field-evidence pair for that history ID and field path; do not infer Control by joining a second parent history row.
 2. Require the lineage source/owner to match an active Primary assignment for the exact sport, competition, field group and event-time window.
 3. Require the lineage's rights review to be current and approved for every use required by the model.
 4. Require the source-quality audit to cover that exact field group and event-time interval, with a different upstream owner for Control.
 5. Require the latest applicable audit, not an older passing audit; warning/fail/expired or unresolved material discrepancy blocks the affected scope.
 6. Require source timestamps and collection time to be strictly available at the prediction cutoff. A later correction or QC audit cannot leak into a historical backtest.
 7. Require the hash of the selected value to match the hash recorded in the lineage row.
-8. Return per-field provenance (lineage ID, source ID, owner ID, batch ID, timestamps and QC audit ID) with each selected feature.
+8. Return the Primary field value and its per-field provenance (lineage ID, source ID, owner ID, batch ID, timestamps and QC audit ID); retain Control only as corroboration evidence.
 
 A pass for `/stats/shots_for` does not validate `/stats/goalie_save_pct`. A Control check for a field group does not turn the Control value into a model feature.
 
