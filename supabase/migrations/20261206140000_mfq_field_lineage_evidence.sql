@@ -1,6 +1,8 @@
--- Field-level, append-only evidence linking each model feature to its own
--- Primary row, independent Control row, scoped assignments, rights decisions,
+-- Event-fact field evidence linking each model feature to its exact Primary
+-- and independent Control observations, scoped assignments, rights decisions,
 -- and the exact QC audit valid at the requested as-of cutoff.
+-- Participant-history uses a separate future schema: entity_match_history has
+-- a unique event/entity key, so a second Control history row cannot exist.
 -- This migration is intentionally additive: it does not backfill or approve
 -- existing rows and does not change any existing verified read path.
 
@@ -40,9 +42,7 @@ $function$;
 
 CREATE TABLE IF NOT EXISTS mfq.field_lineage_evidence (
   evidence_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  record_kind text NOT NULL CHECK (record_kind IN ('participant_history', 'event_fact')),
-  primary_history_id uuid REFERENCES mfq.entity_match_history(history_id) ON DELETE RESTRICT,
-  control_history_id uuid REFERENCES mfq.entity_match_history(history_id) ON DELETE RESTRICT,
+  record_kind text NOT NULL CHECK (record_kind = 'event_fact'),
   primary_observation_id uuid REFERENCES mfq.research_observations(observation_id) ON DELETE RESTRICT,
   control_observation_id uuid REFERENCES mfq.research_observations(observation_id) ON DELETE RESTRICT,
   field_path text NOT NULL CHECK (left(field_path, 1) = '/' AND field_path <> '/'),
@@ -59,34 +59,21 @@ CREATE TABLE IF NOT EXISTS mfq.field_lineage_evidence (
     CHECK (canonicalization_version = 'postgres-jsonb-text-v1'),
   created_at_utc timestamptz NOT NULL DEFAULT clock_timestamp(),
   CONSTRAINT field_lineage_exact_record_pair CHECK (
-    (
-      record_kind = 'participant_history'
-      AND primary_history_id IS NOT NULL AND control_history_id IS NOT NULL
-      AND primary_observation_id IS NULL AND control_observation_id IS NULL
-      AND field_group = 'participant_history'
-    )
-    OR
-    (
-      record_kind = 'event_fact'
-      AND primary_observation_id IS NOT NULL AND control_observation_id IS NOT NULL
-      AND primary_history_id IS NULL AND control_history_id IS NULL
-      AND field_group = 'event_facts'
-    )
+    record_kind = 'event_fact'
+    AND primary_observation_id IS NOT NULL
+    AND control_observation_id IS NOT NULL
+    AND field_group = 'event_facts'
   ),
   CONSTRAINT field_lineage_distinct_assignments CHECK (primary_assignment_id <> control_assignment_id),
   CONSTRAINT field_lineage_time_order CHECK (
     ingested_at_utc >= observed_at_utc AND as_of_utc >= ingested_at_utc
   ),
   CONSTRAINT field_lineage_unique_evidence UNIQUE (
-    record_kind, primary_history_id, control_history_id,
-    primary_observation_id, control_observation_id, field_path,
+    record_kind, primary_observation_id, control_observation_id, field_path,
     primary_assignment_id, control_assignment_id, qc_audit_id
   )
 );
 
-CREATE INDEX IF NOT EXISTS field_lineage_history_lookup_idx
-  ON mfq.field_lineage_evidence (primary_history_id, field_path, as_of_utc DESC)
-  WHERE record_kind = 'participant_history';
 CREATE INDEX IF NOT EXISTS field_lineage_fact_lookup_idx
   ON mfq.field_lineage_evidence (primary_observation_id, field_path, as_of_utc DESC)
   WHERE record_kind = 'event_fact';
@@ -115,68 +102,34 @@ DECLARE
   v_primary_assignment mfq.source_role_assignments%ROWTYPE;
   v_control_assignment mfq.source_role_assignments%ROWTYPE;
 BEGIN
-  IF NEW.record_kind = 'participant_history' THEN
-    SELECT h.source_id, h.sport, h.competition,
-           h.match_date::timestamp AT TIME ZONE 'UTC', jsonb_build_object('stats', h.stats),
-           h.collected_at_utc
-      INTO v_primary_source_id, v_sport, v_competition,
-           v_effective_at, v_primary_document, NEW.observed_at_utc
-    FROM mfq.entity_match_history h
-    WHERE h.history_id = NEW.primary_history_id;
+  SELECT o.source_id, o.sport, o.competition, o.observed_at_utc,
+         jsonb_build_object('fact_value', o.fact_value), o.observed_at_utc
+    INTO v_primary_source_id, v_sport, v_competition,
+         v_effective_at, v_primary_document, NEW.observed_at_utc
+  FROM mfq.research_observations o
+  WHERE o.observation_id = NEW.primary_observation_id;
 
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'Primary participant-history row does not exist'
-        USING ERRCODE = '23503';
-    END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Primary event-fact observation does not exist'
+      USING ERRCODE = '23503';
+  END IF;
 
-    SELECT h.source_id, jsonb_build_object('stats', h.stats)
-      INTO v_control_source_id, v_control_document
-    FROM mfq.entity_match_history h
-    JOIN mfq.entity_match_history p
-      ON p.history_id = NEW.primary_history_id
-     AND h.sport = p.sport
-     AND h.competition = p.competition
-     AND h.match_id = p.match_id
-     AND h.match_date = p.match_date
-     AND h.entity_type = p.entity_type
-     AND h.entity_name = p.entity_name
-     AND h.opponent_name = p.opponent_name
-    WHERE h.history_id = NEW.control_history_id;
+  SELECT o.source_id, jsonb_build_object('fact_value', o.fact_value)
+    INTO v_control_source_id, v_control_document
+  FROM mfq.research_observations o
+  JOIN mfq.research_observations p
+    ON p.observation_id = NEW.primary_observation_id
+   AND o.sport = p.sport
+   AND o.competition = p.competition
+   AND o.canonical_event_key = p.canonical_event_key
+   AND o.canonical_fact_key = p.canonical_fact_key
+   AND o.observed_at_utc = p.observed_at_utc
+   AND o.fact_value = p.fact_value
+  WHERE o.observation_id = NEW.control_observation_id;
 
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'Control history row does not match the same event and entity'
-        USING ERRCODE = '23514';
-    END IF;
-  ELSE
-    SELECT o.source_id, o.sport, o.competition, o.observed_at_utc, jsonb_build_object('fact_value', o.fact_value),
-           o.observed_at_utc
-      INTO v_primary_source_id, v_sport, v_competition,
-           v_effective_at, v_primary_document, NEW.observed_at_utc
-    FROM mfq.research_observations o
-    WHERE o.observation_id = NEW.primary_observation_id;
-
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'Primary event-fact observation does not exist'
-        USING ERRCODE = '23503';
-    END IF;
-
-    SELECT o.source_id, jsonb_build_object('fact_value', o.fact_value)
-      INTO v_control_source_id, v_control_document
-    FROM mfq.research_observations o
-    JOIN mfq.research_observations p
-      ON p.observation_id = NEW.primary_observation_id
-     AND o.sport = p.sport
-     AND o.competition = p.competition
-     AND o.canonical_event_key = p.canonical_event_key
-     AND o.canonical_fact_key = p.canonical_fact_key
-     AND o.observed_at_utc = p.observed_at_utc
-     AND o.fact_value = p.fact_value
-    WHERE o.observation_id = NEW.control_observation_id;
-
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'Control observation does not corroborate the exact Primary fact, value, and timestamp'
-        USING ERRCODE = '23514';
-    END IF;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Control observation does not corroborate the exact Primary fact, value, and timestamp'
+      USING ERRCODE = '23514';
   END IF;
 
   v_primary_value := mfq.jsonb_pointer_value(v_primary_document, NEW.field_path);
