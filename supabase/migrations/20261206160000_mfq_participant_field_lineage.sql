@@ -180,7 +180,8 @@ BEGIN
 
   IF NEW.batch_role = 'primary' THEN
     v_required_scopes := ARRAY[
-      'collection','storage','model_training','prediction_generation'
+      'collection','storage','model_training','prediction_generation',
+      'public_output','commercial_use'
     ]::text[];
   ELSE
     -- Control payload bytes are not retained. Only the field-value digest is
