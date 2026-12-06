@@ -1,3 +1,46 @@
+-- Stamp the chronology fields used by as-of gates. Caller-supplied creation
+-- timestamps on rights/quarantine records must never be able to backdate a decision.
+CREATE OR REPLACE FUNCTION mfq.stamp_source_rights_review_creation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+BEGIN
+  NEW.created_at_utc := clock_timestamp();
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS trg_mfq_stamp_source_rights_review_creation
+  ON mfq.source_rights_reviews;
+CREATE TRIGGER trg_mfq_stamp_source_rights_review_creation
+BEFORE INSERT ON mfq.source_rights_reviews
+FOR EACH ROW EXECUTE FUNCTION mfq.stamp_source_rights_review_creation();
+
+CREATE OR REPLACE FUNCTION mfq.stamp_source_qc_quarantine_creation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+BEGIN
+  NEW.created_at_utc := clock_timestamp();
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS trg_mfq_stamp_source_qc_quarantine_creation
+  ON mfq.source_qc_quarantine_events;
+CREATE TRIGGER trg_mfq_stamp_source_qc_quarantine_creation
+BEFORE INSERT ON mfq.source_qc_quarantine_events
+FOR EACH ROW EXECUTE FUNCTION mfq.stamp_source_qc_quarantine_creation();
+
+REVOKE ALL ON FUNCTION mfq.stamp_source_rights_review_creation()
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION mfq.stamp_source_qc_quarantine_creation()
+  FROM PUBLIC, anon, authenticated;
+
 -- Participant-history field lineage without duplicating the canonical parent row.
 -- Each source-homogeneous batch is tied to one history record and one role.
 -- Each feature evidence row atomically pairs Primary and Control values for
