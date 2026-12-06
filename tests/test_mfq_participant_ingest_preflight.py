@@ -145,6 +145,29 @@ class ParticipantIngestPreflightTests(unittest.TestCase):
                 primary, control, make_manifest(), PATHS
             )
 
+    def test_high_precision_json_numbers_are_not_rounded_into_false_matches(self):
+        primary = b'{"statistics":{"shots_for":0.10000000000000001}}'
+        control = b'{"boxscore":{"shots":0.1}}'
+        with self.assertRaises(preflight.ParticipantIngestPreflightError):
+            preflight.preflight_participant_history_pair(
+                primary, control, make_manifest(), ["/stats/shots_for"]
+            )
+
+    def test_nonstandard_json_nan_is_rejected(self):
+        primary = b'{"statistics":{"shots_for":NaN}}'
+        with self.assertRaises(preflight.ParticipantIngestPreflightError):
+            preflight.preflight_participant_history_pair(
+                primary, CONTROL, make_manifest(), ["/stats/shots_for"]
+            )
+
+    def test_source_update_timestamp_cannot_precede_publication(self):
+        manifest = make_manifest()
+        manifest["primary"]["source_updated_at_utc"] = "2026-11-30T10:00:00Z"
+        with self.assertRaises(preflight.ParticipantIngestPreflightError):
+            preflight.preflight_participant_history_pair(
+                PRIMARY, CONTROL, manifest, PATHS
+            )
+
     def test_direction_catalog_has_exactly_eight_directions(self):
         self.assertEqual(len(preflight.DIRECTIONS), 8)
         self.assertEqual(preflight.DIRECTION_BY_SPORT_CODE["NFL"], "AMERICAN_FOOTBALL")
