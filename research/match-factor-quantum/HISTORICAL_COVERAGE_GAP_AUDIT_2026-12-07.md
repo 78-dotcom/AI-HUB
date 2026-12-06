@@ -45,6 +45,24 @@ The existing 620 football rows remain:
 - Status: **zero volleyball historical match-result rows imported**.
 - Next: search for a rights-cleared indoor volleyball archive and obtain permission for any FIVB/CEV/league match data. Keep beach and indoor volleyball distinguishable under the single volleyball direction.
 
+
+
+### Additional indoor-volleyball archive leads (rights review holds)
+
+4. **ncaavolleyballr — NCAA men’s and women’s indoor volleyball, 2020–2025**
+   - Repository: https://github.com/JeffreyRStevens/ncaavolleyballr
+   - Package documents pre-scraped data for 2020–2024 and functions for 2020–2025 team/player season, team/player match and play-by-play records across NCAA Divisions I, II and III, for men and women.
+   - Package code is MIT-licensed, but the data are extracted from NCAA Stats. The code licence does not grant NCAA data rights; NCAA commercial/gambling restrictions remain unresolved. Registered in `mfq.research_sources` as **disabled**; no import.
+5. **Olympic indoor volleyball set scores, 1964–2024**
+   - Source: https://www.volleyballscores.com/articles/indoor-volleyball-olympic-set-score-distribution
+   - CSV is advertised as 1,062 men's and women's indoor Olympic matches across 16 Games, with set scores and round labels.
+   - No explicit dataset licence or commercial reuse grant was identified on the checked page. Registered in `mfq.research_sources` as **disabled pending rights review**; no import.
+6. **Volleyball API archive**
+   - Provider advertises 299,631 indoor matches, international coverage from 2001 and national leagues from 2009, with some rally/player data.
+   - The free tier only allows today/yesterday and 50 calls/day; archive access and commercial betting-product use require paid plans. Bulk rebuilding a database is prohibited on the free tier. Not usable under Match-Factor's zero-budget constraint.
+
+These leads confirm that indoor volleyball has materially broader historical/statistical coverage than the first 2019 NCAA women's slice. They do not change the import count until rights and access conditions are satisfied.
+
 ## Eight-direction historical coverage status
 
 | Direction | Historical match-result rows in Supabase | Current state |
