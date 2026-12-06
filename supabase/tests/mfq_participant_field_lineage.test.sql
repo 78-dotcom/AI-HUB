@@ -248,8 +248,12 @@ SELECT extensions.ok(
       AND tgname='trg_mfq_stamp_source_role_assignment_creation'
       AND NOT tgisinternal)
   AND pg_get_functiondef('mfq.stamp_source_role_assignment_creation()'::regprocedure)
-    ILIKE '%new.created_at_utc := clock_timestamp()%',
-  'source-role assignment creation time is server-stamped and cannot be backdated'
+    ILIKE '%new.created_at_utc := clock_timestamp()%'
+  AND pg_get_functiondef('mfq.validate_source_quality_audit()'::regprocedure)
+    ILIKE '%new.created_at_utc := v_recorded_at%'
+  AND pg_get_functiondef('mfq.validate_source_quality_audit()'::regprocedure)
+    ILIKE '%new.checked_at_utc := v_recorded_at%',
+  'source-role assignment and QC audit creation/check times are server-stamped and cannot be backdated'
 );
 
 SELECT extensions.ok(
