@@ -269,3 +269,72 @@ Additional references:
 - NFL Kaggle dataset lineage: https://www.kaggle.com/prestongrinstead/nfl-play-by-play-2015-2025-cleaned
 - Penny Records Retrosheet derivative: https://pennyrecords.com/datasets/baseball
 - Tennis dataset marketing page (unqualified lead only): https://tennisdataset.com/
+
+
+---
+
+## Targeted follow-up — NBA, NFL and major-football open-data leads (2026-12-06)
+
+This pass checked whether newly surfaced datasets add an independently observed source or a rights-cleared Control. It does not.
+
+### NBA — Eoin Moore historical archive: upstream restriction remains decisive
+
+- Eoin A. Moore's Kaggle archive is advertised as CC0 and covers historical NBA box scores/results from 1947 onward; third-party catalogue metadata reports a large, frequently updated archive.
+- A downstream dataset's provenance note identifies the Eoin Moore archive as the historical source and explicitly states that its records are derived from NBA.com box scores. The same note warns that its CC0 label covers the Kaggle packaging, not NBA's underlying terms, and restricts that downstream use to non-commercial personal study.
+- A separate NBA data-source page also identifies Eoin Moore's archive as a source of pre-1993-94 player-game rows and old final scores, but does not establish an independent original scorekeeper or an NBA gambling-use permission.
+- Therefore: do not treat the CC0 label as clearing NBA-origin facts for Match-Factor's betting-related commercial model. Do not count this archive as an independent Control against NBA-origin data. NBA remains **BLOCKED** absent an explicit rights basis and a genuinely independent source.
+
+References:
+- https://puttingupnumbers.com/nba/data/
+- https://www.kaggle.com/datasets/eoinamoore/historical-nba-data-and-player-box-scores
+- https://huggingface.co/datasets/cbratkovics/nba-game-logs
+- https://huggingface.co/cbratkovics/nba-stat-predictor
+
+### NFL — AIDb is a useful free historical derivative, not a second source family
+
+- AIDb's NFL results dataset advertises 7,443 completed games from 1999 onward, daily refresh, stable game identifiers, scores, closing spread/total, venue/weather and other schedule fields.
+- Its source declaration is explicit: nflverse-data schedules games.csv from Lee Sharpe's nfldata, plus nfldata team names. It identifies CC BY 4.0 and requires attribution.
+- This is useful as a free, readily queryable historical results/market-line candidate, but it is a derivative of the existing NFLVERSE/NFLDATA family. It is not independent Control to nflverse. The source page also notes that the broader nflreadr package warns NFL data belongs to its respective owners; retain the upstream rights caveat for any NFL-derived fields.
+- Decision: record as **NFLVERSE/NFLDATA-family convenience derivative**, not independent Control. Any future use must pin exact source release and separate score, spread/total, weather and team-name lineage and rights.
+
+References:
+- https://aidb.si/d/nfl-games
+- https://aidb.si/sources
+- https://github.com/nflverse/nfldata
+- https://github.com/nflverse/nflverse-data
+
+### Major football — Cornerflick open files: compilation licence is not an upstream data licence
+
+- Cornerflick publishes per-match JSON/CSV and per-season results files. Its data page describes match-feed fields including scores, event timelines, lineups, team statistics, venue, matchday and referee, with dated post-match correction notes and per-file refresh metadata.
+- Cornerflick states that its published compilation is CC BY 4.0 and may be reused commercially with attribution. Critically, it also says this licence covers only its compilation (selection, structure and annotation); underlying match facts come from third-party data providers, whose terms remain applicable.
+- Its editorial standards say live scores, lineups and statistics come from established providers and are labelled, but the reviewed public data page does not identify the provider/upstream licence per field. The general terms warn that live data is third-party supplied and may be delayed or inaccurate.
+- Decision: **UNQUALIFIED lead**. Do not promote to Primary/Control or model-eligible until provider identity, field-level upstream lineage, provider terms, commercial/betting rights, retention and redistribution conditions are disclosed and verified. CC BY on the compilation alone is insufficient.
+
+References:
+- https://cornerflick.com/data
+- https://cornerflick.com/editorial-standards
+- https://cornerflick.com/terms
+- https://cornerflick.com/about
+
+### Major football — Football Charts 92-league dataset: licence known, source lineage not yet known
+
+- The Zenodo/NLM record describes 76,991 completed matches from 92 leagues in 42 countries (February 2023–July 2026), including half-time/full-time scores and goal minutes, under CC BY 4.0.
+- The reviewed catalogue record identifies the dataset author and licence, but does not disclose the original match-feed provider, field-level upstream lineage, correction protocol or independent observation process.
+- Decision: **UNQUALIFIED historical candidate**. CC BY 4.0 is a useful licence signal but does not by itself establish rights in upstream match-feed data or source independence. Keep separate from WFD/openfootball until per-row source evidence is available.
+
+References:
+- https://doi.org/10.5281/zenodo.23348754
+- https://datasetcatalog.nlm.nih.gov/dataset?q=0003372451
+
+### Eight-direction status after this pass
+
+1. **NHL** — no new rights-cleared independent source; NHL-origin mirrors remain in the NHL family.
+2. **NBA** — Eoin Moore/Kaggle archive is NBA.com-derived; CC0 packaging does not clear underlying NBA gambling-use restrictions. **BLOCKED**.
+3. **KHL** — no new source; KHL REST and Webcaster remain one family, with publication/hosted-use rights unresolved.
+4. **Major football** — Cornerflick and Football Charts are new unqualified leads; neither has verified upstream rights/field lineage. WFD remains the strongest bounded historical candidate, subject to file validation and independent Control.
+5. **Tennis** — no new commercial-use source; broad point-by-point datasets reviewed remain non-commercial or unqualified.
+6. **American football (NFL + NCAA Football)** — AIDb adds a useful NFL historical view but is downstream of nflverse/nfldata, not independent Control; NCAA rights gap unchanged.
+7. **Volleyball** — no new rights-cleared source; FIVB/CEV restrictions and free-tier noncommercial terms remain blockers.
+8. **MLB** — no new independent free Control; Retrosheet remains the bounded historical candidate with required attribution.
+
+**Conclusion:** no new independent, rights-cleared Primary/Control pair was found. No candidate is promoted. This update is documentation-only: no dataset downloads, API calls, account/key creation, database writes, ingestion, Render changes, deployments or merges.
