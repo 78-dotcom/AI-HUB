@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(13);
+SELECT extensions.plan(15);
 SET LOCAL session_replication_role = replica;
 
 INSERT INTO mfq.source_role_assignments (
@@ -27,7 +27,10 @@ INSERT INTO mfq.source_role_assignments (
  '2026-01-15 00:00:00+00','2026-01-15 12:00:00+00','2025-12-01 00:00:00+00'),
 ('11000000-0000-0000-0000-000000000007','NHL','NHL','participant_history','primary',
  '21000000-0000-0000-0000-000000000006','31000000-0000-0000-0000-000000000006',6,
- '2026-01-15 13:00:00+00',NULL,'2025-12-01 00:00:00+00');
+ '2026-01-15 13:00:00+00',NULL,'2025-12-01 00:00:00+00'),
+('11000000-0000-0000-0000-000000000008','NHL','NHL','participant_history','primary',
+ '21000000-0000-0000-0000-000000000008','31000000-0000-0000-0000-000000000008',8,
+ '2026-01-01 00:00:00+00',NULL,'2025-12-01 00:00:00+00');
 
 INSERT INTO mfq.source_role_assignment_closures (
   closure_id, assignment_id, closed_at_utc, reason, created_at_utc
@@ -35,6 +38,10 @@ INSERT INTO mfq.source_role_assignment_closures (
  '41000000-0000-0000-0000-000000000001',
  '11000000-0000-0000-0000-000000000001',
  '2026-01-15 12:00:00+00','midday closure','2026-01-15 12:00:00+00'
+),(
+ '41000000-0000-0000-0000-000000000008',
+ '11000000-0000-0000-0000-000000000008',
+ '2026-01-15 12:00:00+00','closure recorded after cutoff','2026-02-02 00:00:00+00'
 );
 
 SELECT extensions.is(
@@ -73,6 +80,19 @@ SELECT extensions.is(
  '21000000-0000-0000-0000-000000000006','31000000-0000-0000-0000-000000000006',
  'primary','2026-01-15','2026-02-01 00:00:00+00'),
  false,'two separate assignments cannot be combined across a midday gap'
+);
+
+SELECT extensions.is(
+ mfq.source_assignment_covers_utc_day('NHL','NHL','participant_history',
+ '21000000-0000-0000-0000-000000000008','31000000-0000-0000-0000-000000000008',
+ 'primary','2026-01-15','2026-02-01 00:00:00+00'),
+ true,'a closure recorded after the as-of cutoff cannot rewrite earlier knowledge'
+);
+SELECT extensions.is(
+ mfq.source_assignment_covers_utc_day('NHL','NHL','participant_history',
+ '21000000-0000-0000-0000-000000000008','31000000-0000-0000-0000-000000000008',
+ 'primary','2026-01-15','2026-02-03 00:00:00+00'),
+ false,'the same closure applies once it is recorded before the as-of cutoff'
 );
 
 INSERT INTO mfq.source_quality_audits (
