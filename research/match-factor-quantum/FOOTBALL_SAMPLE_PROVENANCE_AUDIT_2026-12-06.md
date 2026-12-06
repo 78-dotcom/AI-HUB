@@ -47,7 +47,7 @@ Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the OpenFo
 ## Source-lineage assessment
 
 - WFD's published release states that its included Dutch Eredivisie rows come from OpenFootball's football.json. Therefore **WFD and the OpenFootball file are one upstream lineage**, not two confirmations.
-- The inspected OpenFootball file confirms the event row and score. This pass did not download and inspect the WFD CSV row itself.
+- The inspected OpenFootball file confirms the event row and score. Its README says JSON files are generated from upstream Football.TXT sources and updated through community contributions, but does not document the original evidence/collection lineage for each score (https://github.com/openfootball/football.json/blob/master/README.md). This pass did not download and inspect the WFD CSV row itself.
 - PSV's official match centre is a separate first-party club source for the result.
 - KNVB independently confirms the scheduled fixture identity/date, but the inspected document does not confirm the final score.
 - Sportaurus and TopscorerVoetbal both display the result, but their underlying collection lineages were not proven independent. They are leads, not counted as separate independent owners.
