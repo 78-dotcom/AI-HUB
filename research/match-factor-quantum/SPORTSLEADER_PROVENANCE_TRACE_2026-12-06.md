@@ -35,6 +35,23 @@ Important observations:
 - Both Sportsleader source records have `upstream_owner_id = NULL`. The current `source_owner_registry` has no ESPN owner record. A source-name label and a GitHub URL are not substitutes for upstream-owner mapping.
 - The row timestamps cluster in a short import window on 2026-12-04. They are collection/import timestamps, not the original event-time publication timestamps and not proof of when a source first published or corrected a value.
 
+## 1.1 Field-level clues from Production notes
+
+A second read-only aggregation grouped the MCP-labelled rows by sport, exact note prefix and URL host. This narrows which fields might have independent evidence, but it does not yet establish a valid per-field provenance manifest.
+
+| Sport | Rows | What the row notes actually say |
+|---|---:|---|
+| MLB | 1,500 | All row URLs point to Sportsleader GitHub Releases. 94 rows contain a note that the official score was matched to MLB.com for the stated dates/games. This supports a possible **score-only** Control lead for those rows, not independent provenance for batting/pitching stats. |
+| NBA | 9,607 | Sportsleader GitHub export. 7,241 rows explicitly say player game logs are ESPN exports and are **not independently cross-checked**. A separate 28 rows use an ESPN scoreboard URL and are also marked not independently cross-checked. |
+| NBA | 16 | Player box lines are noted as matched against Land of Basketball for Nov 2–30, 2026. This is a candidate score/stat cross-check only for the specific named player-log rows; rights, exact fields and owner independence still need review. |
+| NBA | 22 | Notes refer to NBA.com official game recap listings. NBA.com remains excluded from Match-Factor betting analysis under the project's existing rights restriction; these rows cannot be treated as an eligible Control feed. |
+| NBA | 3 | Notes mention NBA.com score/recap checks. Same restriction applies; do not use as an eligible Control. |
+| NCAA_FOOTBALL | 661 | GitHub Releases; the 520-row primary sample is explicitly described as single-source pending official NCAA/CFP score verification. |
+| NFL | 1,499 | GitHub Releases; no independent source is identified in the returned note groups. |
+| NHL | 1,581 | GitHub Releases. 14 rows explicitly say not independently cross-checked; remaining notes describe team-game stats but do not identify a row-level second owner. |
+
+Counts above are counts of participant-history rows, not unique games; the same match can contribute multiple team/player rows. Note text is an audit clue, not cryptographic proof that a cross-check was performed. In particular, do not treat a note string as an actual Control observation unless the original Control URL, exact field/value, observation time, owner and rights basis can be recovered.
+
 ## 2. Upstream map from the deployed MCP and data-repository documentation
 
 The deployed MCP commit inspected was `2b7b9b3ed63f2c606264892483577b23e595628e` (Render reports version 0.10.1). Its README documents 43 live-data tools plus historical Parquet query tools. The MCP's live scoreboard, game summary, player/team stats, injuries, transactions, odds and search functions primarily call ESPN. The MCP's historical export reads Parquet files published by `WalrusQuant/sportsleader-data` GitHub Releases.
@@ -63,7 +80,10 @@ The current `main` branch of `78-dotcom/AI-HUB` was inspected:
 
 - `research/match-factor-quantum/data_ingest.py` supports a guarded football-data.org adapter, a disabled NHL direct adapter pending written permission, and normalized CSV imports with mandatory rights declarations.
 - It contains no Sportsleader MCP client, no Sportsleader API call, and no import routine that writes to Production Supabase.
-- The current ingestion module therefore does not explain the Production history rows labelled with the hosted MCP source record.
+- The older Draft PR #12 (`feature/mfq-data-ingestion`) also adds only a local SQLite event/snapshot collector and normalized CSV import. It does not write to the current Production `mfq.entity_match_history` table.
+- The older tennis data-foundation branch has a separate Valuebetennis-to-`mf_events` PostgreSQL importer, but that is a different schema and source; it does not explain the Sportsleader batch.
+
+The checked-in ingestion paths therefore do not explain the Production history rows labelled with the hosted MCP source record.
 
 This confirms a provenance gap, not necessarily a data-integrity failure in every row. Some row notes explicitly name MCP v0.10.1 as a retrieval adapter, but the exact importer that wrote those observations into Supabase is not established. The rows may have been imported by a one-off research script, a separate branch, or a manual workflow. No attempt was made to infer or fabricate it.
 
@@ -76,8 +96,10 @@ Until the historical import process and field-level provenance are recovered:
 3. For fields documented as ESPN-derived, count only ESPN as the upstream owner. The MCP endpoint, Parquet export, and GitHub release are not additional owners.
 4. For NHL post-game starter/lineup fields, only assign NHL as owner where the row can be tied to the official NHL API / box score / shift chart. Do not infer this from the generic Sportsleader label.
 5. For MLB Stats API, NBA official reports, NFL practice reports, NWS and Daily Faceoff, require row-level dataset/field provenance before owner assignment.
-6. Keep `upstream_owner_id` null until the provenance is verified. Do not backfill it from source names or notes alone.
-7. Do not promote these rows to Primary or Control. The existing Production verified participant-history view remains zero rows; this trace does not change that gate.
+6. Treat the 94 MLB.com note rows as possible score-only Control candidates, pending exact match/score/URL/time and rights review. Do not use the note itself as proof of completed QC.
+7. Do not use NBA.com rows as a Control for betting analysis. The 16 Land of Basketball cross-check notes are a separate lead, but not approved until field-level evidence and rights are verified.
+8. Keep `upstream_owner_id` null until the provenance is verified. Do not backfill it from source names or notes alone.
+9. Do not promote these rows to Primary or Control. The existing Production verified participant-history view remains zero rows; this trace does not change that gate.
 
 ## 5. Next engineering action
 
@@ -87,7 +109,7 @@ Recover the exact 2026-12-04 import workflow from GitHub Actions history, Render
 - MCP tool / Parquet dataset / source endpoint actually called;
 - upstream source owner for each field family;
 - original source event ID and immutable source URL;
-- source-published or source-updated timestamp, if provided;
+- source-published or source-updated/correction timestamp, if provided;
 - Match-Factor retrieval timestamp and raw-response or file SHA-256;
 - rights basis for storage, analysis, betting-related use and any redistribution;
 - any independent Control observation and its own owner/provenance.
@@ -118,6 +140,7 @@ This narrows the likely chain to: data export refreshed around 10:16 UTC; MCP se
 - Match-Factor ingestion module: https://github.com/78-dotcom/AI-HUB/blob/main/research/match-factor-quantum/data_ingest.py
 - Historical data update run, 2026-12-04 10:15 UTC: https://github.com/WalrusQuant/sportsleader-data/actions/runs/47314137696
 - Scheduled run, 2026-12-04 19:01 UTC: https://github.com/WalrusQuant/sportsleader-data/actions/runs/47403901894
+- Local SQLite ingestion Draft PR #12: https://github.com/78-dotcom/AI-HUB/pull/12
 
 ## Audit boundary
 
