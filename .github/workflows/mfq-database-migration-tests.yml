@@ -1,9 +1,11 @@
 name: Match-Factor database migration tests
+# Keep the isolated migration replay enabled for chained event-time gate PRs.
 
 on:
   push:
     branches:
       - mfq/event-time-assignment-read-gate
+      - mfq/event-time-window-gate-fix
   pull_request:
     branches:
       - mfq/primary-control-source-gate
@@ -28,7 +30,7 @@ jobs:
       - name: Initialize isolated local Supabase stack
         run: supabase init --force
       - name: Start local database services
-        run: supabase start -x studio,edge-runtime,logflare,vector,analytics
+        run: supabase start -x studio,edge-runtime,logflare,vector
       - name: Replay the complete migration chain
         run: supabase db reset
       - name: Run database behavior tests
