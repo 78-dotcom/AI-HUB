@@ -200,7 +200,7 @@ SELECT extensions.throws_ok(
 SELECT extensions.is(
   (SELECT count(*) FROM public.mfq_verified_participant_history_fields(
     'NBA',
-    ARRAY['NBA:TEAM:Alpha'],
+    ARRAY['mfq:v1:entity:["NBA", "team", "alpha"]'],
     '2026-12-02'::date,
     clock_timestamp(),
     ARRAY['/stats/shots_for'],
@@ -213,7 +213,7 @@ SELECT extensions.is(
 SELECT extensions.is(
   (SELECT count(*) FROM public.mfq_verified_participant_history_fields(
     'NBA',
-    ARRAY['NBA:TEAM:Alpha'],
+    ARRAY['mfq:v1:entity:["NBA", "team", "alpha"]'],
     '2026-12-02'::date,
     clock_timestamp(),
     ARRAY['/stats/shots_for','/stats/goalie_save_pct'],
@@ -231,7 +231,7 @@ SELECT extensions.ok(
      AND NOT (field_lineage -> 0 ? 'control_field_value')
    FROM public.mfq_verified_participant_history_fields(
      'NBA',
-     ARRAY['NBA:TEAM:Alpha'],
+     ARRAY['mfq:v1:entity:["NBA", "team", "alpha"]'],
      '2026-12-02'::date,
      clock_timestamp(),
      ARRAY['/stats/shots_for'],
