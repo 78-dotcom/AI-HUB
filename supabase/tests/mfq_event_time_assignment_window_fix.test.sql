@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(12);
+SELECT extensions.plan(13);
 SET LOCAL session_replication_role = replica;
 
 INSERT INTO mfq.source_role_assignments (
@@ -21,7 +21,13 @@ INSERT INTO mfq.source_role_assignments (
  '2026-01-01 00:00:00+00','2026-01-15 12:00:00+00','2025-12-01 00:00:00+00'),
 ('11000000-0000-0000-0000-000000000005','NHL','NHL','event_facts','primary',
  '21000000-0000-0000-0000-000000000005','31000000-0000-0000-0000-000000000005',5,
- '2026-01-01 00:00:00+00',NULL,'2026-01-20 00:00:00+00');
+ '2026-01-01 00:00:00+00',NULL,'2026-01-20 00:00:00+00'),
+('11000000-0000-0000-0000-000000000006','NHL','NHL','participant_history','primary',
+ '21000000-0000-0000-0000-000000000006','31000000-0000-0000-0000-000000000006',6,
+ '2026-01-15 00:00:00+00','2026-01-15 12:00:00+00','2025-12-01 00:00:00+00'),
+('11000000-0000-0000-0000-000000000007','NHL','NHL','participant_history','primary',
+ '21000000-0000-0000-0000-000000000006','31000000-0000-0000-0000-000000000006',6,
+ '2026-01-15 13:00:00+00',NULL,'2025-12-01 00:00:00+00');
 
 INSERT INTO mfq.source_role_assignment_closures (
   closure_id, assignment_id, closed_at_utc, reason, created_at_utc
@@ -60,6 +66,13 @@ SELECT extensions.is(
  '21000000-0000-0000-0000-000000000001','31000000-0000-0000-0000-000000000001',
  'primary','2026-01-15','2026-02-01 00:00:00+00'),
  false,'an in-day closure cannot pass by checking only the day start'
+);
+
+SELECT extensions.is(
+ mfq.source_assignment_covers_utc_day('NHL','NHL','participant_history',
+ '21000000-0000-0000-0000-000000000006','31000000-0000-0000-0000-000000000006',
+ 'primary','2026-01-15','2026-02-01 00:00:00+00'),
+ false,'two separate assignments cannot be combined across a midday gap'
 );
 
 INSERT INTO mfq.source_quality_audits (
