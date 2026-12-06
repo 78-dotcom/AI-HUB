@@ -110,6 +110,20 @@ This is a source-screening record, not legal advice. A provider's current writte
 - The free tier requires an account and is rate-limited; several useful endpoints (game player stats, injuries, advanced stats) are paid. Coverage and accuracy are best-effort.
 - **Decision:** not a no-registration/free solution for the full model. Keep as a possible Control candidate only after BDL identifies upstream provenance and confirms the third-party rights chain for the exact sports/fields. Do not assume it is independent from another provider just because the API vendor is different.
 
+### TennisDataset.com — tennis, limited free sample
+
+- Site: https://tennisdataset.com/
+- The Production source registry records a free rolling 30-day sample of approximately 1,500 match rows, with CC BY 4.0 attribution and commercial reuse stated for that sample. The full multi-gigabyte historical baseline and automated daily deltas require paid access.
+- The registry notes that the sample binary was not fetched in the current runtime. The actual file, attribution text, field coverage, update timestamp and row-level upstream provenance have therefore not been independently rechecked in this session.
+- **Decision:** potential no-cost short-window tennis candidate only. Do not treat the reported CC BY 4.0 metadata as verified until the exact sample file and license are inspected. It is not a full-history source and does not provide an independent Control by itself.
+
+### PlayerWON — NHL, conditional commercial analysis rights
+
+- Data-use terms: https://www.playerwon.ca/data-use/
+- The Production registry records that PlayerWON permits commercial analysis of datasets it created and requests attribution for public outputs, but expressly does not grant rights to underlying third-party materials. The public CSV bytes were not retrieved in the current runtime.
+- Existing rows are disabled because their row-level evidence does not establish whether the fields are PlayerWON-created or derived from third-party material.
+- **Decision:** do not ingest or re-enable until exact dataset provenance, rights scope and field-level source ownership are established.
+
 ### MoneyPuck — NHL data, but non-commercial restriction
 
 - Data downloads: https://www.moneypuck.com/data.htm
