@@ -189,3 +189,83 @@ Additional references:
 - Volleyball API endpoint/plan matrix: https://volleyballapi.com/documentation/results-and-sets
 
 Audit boundary unchanged: documentation only; no API calls, account creation, downloads, ingestion, database writes, source promotions, Render changes, deployments or merges.
+
+
+## Further targeted discovery pass — 2026-12-06
+
+This pass searched all eight fixed directions for zero-cost independent observations and explicit commercial reuse rights. Findings below are discovery leads only; no source is promoted to Primary, Control, or production eligibility.
+
+### Volleyball — large archive, but plan/rights gate remains
+
+- Volleyball API's current coverage page advertises 525,689 matches across indoor and beach volleyball, 16,989 competitions and 13.5 million rallies across 84,451 matches since 2019. It describes national-league coverage across 27 countries and match-level set/rally/player figures.
+- Its results documentation says historical match lookup can cover every finished match since 2001, with set scores, duration, venue, attendance and referees. However, endpoint availability and broad archive coverage do not establish that the full historical archive is available on the free tier or that free access permits commercial/betting use. The provider's plan/rights terms must govern.
+- Prior audit of provider plan terms established that free access is limited and commercial use is not included in the free plan; archive and richer coverage are paid. This remains excluded under the strict zero-budget rule.
+- Decision: **BLOCKED**. Record this as a high-value coverage lead only, not a free commercial Primary or Control.
+
+### NHL — plainhockey is NHL-origin, not independent Control
+
+- Plainhockey describes itself as an independent fan project and provides a substantial historical archive (70,309 games across 108 finished seasons, including box scores and modern play-by-play/shot/shift fields).
+- Its own data page explicitly states “Data © NHL” and requests attribution/linking. The archive is therefore a downstream presentation of NHL-origin records, not an independently observed scorekeeping source.
+- It does not cure NHL Terms §7 restrictions or provide a separately documented commercial/betting rights grant.
+- Decision: assign to NHL_OFFICIAL source family; **not independent Control; blocked for commercial betting use absent permission**.
+
+### Major football — Football Charts 92-league dataset
+
+- NLM Dataset Catalog lists a Zenodo dataset “Football Match Results and Goal Timing, 92 Leagues (2023–2026)” under CC BY 4.0. It reports 76,991 completed matches from 92 leagues in 42 countries, February 2023–July 2026, with half-time/full-time scores and goal minutes.
+- The listed fields include league/country/season, match date and UTC kickoff, teams, HT/FT result, goals, first-goal time and all goal times.
+- The catalogue's summary establishes the claimed licence and scope, but this pass did not establish the underlying scorekeeper/source lineage, collection method, correction policy, exact canonical archive checksum, or field-level upstream rights.
+- Decision: **UNQUALIFIED CANDIDATE** pending provenance/rights/technical validation. CC BY 4.0 at the dataset level alone does not establish independence from WFD/openfootball or prove that every upstream fact is commercially reusable.
+
+### Volleyball — Lehigh/Mendeley multi-sport score dataset
+
+- Mendeley Data describes a CC BY 4.0 match-score dataset covering 12 team-ball sports including volleyball, basketball and ice hockey.
+- Its documentation says records were scraped from Wikipedia pages and contain team names, scores and winner (later version adds competition year).
+- The dataset is therefore not an independent event observer. It inherits Wikipedia source lineage and offers only shallow score fields; it cannot serve as independent Control against a source whose underlying score was also taken from Wikipedia.
+- Decision: **not a Control**. Any use would require separate share-alike/source-rights and row-level provenance analysis; no promotion.
+
+### Tennis — current broad samples still fail the commercial gate
+
+- The Live Tennis API public point-by-point sample covers 173,571 completed ATP/WTA/Challenger/ITF matches (2023-01-01 to 2026-08-13), with point sequences for about 98%; a subset is described as live-observed with UTC timestamps.
+- The NLM catalogue lists the sample licence as CC BY-NC 4.0. The provider's research page also limits free access to non-commercial academic research/teaching. This remains excluded from the commercial betting model.
+- The Sackmann archive mirror covering ATP/WTA through 2026 and Grand Slam point-by-point 2011–2024 retains the original CC BY-NC-SA 4.0 licence; a mirror adds no rights.
+- A newly indexed commercial-looking tennis dataset site advertises a CC BY 4.0 30-day sample and large historical tables with Elo, stats and odds. This pass did not establish a verifiable legal entity, exact upstream source rights, canonical licence file for each data table, or whether the claimed sample licence covers all fields (especially odds). Do not treat marketing claims as a rights clearance.
+- Decision: no new tennis source promoted; broad point data remains **BLOCKED** under NC terms; any claimed CC BY sample remains **UNQUALIFIED** until primary-source provenance and licence are independently verified.
+
+### NFL — Kaggle repackage is not an independent Control
+
+- A Kaggle dataset advertises NFL play-by-play 2015–2025 under CC BY 4.0, but its description says it is cleaned from nflfastR-standardized data via nfl-data-py.
+- That lineage is the nflverse family, not a second independently observed event source. The dataset-level licence claim does not make it an independent Control or override upstream rights/attribution conditions.
+- Decision: keep under NFLVERSE source family; not independent Control.
+
+### MLB — paid Retrosheet wrapper excluded
+
+- Penny Records advertises an MLB historical database sourced from Retrosheet, with computed season totals/standings/Elo, but prices access per call.
+- It is outside the zero-budget rule and is a downstream Retrosheet derivative, not an independent Control.
+- Decision: excluded; Retrosheet remains the underlying historical candidate with its own required attribution notice.
+
+### Eight-direction disposition after this pass
+
+1. **NHL** — no new independent, rights-cleared Control; plainhockey is NHL-origin.
+2. **NBA** — no new source qualified; NBA official-statistics gambling restriction remains.
+3. **KHL** — no new independent source qualified; KHL REST/Webcaster remain one source family, publication rights unresolved.
+4. **Major football** — new 92-league CC BY 4.0 dataset is an unqualified provenance lead only; WFD remains historical candidate with row-level CC0 upstream provenance.
+5. **Tennis** — broad point data remains non-commercial; no new commercial source qualified.
+6. **American football (NFL + NCAA Football)** — Kaggle nflverse repackage is same source family; NCAA rights gap unchanged.
+7. **Volleyball** — large archive technically exists but free commercial rights not established; Wikipedia-derived multi-sport scores are not independent.
+8. **MLB** — paid Retrosheet wrapper excluded; no independent free Control qualified.
+
+**Global conclusion unchanged:** no new fully qualified independent Primary/Control pair was found in this pass. No dataset was downloaded, no API called, no account/key created, no data ingested, no database or Render changes, no source promotion, and no PR merge.
+
+Additional references:
+- Plainhockey data/credits and archive: https://plainhockey.com/data
+- Volleyball API coverage: https://volleyballapi.com/coverage
+- Volleyball API results and sets: https://volleyballapi.com/documentation/results-and-sets
+- Football Charts 92-league dataset record: https://doi.org/10.5281/zenodo.23348754
+- NLM catalogue record for Football Charts: https://datasetcatalog.nlm.nih.gov/dataset?q=0003372451
+- NLM catalogue record for Live Tennis API sample and CC BY-NC 4.0 rights: https://datasetcatalog.nlm.nih.gov/dataset?q=0003342454
+- Live Tennis API research terms: https://livetennisapi.com/data/academic
+- Sackmann archive mirror and licence: https://huggingface.co/datasets/Aneeshers/tennis-sackmann-archive
+- Mendeley multi-sport score dataset: https://data.mendeley.com/datasets/compare/2pt4vmyf27
+- NFL Kaggle dataset lineage: https://www.kaggle.com/prestongrinstead/nfl-play-by-play-2015-2025-cleaned
+- Penny Records Retrosheet derivative: https://pennyrecords.com/datasets/baseball
+- Tennis dataset marketing page (unqualified lead only): https://tennisdataset.com/
