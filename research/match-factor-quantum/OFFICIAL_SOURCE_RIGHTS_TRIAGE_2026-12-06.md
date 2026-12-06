@@ -70,7 +70,7 @@ This is a source-screening record, not legal advice. A provider's current writte
 - Data downloads: https://www.retrosheet.org/downloads/
 - Data-use notice: https://www.retrosheet.org/notice.txt
 - Retrosheet's notice explicitly permits any desired use, including selling or building a commercial product, subject to prominently displaying its attribution statement.
-- The August 2026 release page reports play-by-play coverage for AL/NL seasons 1908-2025 and downloadable CSV daily logs for teams/players plus parsed play-by-play. The current download is historical through 2025; it is not a real-time 2026 feed.
+- The official homepage currently lists its latest release as 2025-11-27 and play-by-play coverage for AL/NL seasons 1910-2025; downloadable CSV daily logs and parsed play-by-play are available. The homepage shows no 2026 season release, so this is not a real-time 2026 feed. Retrosheet also disclaims accuracy guarantees and liability; an independent Control is still mandatory.
 - Required attribution:
   > The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
 - **Decision:** Retrosheet is the strongest current rights-compatible MLB historical Primary candidate. Preserve the required notice. It is not automatically a valid Control source: a separate, genuinely independent source with suitable event-level rights is still required.
