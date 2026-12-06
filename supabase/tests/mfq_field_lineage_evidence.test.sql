@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(17);
+SELECT extensions.plan(18);
 
 SELECT extensions.is(
   mfq.jsonb_pointer_value('{"stats":{"shots_for":31}}'::jsonb, '/stats/shots_for'),
@@ -47,6 +47,18 @@ SELECT extensions.throws_ok(
   '22023',
   'field_path must be a non-root RFC 6901 JSON Pointer',
   'root JSON Pointer is rejected'
+);
+
+SELECT extensions.ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_constraint c
+    WHERE c.conrelid = 'mfq.field_lineage_evidence'::regclass
+      AND c.contype = 'c'
+      AND pg_get_constraintdef(c.oid) ILIKE '%record_kind = ''event_fact''%'
+      AND pg_get_constraintdef(c.oid) NOT ILIKE '%participant_history%'
+  ),
+  'event-fact evidence is isolated; participant history requires a separate field-lineage schema'
 );
 
 SELECT extensions.ok(
