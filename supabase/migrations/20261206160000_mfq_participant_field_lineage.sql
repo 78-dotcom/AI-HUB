@@ -533,6 +533,16 @@ REVOKE ALL ON FUNCTION mfq.reject_participant_history_batch_mutation() FROM PUBL
 REVOKE ALL ON FUNCTION mfq.validate_participant_history_field_evidence() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION mfq.reject_participant_history_field_evidence_mutation() FROM PUBLIC, anon, authenticated;
 
+-- Service-role ingestion is append-only for every chronology-bearing
+-- provenance control table. Triggers alone do not protect against TRUNCATE.
+REVOKE UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER
+  ON TABLE mfq.source_role_assignments,
+            mfq.source_role_assignment_closures,
+            mfq.source_rights_reviews,
+            mfq.source_quality_audits,
+            mfq.source_qc_quarantine_events
+  FROM service_role;
+
 COMMENT ON TABLE mfq.participant_history_ingest_batches IS
 'Append-only source-homogeneous participant-history batch manifest. One row binds one canonical history event, one actual publisher/owner, one role assignment, one rights review and one immutable raw-payload digest. Adapter identity is metadata only.';
 COMMENT ON TABLE mfq.participant_history_field_evidence IS
