@@ -279,7 +279,8 @@ DECLARE
   v_primary_hash text;
   v_control_hash text;
   v_required_primary_scopes text[] := ARRAY[
-    'collection','storage','model_training','prediction_generation'
+    'collection','storage','model_training','prediction_generation',
+    'public_output','commercial_use'
   ]::text[];
   v_required_control_scopes text[] := ARRAY['collection','quality_validation']::text[];
 BEGIN
