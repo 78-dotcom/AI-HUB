@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(38);
+SELECT extensions.plan(39);
 
 -- Mixed-owner fixture: one canonical parent row, two separate feature paths,
 -- and four actual publishers. Only the first field receives a valid evidence pair.
@@ -224,6 +224,16 @@ SELECT extensions.is(
 );
 
 RESET ROLE;
+
+SELECT extensions.ok(
+  EXISTS (SELECT 1 FROM pg_trigger
+    WHERE tgrelid='mfq.source_role_assignments'::regclass
+      AND tgname='trg_mfq_stamp_source_role_assignment_creation'
+      AND NOT tgisinternal)
+  AND pg_get_functiondef('mfq.stamp_source_role_assignment_creation()'::regprocedure)
+    ILIKE '%new.created_at_utc := clock_timestamp()%',
+  'source-role assignment creation time is server-stamped and cannot be backdated'
+);
 
 SELECT extensions.ok(
   EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='mfq.source_rights_reviews'::regclass
