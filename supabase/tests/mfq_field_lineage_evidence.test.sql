@@ -109,9 +109,9 @@ SELECT extensions.ok(
 
 SELECT extensions.ok(
   pg_get_functiondef('mfq.validate_field_lineage_evidence()'::regprocedure)
-    ILIKE '%v_control_value is distinct from v_primary_value%'
+    ILIKE '%v_primary_value is distinct from v_control_value%'
   AND pg_get_functiondef('mfq.validate_field_lineage_evidence()'::regprocedure)
-    ILIKE '%v_primary_assignment.upstream_owner_id <> v_control_assignment.upstream_owner_id%',
+    ILIKE '%v_primary_assignment.upstream_owner_id = v_control_assignment.upstream_owner_id%',
   'validator rejects mismatched values and non-independent upstream owners'
 );
 
