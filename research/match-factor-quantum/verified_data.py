@@ -213,19 +213,16 @@ def load_verified_history(
     entity_keys: list[str] | None = None,
     as_of_utc: str | None = None,
 ) -> list[dict]:
-    """Fetch detailed primary-source participant rows with as-of independent QC, filtering entity keys locally.
+    """Fail closed: participant stats lack explicit per-field upstream lineage.
 
-    This calls the two-argument participant RPC only. It never routes participant
-    history through the separate score-only RPC.
+    The legacy participant RPC returns parent rows whose single source_id can
+    cover mixed-owner stats and lineup_context. Do not expose those fields to
+    model features until the field-specific lineage ingestion contract exists.
     """
-    return _load_rpc_rows(
-        PARTICIPANT_RPC,
-        sport,
-        before_date,
-        page_size=page_size,
-        entity_keys=entity_keys,
-        filter_entity_keys_locally=True,
-        as_of_utc=as_of_utc,
+    raise VerifiedDataError(
+        "Detailed participant history is withheld: each requested statistic and "
+        "lineup field must have explicit upstream-owner lineage. The legacy "
+        "parent-row source label is insufficient; no raw or SQLite fallback is allowed."
     )
 
 
