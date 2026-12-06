@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(10);
+SELECT extensions.plan(11);
 
 SELECT extensions.has_function(
   'public', 'mfq_verified_field_lineage',
@@ -35,6 +35,12 @@ SELECT extensions.ok(
     ILIKE '%p_record_kind IS DISTINCT FROM ''event_fact''%',
   'participant-history reads are blocked until mixed-owner field lineage exists'
 );
+SELECT extensions.ok(
+  pg_get_functiondef('public.mfq_verified_field_lineage(text,text,uuid,timestamptz,text[])'::regprocedure)
+    ILIKE '%e.created_at_utc <= p_as_of_utc%',
+  'field evidence must have been inserted by the requested as-of cutoff'
+);
+
 SELECT extensions.ok(
   pg_get_functiondef('public.mfq_verified_field_lineage(text,text,uuid,timestamptz,text[])'::regprocedure)
     ILIKE '%newer.primary_source_id = q.primary_source_id%',
