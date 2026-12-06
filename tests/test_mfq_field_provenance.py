@@ -1,0 +1,123 @@
+import importlib.util
+from pathlib import Path
+import unittest
+
+MODULE = Path(__file__).resolve().parents[1] / "research" / "match-factor-quantum" / "field_provenance.py"
+SPEC = importlib.util.spec_from_file_location("mfq_field_provenance", MODULE)
+adapter = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(adapter)
+
+
+def valid_record(value, **changes):
+    row = {
+        "lineage_id": "lineage-1",
+        "ingest_batch_id": "batch-1",
+        "field_path": "/stats/shots_for",
+        "field_group": "participant_shots",
+        "metric_key": "shots_for",
+        "primary_source_id": "source-primary",
+        "primary_upstream_owner_id": "owner-primary",
+        "primary_rights_approved": True,
+        "control_source_id": "source-control",
+        "control_upstream_owner_id": "owner-control",
+        "control_rights_approved": True,
+        "qc_audit_id": "audit-1",
+        "qc_status": "pass",
+        "qc_checked_at_utc": "2026-12-06T10:00:00Z",
+        "qc_expires_at_utc": "2026-12-07T10:00:00Z",
+        "qc_policy_version": "shots-v1",
+        "qc_threshold_policy": {"min_sample_size": 20, "max_discrepancy_rate": 0.05},
+        "qc_sample_size": 20,
+        "qc_match_count": 20,
+        "qc_discrepancy_count": 0,
+        "qc_unresolved_material_discrepancies": 0,
+        "observed_at_utc": "2026-12-05T20:00:00Z",
+        "ingested_at_utc": "2026-12-05T20:05:00Z",
+        "value_sha256": adapter.canonical_value_sha256(value),
+    }
+    row.update(changes)
+    return row
+
+
+class FieldProvenanceTests(unittest.TestCase):
+    def validate(self, values, records, paths=None, cutoff="2026-12-06T12:00:00Z"):
+        return adapter.validate_feature_lineage(
+            values, records, required_paths=paths or list(values), as_of_utc=cutoff
+        )
+
+    def test_accepts_one_field_with_complete_lineage(self):
+        value = {"shots": 31}
+        result = self.validate({"/stats/shots_for": value}, [valid_record(value)])
+        self.assertEqual(list(result), ["/stats/shots_for"])
+
+    def test_qc_for_one_metric_does_not_validate_another_metric(self):
+        values = {"/stats/shots_for": 31, "/stats/goalie_save_pct": 0.925}
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate(values, [valid_record(31)])
+
+    def test_missing_or_duplicate_lineage_fails_closed(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [])
+        record = valid_record(31)
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [record, dict(record, lineage_id="lineage-2")])
+
+    def test_same_owner_mirror_cannot_be_control(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, control_upstream_owner_id="owner-primary")
+            ])
+
+    def test_control_is_qc_only_and_rights_are_checked(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, control_rights_approved=False)
+            ])
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, primary_rights_approved=False)
+            ])
+
+    def test_value_hash_mismatch_fails(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 32}, [valid_record(31)])
+
+    def test_qc_warning_expiry_and_post_cutoff_data_fail(self):
+        for changes in (
+            {"qc_status": "warning"},
+            {"qc_expires_at_utc": "2026-12-06T11:59:59Z"},
+            {"qc_checked_at_utc": "2026-12-06T12:00:01Z"},
+            {"observed_at_utc": "2026-12-06T12:00:01Z"},
+            {"ingested_at_utc": "2026-12-06T12:00:01Z"},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(adapter.FieldProvenanceError):
+                self.validate({"/stats/shots_for": 31}, [valid_record(31, **changes)])
+
+    def test_qc_threshold_and_denominator_are_enforced(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, qc_sample_size=10, qc_match_count=10,
+                             qc_threshold_policy={"min_sample_size": 20, "max_discrepancy_rate": 0.05})
+            ])
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, qc_match_count=19, qc_discrepancy_count=0)
+            ])
+
+    def test_requires_timezone_and_canonical_paths(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, ingested_at_utc="2026-12-05T20:05:00")
+            ])
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"stats.shots_for": 31}, [valid_record(31)])
+
+    def test_source_publication_after_cutoff_fails(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"/stats/shots_for": 31}, [
+                valid_record(31, source_published_at_utc="2026-12-06T12:00:01Z")
+            ])
+
+
+if __name__ == "__main__":
+    unittest.main()
