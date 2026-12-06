@@ -61,7 +61,7 @@ class VerifiedHistoryTests(unittest.TestCase):
         self.assertFalse(participant["ready_for_prediction"])
         self.assertIn("pace", participant["missing_model_stats"])
 
-    def test_prediction_ready_requires_all_sport_fields_in_all_twenty_rows(self):
+    def test_parent_row_stats_alone_never_make_history_prediction_ready(self):
         required = history.MODEL_REQUIRED_STATS["NBA"]
         rows = [
             row(
@@ -75,9 +75,10 @@ class VerifiedHistoryTests(unittest.TestCase):
         )
         participant = result["participants"]["NBA:TEAM:ALPHA"]
         self.assertTrue(participant["history_ready"])
-        self.assertTrue(participant["model_ready"])
-        self.assertTrue(participant["ready_for_prediction"])
-        self.assertEqual(participant["missing_model_stats"], [])
+        self.assertFalse(participant["model_ready"])
+        self.assertFalse(participant["ready_for_prediction"])
+        self.assertEqual(set(participant["missing_model_stats"]), set(required))
+        self.assertIn("per-field evidence", participant["last_games"][0]["field_lineage_error"])
 
         rows[7]["stats"].pop("pace")
         blocked = history.build_verified_participant_histories(
