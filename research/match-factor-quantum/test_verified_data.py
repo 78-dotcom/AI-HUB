@@ -127,6 +127,50 @@ def valid_participant_field_row(**changes):
     return row
 
 
+def valid_bulk_participant_history_row():
+    values = {
+        "/result": "W",
+        "/score": "110-100",
+        "/opponent_name": "Beta",
+        "/stats/pace": 98.0,
+        "/stats/possessions": 101.0,
+        "/stats/offensive_rating": 112.0,
+        "/stats/defensive_rating": 108.0,
+        "/stats/turnover_rate": 0.12,
+        "/stats/rebound_rate": 0.51,
+    }
+    evidence = []
+    for index, (path, value) in enumerate(values.items(), start=1):
+        suffix = f"{index:012d}"
+        evidence.append(valid_participant_field_row(
+            evidence_id=f"10000000-0000-0000-0000-{suffix}",
+            field_path=path,
+            field_group=path,
+            primary_payload_pointer=path,
+            control_payload_pointer=path,
+            primary_batch_id=f"30000000-0000-0000-0000-{suffix}",
+            control_batch_id=f"31000000-0000-0000-0000-{suffix}",
+            primary_assignment_id=f"40000000-0000-0000-0000-{suffix}",
+            control_assignment_id=f"41000000-0000-0000-0000-{suffix}",
+            qc_audit_id=f"70000000-0000-0000-0000-{suffix}",
+            field_value=value,
+        ))
+    return {
+        "history_id": "20000000-0000-0000-0000-000000000001",
+        "sport": "NBA",
+        "competition": "NBA",
+        "season": "2026",
+        "match_id": "nba-game-1",
+        "match_date": "2026-12-01",
+        "entity_type": "team",
+        "entity_name": "Alpha",
+        "canonical_event_key": "NBA:2026-12-01:Alpha:Beta",
+        "canonical_entity_key": "NBA:TEAM:Alpha",
+        "field_values": values,
+        "field_lineage": evidence,
+    }
+
+
 class Response:
     def __init__(self, value):
         self.value = value
@@ -170,6 +214,51 @@ class VerifiedDataTests(unittest.TestCase):
         self.assertEqual(seen["body"]["p_record_kind"], "event_fact")
         self.assertEqual(seen["body"]["p_sport"], "NBA")
         self.assertEqual(list(rows), ["/fact_value/injury_status"])
+
+    def test_bulk_participant_history_rpc_reconstructs_only_verified_primary_fields(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return Response([valid_bulk_participant_history_row()])
+        paths = [
+            "/result", "/score", "/opponent_name",
+            "/stats/pace", "/stats/possessions", "/stats/offensive_rating",
+            "/stats/defensive_rating", "/stats/turnover_rate", "/stats/rebound_rate",
+        ]
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open), patch.dict(
+            os.environ,
+            {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "test-key"},
+        ):
+            rows = verified_data.load_verified_participant_history_rows(
+                "NBA", "2026-12-02", ["NBA:TEAM:Alpha"], paths,
+                "2026-12-04T10:00:00Z", limit_per_entity=20,
+            )
+        self.assertIn("/rpc/mfq_verified_participant_history_fields", seen["url"])
+        self.assertEqual(seen["body"]["p_field_paths"], paths)
+        self.assertEqual(seen["body"]["p_limit_per_entity"], 20)
+        self.assertEqual(rows[0]["stats"]["pace"], 98.0)
+        self.assertEqual(rows[0]["result"], "W")
+        self.assertEqual(rows[0]["opponent_name"], "Beta")
+        self.assertEqual(len(rows[0]["field_lineage"]), 9)
+
+    def test_bulk_participant_history_rpc_rejects_missing_or_duplicate_field_evidence(self):
+        row = valid_bulk_participant_history_row()
+        row["field_values"].pop("/stats/pace")
+        paths = [
+            "/result", "/score", "/opponent_name",
+            "/stats/pace", "/stats/possessions", "/stats/offensive_rating",
+            "/stats/defensive_rating", "/stats/turnover_rate", "/stats/rebound_rate",
+        ]
+        with patch.object(verified_data.urllib.request, "urlopen", return_value=Response([row])), patch.dict(
+            os.environ,
+            {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "test-key"},
+        ):
+            with self.assertRaises(verified_data.VerifiedDataError):
+                verified_data.load_verified_participant_history_rows(
+                    "NBA", "2026-12-02", ["NBA:TEAM:Alpha"], paths,
+                    "2026-12-04T10:00:00Z", limit_per_entity=20,
+                )
 
     def test_participant_field_lineage_uses_exact_paths_and_server_rpc(self):
         seen = {}
