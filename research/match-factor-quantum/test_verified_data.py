@@ -72,6 +72,55 @@ def valid_field_row(**changes):
     return row
 
 
+def valid_participant_field_row(**changes):
+    row = {
+        "evidence_id": "10000000-0000-0000-0000-000000000001",
+        "record_kind": "participant_history",
+        "record_id": "20000000-0000-0000-0000-000000000001",
+        "field_path": "/stats/shots_for",
+        "field_group": "participant_stats",
+        "primary_batch_id": "30000000-0000-0000-0000-000000000001",
+        "control_batch_id": "30000000-0000-0000-0000-000000000002",
+        "primary_assignment_id": "40000000-0000-0000-0000-000000000001",
+        "control_assignment_id": "40000000-0000-0000-0000-000000000002",
+        "primary_source_id": "50000000-0000-0000-0000-000000000001",
+        "primary_upstream_owner_id": "60000000-0000-0000-0000-000000000001",
+        "primary_rights_approved": True,
+        "control_source_id": "50000000-0000-0000-0000-000000000002",
+        "control_upstream_owner_id": "60000000-0000-0000-0000-000000000002",
+        "control_rights_approved": True,
+        "primary_source_url": "https://primary.example/match/1",
+        "control_source_url": "https://control.example/match/1",
+        "primary_source_event_id": "primary-event-1",
+        "control_source_event_id": "control-event-1",
+        "primary_source_published_at_utc": "2026-12-01T10:00:00Z",
+        "primary_source_updated_at_utc": "2026-12-01T10:05:00Z",
+        "control_source_published_at_utc": "2026-12-01T10:00:00Z",
+        "control_source_updated_at_utc": "2026-12-01T10:05:00Z",
+        "primary_retrieved_at_utc": "2026-12-02T10:10:00Z",
+        "control_retrieved_at_utc": "2026-12-02T10:11:00Z",
+        "qc_audit_id": "70000000-0000-0000-0000-000000000001",
+        "qc_status": "pass",
+        "qc_checked_at_utc": "2026-12-03T10:00:00Z",
+        "qc_expires_at_utc": "2026-12-10T10:00:00Z",
+        "qc_policy_version": "participant-stats-v1",
+        "qc_threshold_policy": {"min_sample_size": 20, "max_discrepancy_rate": 0.05},
+        "qc_sample_size": 20,
+        "qc_match_count": 20,
+        "qc_discrepancy_count": 0,
+        "qc_unresolved_material_discrepancies": 0,
+        "observed_at_utc": "2026-12-01T00:00:00Z",
+        "ingested_at_utc": "2026-12-02T10:12:00Z",
+        "as_of_utc": "2026-12-03T10:00:00Z",
+        "field_value": 31,
+        "value_sha256": "a" * 64,
+        "control_value_sha256": "a" * 64,
+        "canonicalization_version": "postgres-jsonb-text-v1",
+    }
+    row.update(changes)
+    return row
+
+
 class Response:
     def __init__(self, value):
         self.value = value
@@ -115,6 +164,56 @@ class VerifiedDataTests(unittest.TestCase):
         self.assertEqual(seen["body"]["p_record_kind"], "event_fact")
         self.assertEqual(seen["body"]["p_sport"], "NBA")
         self.assertEqual(list(rows), ["/fact_value/injury_status"])
+
+    def test_participant_field_lineage_uses_exact_paths_and_server_rpc(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return Response([valid_participant_field_row()])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_participant_field_lineage(
+                "NBA",
+                "20000000-0000-0000-0000-000000000001",
+                {"stats": {"shots_for": 31}},
+                ["/stats/shots_for"],
+                "2026-12-04T10:00:00Z",
+            )
+        self.assertIn("/rpc/mfq_verified_participant_field_lineage", seen["url"])
+        self.assertEqual(seen["body"]["p_field_paths"], ["/stats/shots_for"])
+        self.assertEqual(seen["body"]["p_history_id"], "20000000-0000-0000-0000-000000000001")
+        self.assertEqual(rows["/stats/shots_for"]["field_value"], 31)
+
+    def test_participant_field_lineage_blocks_missing_duplicate_and_wrong_values(self):
+        import importlib.util
+        from pathlib import Path
+        path = Path(verified_data.__file__).resolve().with_name("participant_field_provenance.py")
+        spec = importlib.util.spec_from_file_location("participant_field_provenance_test", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        args = {
+            "history_id": "20000000-0000-0000-0000-000000000001",
+            "required_paths": ["/stats/shots_for"],
+            "as_of_utc": "2026-12-04T10:00:00Z",
+        }
+        values = {"stats": {"shots_for": 31}}
+        for records in (
+            [],
+            [valid_participant_field_row(), valid_participant_field_row(
+                evidence_id="10000000-0000-0000-0000-000000000002"
+            )],
+            [valid_participant_field_row(control_value_sha256="b" * 64)],
+            [valid_participant_field_row(control_upstream_owner_id="60000000-0000-0000-0000-000000000001")],
+            [valid_participant_field_row(field_value=32)],
+            [valid_participant_field_row(primary_retrieved_at_utc="2026-12-05T10:00:00Z")],
+        ):
+            with self.subTest(records=records), self.assertRaises(module.ParticipantFieldProvenanceError):
+                module.validate_participant_field_lineage(values, records, **args)
+
+    def test_participant_field_control_payload_is_not_returned_by_contract(self):
+        row = valid_participant_field_row()
+        self.assertNotIn("control_field_value", row)
+        self.assertEqual(row["value_sha256"], row["control_value_sha256"])
 
     def test_participant_history_is_blocked_until_field_owner_lineage_exists(self):
         with patch.object(verified_data.urllib.request, "urlopen") as request:
