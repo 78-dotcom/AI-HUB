@@ -38,6 +38,7 @@ AS $function$
           SELECT 1
           FROM mfq.source_role_assignment_closures c
           WHERE c.assignment_id = a.assignment_id
+            AND c.created_at_utc <= p_as_of_utc
             AND c.closed_at_utc <= (((p_match_date + 1)::timestamp AT TIME ZONE 'UTC') - interval '1 microsecond')
         )
     );
