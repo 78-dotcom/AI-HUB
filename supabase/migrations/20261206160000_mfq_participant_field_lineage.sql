@@ -1,3 +1,26 @@
+-- Source-role assignments participate in historical as-of decisions.
+-- Stamp their creation time before the existing validation trigger runs.
+CREATE OR REPLACE FUNCTION mfq.stamp_source_role_assignment_creation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $function$
+BEGIN
+  NEW.created_at_utc := clock_timestamp();
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS trg_mfq_stamp_source_role_assignment_creation
+  ON mfq.source_role_assignments;
+CREATE TRIGGER trg_mfq_stamp_source_role_assignment_creation
+BEFORE INSERT ON mfq.source_role_assignments
+FOR EACH ROW EXECUTE FUNCTION mfq.stamp_source_role_assignment_creation();
+
+REVOKE ALL ON FUNCTION mfq.stamp_source_role_assignment_creation()
+  FROM PUBLIC, anon, authenticated;
+
 -- Stamp the chronology fields used by as-of gates. Caller-supplied creation
 -- timestamps on rights/quarantine records must never be able to backdate a decision.
 CREATE OR REPLACE FUNCTION mfq.stamp_source_rights_review_creation()
@@ -61,7 +84,7 @@ CREATE TABLE IF NOT EXISTS mfq.participant_history_ingest_batches (
   upstream_owner_id uuid NOT NULL REFERENCES mfq.source_owner_registry(upstream_owner_id) ON DELETE RESTRICT,
   assignment_id uuid NOT NULL REFERENCES mfq.source_role_assignments(assignment_id) ON DELETE RESTRICT,
   rights_review_id bigint NOT NULL REFERENCES mfq.source_rights_reviews(review_id) ON DELETE RESTRICT,
-  source_url text NOT NULL CHECK (source_url ~ '^https?://'),
+  source_url text NOT NULL CHECK (source_url ~ '^https://'),
   source_event_id text NOT NULL CHECK (length(btrim(source_event_id)) > 0),
   source_published_at_utc timestamptz,
   source_updated_at_utc timestamptz,
