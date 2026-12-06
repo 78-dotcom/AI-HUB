@@ -1,0 +1,100 @@
+# Match-Factor — independent Control discovery addendum (2026-12-06)
+
+## Scope and decision
+
+This addendum records a further zero-cost public-source search across all eight fixed directions. It is a research note only. No datasets were downloaded, no API endpoints were called, no accounts or keys were created, no database or Render changes were made, and no source was promoted.
+
+**Result: no new source qualifies as an independent, commercially/betting-cleared Control for any of the eight directions.** Several useful leads were found, but each fails on source independence, upstream rights, field coverage, or provenance.
+
+## Eight-direction findings
+
+| Direction | New lead / evidence | Why it does not qualify as independent Control | Current disposition |
+|---|---|---|---|
+| NHL | Puck Nightly publishes original xG/goalie analytics under CC BY 4.0; YesterScore documents historical Hockey Summary Project records and cross-checks recent scores against NHL schedules. | Puck Nightly expressly excludes underlying NHL feed rights from its licence; its model inputs include NHL public feeds. YesterScore uses NHL summaries/schedules for current-era games and does not publish a clear commercial reuse licence for HSP material. Neither is a field-matched, rights-cleared independent Control. | NHL remains **BLOCKED** pending written NHL rights or a separately sourced and licensed dataset. |
+| NBA | Every Game Ever publishes a reproducible historical archive; Putting Up Numbers documents ESPN/hoopR and Eoin Moore sources; a CC0-labelled 2021–27 player-log dataset documents its lineage. | Every Game Ever says its internal source encyclopedia is internal-use/non-commercial. Putting Up Numbers uses ESPN via hoopR and Eoin Moore's Kaggle dataset; its CC BY 4.0 applies to its own calculations, not source data. The CC0-labelled player-log dataset explicitly says both its historical and daily sources derive from NBA.com and its use is non-commercial. NBA Terms §9 restrict gambling-related use of NBA Statistics absent express consent. | NBA remains **BLOCKED**. No alternative rights-cleared, independent broad source pair found. |
+| KHL | KHL Sports Regulations describe an Official Game Report signed by the chief referee and scorekeeper, with scanned copies sent to each participating club and the League. | This establishes a distinct official recordkeeping artifact, not public availability or a licence to collect, publish, host or use the data commercially. KHL REST and Webcaster remain the same KHL source family. Club copies are a research lead only if a club independently publishes them under reusable terms. | KHL remains **BLOCKED** pending written rights and an independent public Control. |
+| Major football | WFD historical results subset (CC BY 4.0) remains the strongest bounded open historical lead; openfootball is CC0. | WFD row-level lineage shows many rows derive from openfootball; those cannot be paired as independent sources. A genuinely separate federation/competition match-sheet source with explicit commercial reuse rights has not yet been qualified. | **CONDITIONAL historical results only**; no independent Control. |
+| Tennis | New archival mirrors of ATP/WTA and Grand Slam point-by-point data document broad coverage through 2026. | Mirrors preserve Jeff Sackmann's CC BY-NC-SA 4.0 licence; they add no rights and are non-commercial. Live Tennis API point-by-point public sample is CC BY-NC 4.0. ATP 2015 CC BY 4.0 remains a narrow test fixture, not a second source. | **CONDITIONAL ATP 2015 test fixture only**; broad/live tennis remains blocked. |
+| American football (NFL + NCAA Football) | Official NCAA/NFL gamebooks and box-score archives remain plausible independent record candidates; nflverse provides exact CC BY 4.0 release families (excluding separately licensed FTN assets). | Official gamebooks are competition-origin records, and a public PDF does not by itself establish commercial/betting reuse rights or machine-readable completeness. NCAA Football/CFBD rights must be audited separately from NFL. No second independently sourced field-matched dataset has passed rights and lineage checks. | **CONDITIONAL NFL historical data candidate**; NCAA remains blocked pending field-level rights and provenance. |
+| Volleyball | Mendeley Match Score Dataset covers 12 team sports including volleyball and basketball under a declared CC BY 4.0 dataset licence; a separate U16 volleyball study dataset is CC BY 4.0. | The Mendeley dataset says it was scraped from Wikipedia; that makes it unsuitable as independent match evidence until row-level upstream provenance and the underlying Wikipedia share-alike obligations are resolved. The U16 dataset has only 58 anonymised aggregate matches, with no identifiable dates, teams or player records, so it cannot serve as a match-level Control. Sport Eden Elo remains a derived-rating lead with insufficient match-result lineage. | Volleyball remains **BLOCKED**; no broad real-match Control qualified. |
+| MLB | Retrosheet continues to provide game-level CSV and play-by-play records; Baseball Cube and other archives expose historical box scores. | Baseball Cube explicitly says its historical box scores come from Retrosheet; this is a mirror/derived presentation, not an independent Control. Retrosheet itself remains a viable historical Primary candidate with its required prominent notice, but a separate field-matched source is not qualified. | **CONDITIONAL historical Primary candidate**; no independent Control. |
+
+## Detailed source notes
+
+### NHL
+- Puck Nightly's data licence says its original analytics (xG, ixG, GSAx, high-danger save percentage and related datasets) are CC BY 4.0 for commercial reuse with attribution.
+- The same licence explicitly says NHL public-feed scores, play-by-play and rosters retain their own terms and are not licensed by Puck Nightly. This prevents treating the CC BY 4.0 analytics licence as a blanket licence to the underlying NHL-derived record.
+- YesterScore cites The Hockey Summary Project for historical scoring details, but also checks final scores and links against NHL schedules; its 2026–27 segment uses the NHL public score API. No clear reusable commercial licence for HSP content was identified.
+- Do not use either as a qualified Control until exact field lineage and rights are independently established.
+
+### NBA
+- Every Game Ever's public dataset is deterministic derivations from a historical NBA/BAA record, but its own DATA-LICENSE states that the internal encyclopedia feeding the pipeline is internal-use/non-commercial.
+- Putting Up Numbers attributes player lines from 1993–94 onward to ESPN box scores and schedules via hoopR, and older games to Eoin A. Moore's Kaggle data. Its own CC BY 4.0 does not cover those source datasets.
+- The Hugging Face NBA player-game-log dataset labelled CC0 states that both the historical backfill and daily refresh derive from NBA.com, and says the CC0 label covers upstream Kaggle packaging rather than NBA underlying terms. It is also published for non-commercial personal portfolio use.
+- These examples reinforce that dataset-level CC0/CC BY declarations cannot override upstream league restrictions.
+
+### KHL
+- The 2025 KHL Sports Regulations describe the Official Game Report workflow: scorekeeper and chief referee verify/sign the report, and scanned copies are sent to both participating clubs and the League.
+- This is a plausible independent *record artifact* only if a club or another authorised holder publishes its copy with explicit reusable rights. The regulation itself does not grant those rights.
+- Keep KHL REST and Webcaster under one source-family identifier; shared game/player/tournament IDs demonstrate common KHL lineage.
+
+### Major football
+- WFD v1.0.0 remains a useful historical results dataset with per-row upstream source, URL and licence fields.
+- WFD rows sourced from openfootball are not independent from openfootball. Pairing those records would create false corroboration.
+- Prioritise competition/federation match sheets only where the actual publisher, licence, timestamps, match identifiers and correction process are documented.
+
+### Tennis
+- The newly surfaced ATP/WTA archive mirrors explicitly preserve CC BY-NC-SA 4.0 from Jeff Sackmann. The mirror does not create new rights.
+- The Live Tennis API public point-by-point dataset is CC BY-NC 4.0, so it is non-commercial.
+- The ATP 2015 CC BY 4.0 sample remains a bounded schema/test fixture candidate, not a live feed and not independent of its own provider archive.
+
+### American football
+- Keep nflverse-data exact releases separate from the broader project family; exclude FTN assets unless share-alike obligations are expressly accepted.
+- NCAA Football is not a ninth direction; it remains inside American football but needs its own rights and lineage gate.
+- Official NCAA school/conference gamebooks may be a useful source-discovery path, but no broad reusable archive was qualified in this pass.
+
+### Volleyball
+- The Mendeley team-ball-sports dataset declares CC BY 4.0 but states that its match rows were scraped from Wikipedia. Do not treat it as an independently observed scorekeeper source; resolve source-row provenance and share-alike issues first.
+- The 58-match U16 study dataset is anonymised and aggregated, without identifiable dates, teams or player records. It is useful for reproducing that paper's aggregate analysis only, not for match-level team form or a Control.
+- Sport Eden Elo remains an unqualified derived feature: no sufficiently documented match-level upstream, timestamps, stable match IDs or reproducible correction lineage.
+
+### MLB
+- Retrosheet's 2026 release includes historical event and box-score coverage, but its own documentation describes gaps and deduced records in some seasons. Preserve provenance and the required prominent copyright notice.
+- Baseball Cube explicitly credits Retrosheet as the source of historical box scores since 1957. It is not independent from Retrosheet for those records.
+- Do not count MLB Stats API and Baseball Savant as independent sources where both are MLB-origin.
+
+## Operational next steps
+
+1. Keep all eight directions in the audit matrix; do not silently drop a blocked sport.
+2. For KHL, search only for independently published club/partner official game sheets with explicit reusable rights; do not scrape private club copies or infer permission from their existence.
+3. For NFL/NCAA, enumerate public school and conference gamebook archives, then inspect their terms and exact source of each stat field.
+4. For football, map WFD rows to their actual upstream families and identify competitions with a separate federation/competition score record.
+5. For volleyball, continue searching national federation/league match reports with explicit open licences; reject synthetic, anonymised-without-match-keys, and Wikipedia-scraped datasets as Controls.
+6. For tennis, seek a commercially licensed match-result source with point-level or match-level provenance; do not reuse non-commercial archives in the commercial model.
+7. For NHL/NBA, preserve the current blockers unless a clear written permission or independently sourced, rights-cleared alternative is found.
+8. For MLB, seek a second independently collected historical game record; do not use Retrosheet mirrors as Controls.
+9. No candidate becomes model-eligible until exact field lineage, timestamps, identifiers, corrections, rights, and an independent same-field Control all pass.
+
+## References
+
+- NHL Terms of Service: https://frontend.d3.nhle.com/info/terms-of-service
+- Puck Nightly data licence: https://pucknightly.com/data-license
+- YesterScore references: https://yesterscore.com/references
+- NBA Terms of Use: https://www.nba.com/termsofuse
+- Every Game Ever data licence: https://github.com/roham/every-game-ever/blob/main/docs/DATA-LICENSE.md
+- Every Game Ever data coverage: https://github.com/roham/every-game-ever/blob/main/docs/DATA-COVERAGE.md
+- Putting Up Numbers NBA data sources: https://puttingupnumbers.com/nba/data/
+- NBA player game logs dataset and provenance: https://huggingface.co/datasets/cbratkovics/nba-game-logs
+- KHL Sports Regulations 2025: https://www.khl.ru/documents/KHL_sports_regulations_2025_eng.pdf
+- WFD historical results: https://huggingface.co/datasets/mattcrawford/world-football-match-results
+- Jeff Sackmann archive mirror and licence: https://github.com/Aneeshers/tennis-sackmann-archive
+- Live Tennis API point-by-point public sample: https://doi.org/10.5281/zenodo.23018680
+- Mendeley Match Score Dataset: https://data.mendeley.com/datasets/2pt4vmyf27/1
+- U16 volleyball study dataset: https://portalinvestigacion.um.es/documentos/6a567359c8c0812a2f6ec608?lang=en
+- Retrosheet CSV downloads: https://retrosheet.org/downloads/csvdownloads.html
+- Retrosheet game collection: https://retrosheet.org/
+- Baseball Cube historical box scores: https://www.thebaseballcube.com/content/box_main/
+
+## Audit boundary
+
+Research/documentation only. No paid services, paid API calls, account/key creation, data downloads, API requests, ingestion, database writes, source promotions, Render changes, deployments or merges.
