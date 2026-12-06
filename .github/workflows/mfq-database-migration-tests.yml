@@ -1,4 +1,5 @@
 name: Match-Factor database migration tests
+# Keep the isolated migration replay enabled for chained event-time gate PRs.
 
 on:
   push:
