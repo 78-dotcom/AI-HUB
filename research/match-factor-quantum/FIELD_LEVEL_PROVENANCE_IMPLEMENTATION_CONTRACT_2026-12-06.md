@@ -16,7 +16,8 @@ This proposal is intentionally separate from the pending Primary + Control migra
 - Draft migration `20261206161000_mfq_verified_participant_field_lineage_rpc.sql` adds a service-role-only as-of RPC. It requires exactly one valid pair for every requested field and returns Primary values only.
 - Control field values are compared and SHA-256 hashed inside PostgreSQL, then discarded before persistence; only the Control digest remains. This avoids assuming Control storage rights while retaining evidence of exact agreement.
 - `participant_field_provenance.py` and `verified_data.load_verified_participant_field_lineage()` validate the returned field-level contract. The legacy whole-row participant-history reader remains blocked; no raw/SQLite fallback exists.
-- Remaining acceptance gate: add a seeded mixed-owner SQL fixture proving one requested metric can pass while an adjacent metric without its own valid pair is rejected. Then complete latest CI and code review. No source-specific batch has been ingested.
+- A seeded mixed-owner pgTAP fixture now creates one canonical parent history row, two separate feature paths, and four actual publishers. It proves one field pair can pass while a mismatching adjacent field is rejected and a request for the missing adjacent pair fails closed. The fixture runs in a transaction and rolls back; no source-specific batch has been ingested.
+- Latest Python/repository/quantum CI passed on the current head. Full isolated Supabase migration replay and pgTAP are still pending.
 
 ## 1. Why the existing gate is insufficient
 
@@ -53,7 +54,7 @@ The adapter is metadata only. It must not be inserted as a source owner or promo
 
 Implemented in Draft migration `20261206160000_mfq_participant_field_lineage.sql`.
 
-- `mfq.participant_history_ingest_batches` is source-homogeneous: each manifest references one canonical history row, one actual source and upstream owner, one role assignment, one rights review, one source event/export ID, one payload digest, retrieval adapter/version, importer commit and workflow run metadata. Retrieval/creation timestamps are assigned by the database. The adapter is never treated as the publisher.
+- `mfq.participant_history_ingest_batches` is source-homogeneous: each manifest references one canonical history row, its exact canonical event/entity keys, one source-specific participant ID, one actual source and upstream owner, one role assignment, one rights review, one source event/export ID, one payload digest, retrieval adapter/version, importer commit and workflow run metadata. Retrieval/creation timestamps are assigned by the database. The adapter is never treated as the publisher.
 - `mfq.participant_history_field_evidence` stores one atomic Primary/Control pair for a single normalized feature path. Both batch FKs point to the same canonical history row, but they point to separate source-specific manifests and assignments. The existing unique constraint on `entity_match_history` remains unchanged.
 - The pair records the Primary field value, both source-specific payload pointers, exact feature path, both batch IDs and the exact QC audit. `field_group` is constrained to equal the canonical feature path, so assignments and QC cannot be borrowed from a broad `participant_history` group. The Control value is transient: the insert trigger compares it to the Primary value, computes both PostgreSQL JSONB-text SHA-256 digests, and clears the Control value before storage. Only the Control digest remains.
 - Competing pairs are append-only. The verified RPC does not silently select one: every requested field must have exactly one valid pair at the requested as-of cutoff.
