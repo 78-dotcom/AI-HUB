@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(25);
+SELECT extensions.plan(26);
 
 SELECT extensions.ok(
   EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='mfq.source_rights_reviews'::regclass
