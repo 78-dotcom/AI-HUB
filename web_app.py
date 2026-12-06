@@ -21,6 +21,7 @@ from sqlalchemy import text
 from accounts import _bridge_call, _bridge_configured, _database_url, _engine, account_user, revoke_account_session, router as accounts_router
 from conversations import persist_chat, router as conversations_router
 from web.match_factor_api import router as match_factor_router
+from web.tavily_search_api import router as tavily_search_router
 
 load_dotenv()
 
@@ -40,7 +41,63 @@ logger.setLevel(logging.INFO)
 app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(match_factor_router)
+app.include_router(tavily_search_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
+
+
+@app.on_event("startup")
+async def verify_tavily_connection():
+    """Optional one-shot live integration check; never exposes the API key or search data."""
+    if os.getenv("TAVILY_STARTUP_SMOKE_TEST", "").strip() != "1":
+        return
+    api_key = os.getenv("TAVILY_API_KEY", "").strip()
+    if not api_key:
+        print("[tavily-smoke] FAILED: API key is not configured", flush=True)
+        return
+    payload = {
+        "api_key": api_key,
+        "query": "AI HUB Tavily connectivity smoke test",
+        "search_depth": "basic",
+        "topic": "general",
+        "max_results": 1,
+        "include_answer": False,
+        "include_raw_content": False,
+        "include_images": False,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=8.0)) as client:
+            response = await client.post("https://api.tavily.com/search", json=payload)
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise ValueError("Unexpected Tavily response")
+        print(
+            "[tavily-smoke] PASSED; results=%s; response_time=%s"
+            % (len(data["results"]), data.get("response_time")),
+            flush=True,
+        )
+    except httpx.HTTPStatusError as exc:
+        print("[tavily-smoke] FAILED; HTTP status=%s" % exc.response.status_code, flush=True)
+    except (httpx.HTTPError, ValueError) as exc:
+        print("[tavily-smoke] FAILED; error=%s" % type(exc).__name__, flush=True)
+
+
+@app.on_event("startup")
+async def run_one_shot_mfq_tavily_discovery():
+    """Run one explicitly enabled eight-direction discovery batch at startup."""
+    if os.getenv("MFQ_TAVILY_DISCOVERY_AUTORUN", "").strip() != "1":
+        return
+    from web.tavily_search_api import run_match_factor_discovery
+    try:
+        result = await run_match_factor_discovery()
+        logger.info("[mfq-tavily-discovery] one-shot batch finished: %s", result.get("totals", {}))
+        for item in result.get("directions", []):
+            logger.info("[mfq-tavily-discovery] %s: %s", item.get("direction"), {
+                "found": item.get("found", 0), "inserted": item.get("inserted", 0),
+                "duplicates": item.get("duplicates", 0), "status": item.get("status"),
+            })
+    except Exception as exc:
+        logger.error("[mfq-tavily-discovery] one-shot batch failed: %s", type(exc).__name__)
 
 
 @app.on_event("startup")
