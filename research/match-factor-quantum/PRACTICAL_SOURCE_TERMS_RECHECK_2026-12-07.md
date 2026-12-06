@@ -11,8 +11,9 @@ This update follows the user's instruction that dependent sources are acceptable
 
 ## NBA
 - NBA.com Terms §9 explicitly restrict NBA Statistics to news reporting/private noncommercial purposes and prohibit gambling-related use, commercial products/services and comprehensive regularly updated statistical databases absent express prior consent.
-- Decision: do not use NBA.com-origin data, Sportsleader/ESPN mirrors or wrappers for MFQ model collection absent express permission.
-- Source: https://www.nba.com/termsofuse
+- BALLDONTLIE's October 2026 terms permit commercial, AI and lawful betting use of data lawfully obtained from them, but they explicitly do not clear third-party rights. The free tier only includes teams, players and games; player game stats, injuries and advanced stats require paid tiers. An account is required.
+- Decision: do not use NBA.com-origin data, Sportsleader/ESPN mirrors or wrappers for MFQ model collection absent express permission. BALLDONTLIE remains disabled because the free tier lacks the statistics needed and upstream rights are not cleared; no account or key has been created.
+- Sources: https://www.nba.com/termsofuse ; https://www.balldontlie.io/terms ; https://docs.balldontlie.io/
 
 ## KHL
 - KHL REST and Webcaster are one official KHL source family; IceStat is a dependent KHL.ru-derived context source.
@@ -23,9 +24,10 @@ This update follows the user's instruction that dependent sources are acceptable
 ## Major football
 - OpenLigaDB API is currently free without registration; data is licensed ODbL 1.0. Commercial reuse is possible subject to attribution/share-alike obligations for redistributed modified databases.
 - Terms say records are community-entered without editorial review and may be inaccurate, incomplete or late; API availability is not guaranteed. Fair use requires central caching, low polling frequency and exponential backoff.
-- Decision: practical dependent results/fixture source for supported leagues; store confidence and timestamps, retain ODbL obligations, and do not infer xG, lineups, injuries or odds.
+- Football Charts publishes a separate open historical dataset under CC BY 4.0: version 2026.10, DOI 10.5281/zenodo.23348754, 76,991 completed matches from 92 leagues across February 2023–July 2026. It includes UTC match date, HT/FT score and goal minutes, but no odds, xG, lineups or player data. The live free API is personal/research only; public apps/sites/channels require a paid Commercial plan, so the API is disabled for MFQ.
 - WFD remains the broader historical results candidate with per-row upstream source/licence and CC BY 4.0, pending local file/hash/schema validation.
-- Sources: https://www.openligadb.de/en/terms-of-use ; https://doi.org/10.5281/zenodo.24420784
+- **Actual import completed:** the Football Charts GitHub sample file csl_2025_results.csv contains 240 Chinese Super League 2025 matches. All 240 rows passed CSV-width, duplicate, score arithmetic/result and goal-minute count checks. All 240 were inserted into Supabase as single_source historical_match_result observations. Git blob SHA-1: 237691a3aef025488d70a3641ea06799a778427d. This is a one-league sample, not the full 92-league archive.
+- Sources: https://www.openligadb.de/en/terms-of-use ; https://doi.org/10.5281/zenodo.24420784 ; https://www.football-charts.com/zh-cn/dataset ; https://github.com/ddevetak/football-dataset-zh
 
 ## Tennis
 - Valuebetennis currently reports 481,953 ATP/WTA singles matches from 2021 onward, CC BY 4.0, including UTC date, tournament/surface/round, player IDs, final score, duration and recorded opening/closing Pinnacle odds.
@@ -34,7 +36,7 @@ This update follows the user's instruction that dependent sources are acceptable
 
 ## American football
 - nflverse states most datasets, excluding FTN datasets as of October 2026, are CC BY 4.0 and may be used commercially with attribution; FTN data is CC BY-SA 4.0.
-- NFL schedule release asset games.csv is pinned in Supabase with SHA-256 509fa922cbc879922b7e443c31eba50ff66b07c640d2010ca96d12190d60e262, size 2,193,433 bytes, updated 2026-12-06.
+- NFL schedule release asset games.csv is pinned in Supabase with SHA-256 509fa922cbc879922b7e443c31eba50ff66b07c640d2010ca96d12190d60e262, size 2,193,433 bytes, updated 2026-12-06. It is not downloaded/ingested yet.
 - Decision: use exact CC BY 4.0 assets, exclude FTN unless share-alike is accepted, keep NCAA FBS separately labelled, and retain nflverse plus upstream attribution.
 - Sources: https://github.com/nflverse ; https://github.com/nflverse/nflverse-data/releases/tag/schedules
 
@@ -51,6 +53,6 @@ This update follows the user's instruction that dependent sources are acceptable
 ## Current conclusion
 - All eight directions retain practical source candidates; no requirement for source independence.
 - A free endpoint or open-source wrapper is not itself a data licence.
-- Best current historical ingestion priorities: NFL games.csv (pinned), WFD football results, Retrosheet MLB archive, HSP NHL archive, then Valuebetennis after field-level rights check.
+- Best current historical ingestion priorities: NFL games.csv (pinned), WFD and Football Charts football results, Retrosheet MLB archive, HSP NHL archive, then Valuebetennis after field-level rights check.
 - Blocked from the monetized Match-Factor model pending express permission: MoneyPuck free NHL data, NBA.com-origin statistics, Sportsleader/ESPN-origin data, free KHL API sources with noncommercial terms, and Volleyball API bulk/competing-product use.
-- No source data file was downloaded or bulk-ingested in this update.
+- Data actually ingested in this pass: 240 Chinese Super League 2025 results from the Football Charts CC BY 4.0 sample. Full 92-league archive and other historical candidates are not yet ingested.
