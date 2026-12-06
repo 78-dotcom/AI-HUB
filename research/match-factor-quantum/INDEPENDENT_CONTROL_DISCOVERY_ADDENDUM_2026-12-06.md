@@ -338,3 +338,53 @@ References:
 8. **MLB** — no new independent free Control; Retrosheet remains the bounded historical candidate with required attribution.
 
 **Conclusion:** no new independent, rights-cleared Primary/Control pair was found. No candidate is promoted. This update is documentation-only: no dataset downloads, API calls, account/key creation, database writes, ingestion, Render changes, deployments or merges.
+
+
+---
+
+## Targeted follow-up — NHL historical independent archive (2026-12-06)
+
+### Hockey Summary Project (HSP): strongest new NHL historical Control lead
+
+Primary project page:
+- https://hsp.flyershistory.com/
+- Game lookup: https://www.flyershistory.com/cgi-bin/hspgames.cgi
+
+What is established by the project's own published terms and description:
+- HSP began in 2001 as a volunteer, collaborative archive with the stated principle "By researchers. For researchers."
+- It describes its records as vintage NHL game summaries compiled from newspaper accounts and official game sheets.
+- It provides scores for every regular-season game from 1917-18 through 2008-09; for most seasons, summaries include goals, scorers, assists, event times, penalties, goaltenders, rosters, attendance, officials and three stars.
+- HSP explicitly allows free use of its data, including production of a commercial product, provided the end product prominently reproduces its complete required copyright/attribution statement. It also disclaims accuracy guarantees and liability.
+- A downstream hockey-history project independently documents that it uses HSP for pre-2009-10 games and describes the archive's newspaper/official-sheet collection method. That downstream account also reports cross-checking season player goal totals and team records against NHL totals; this is useful corroboration of scope, not a substitute for validating individual records.
+
+Match-Factor disposition:
+- **Promote only to an NHL historical independent-source candidate for 1917-18–2008-09**, not to production Primary or Control yet.
+- It is materially different from NHL API / NHL-origin mirrors because the archive is collaboratively compiled from newspaper accounts and game sheets. Do not equate its data lineage with NHL API merely because some source documents are official sheets.
+- Before a same-field Control qualification, we still need: record-level or season-level source traceability; stable game identifiers and date/team reconciliation; correction/version history; completeness flags; and field-by-field agreement/error rates against a separate historical source.
+- The published terms do permit commercial use subject to the mandatory full notice, but they disclaim accuracy. Preserve that notice in any permitted downstream product and do not claim HSP guarantees correctness.
+- Coverage ends at 2008-09. It does not solve current NHL schedules, live play-by-play, modern lineups, confirmed starting goalies, injuries or odds.
+- Do not use a third-party republisher as proof of a separate independent source if it simply republishes HSP.
+
+Related independent hockey archive:
+- Hockey Databank publishes historical hockey data and explicitly allows commercial product use subject to its own required copyright notice. Its own README establishes the terms, but this pass did not establish field-level overlap with HSP or record provenance sufficiently to count it as a second independent Control.
+- Reference: https://github.com/rippinrobr/hockey-databank
+- Treat Hockey Databank as a **separate qualification lead**, not an already qualified Control.
+
+References:
+- HSP project description and commercial-use conditions: https://hsp.flyershistory.com/
+- HSP game lookup: https://www.flyershistory.com/cgi-bin/hspgames.cgi
+- Independent description of HSP source method and coverage: https://hockey.nathanite.com/credits
+- Hockey Databank terms and archive README: https://github.com/rippinrobr/hockey-databank
+
+### Updated eight-direction disposition
+
+1. **NHL** — new HSP historical independent-source candidate for 1917-18–2008-09, commercial use allowed with mandatory attribution; not yet a qualified same-field Control and no current-season coverage. Modern NHL-origin data remains rights-blocked.
+2. **NBA** — Eoin Moore archive remains NBA.com-derived; CC0 packaging does not clear underlying NBA gambling-use restrictions. **BLOCKED**.
+3. **KHL** — no new independent source; KHL REST/Webcaster remain one family, publication/hosted-use rights unresolved.
+4. **Major football** — Cornerflick and Football Charts remain unqualified upstream-lineage leads; WFD remains the strongest bounded historical candidate, pending file validation and independent Control.
+5. **Tennis** — no new commercial-use source; broad point-by-point datasets reviewed remain non-commercial or unqualified.
+6. **American football (NFL + NCAA Football)** — AIDb remains a downstream nflverse/nfldata convenience derivative, not independent Control; NCAA rights gap unchanged.
+7. **Volleyball** — no new rights-cleared source; FIVB/CEV restrictions and free-tier noncommercial terms remain blockers.
+8. **MLB** — Retrosheet remains the bounded historical candidate with required attribution; no new independent free Control.
+
+**Conclusion:** HSP is the first materially stronger NHL historical independent-source lead in this discovery sequence, but no complete independent Primary/Control pair is yet qualified across the eight directions. No source is promoted to production. Research/documentation only; no downloads, API calls, account/key creation, ingestion, database writes, Render changes, deployments or merges.
