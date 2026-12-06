@@ -111,7 +111,8 @@ AS $function$
       AND q.expires_at_utc > p_as_of_utc
       AND pr.review_status = 'approved'
       AND pr.permitted_use_scopes @> ARRAY[
-        'collection','storage','model_training','prediction_generation'
+        'collection','storage','model_training','prediction_generation',
+        'public_output','commercial_use'
       ]::text[]
       AND pr.created_at_utc <= p_as_of_utc
       AND cr.review_status = 'approved'
