@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(18);
+SELECT extensions.plan(19);
 
 SELECT extensions.is(
   mfq.jsonb_pointer_value('{"stats":{"shots_for":31}}'::jsonb, '/stats/shots_for'),
@@ -117,6 +117,12 @@ SELECT extensions.ok(
       AND NOT tgisinternal
   ),
   'update and delete are blocked by append-only trigger'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('mfq.validate_field_lineage_evidence()'::regprocedure)
+    ILIKE '%new.ingested_at_utc := clock_timestamp()%',
+  'field evidence ingestion timestamp is assigned by the database, not the caller'
 );
 
 SELECT extensions.ok(
