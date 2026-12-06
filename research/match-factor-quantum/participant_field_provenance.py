@@ -85,6 +85,9 @@ def validate_participant_field_lineage(
     required = {
         "evidence_id", "record_kind", "record_id", "canonical_event_key", "canonical_entity_key", "field_path", "field_group",
         "primary_payload_pointer", "control_payload_pointer",
+        "primary_source_id", "primary_upstream_owner_id", "control_source_id", "control_upstream_owner_id",
+        "primary_source_published_at_utc", "primary_source_updated_at_utc",
+        "control_source_published_at_utc", "control_source_updated_at_utc",
         "primary_batch_id", "control_batch_id", "primary_assignment_id",
         "control_assignment_id", "primary_source_id", "primary_upstream_owner_id",
         "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
@@ -117,6 +120,16 @@ def validate_participant_field_lineage(
             )
         if row["record_kind"] != "participant_history" or str(row["record_id"]) != str(history_id):
             raise ParticipantFieldProvenanceError(f"{path} evidence references another record type or history row.")
+        if row["field_group"] != path:
+            raise ParticipantFieldProvenanceError(f"{path} assignment/QC scope is not bound to the exact feature path.")
+        for pointer_key in ("primary_payload_pointer", "control_payload_pointer"):
+            _tokens(str(row[pointer_key]))
+        for identity_key in (
+            "primary_source_id", "primary_upstream_owner_id",
+            "control_source_id", "control_upstream_owner_id",
+        ):
+            if not str(row.get(identity_key) or "").strip():
+                raise ParticipantFieldProvenanceError(f"{path} has an empty {identity_key}.")
         if row["primary_source_id"] == row["control_source_id"]:
             raise ParticipantFieldProvenanceError(f"{path} Primary and Control source are identical.")
         if row["primary_upstream_owner_id"] == row["control_upstream_owner_id"]:
