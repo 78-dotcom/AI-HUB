@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(39);
+SELECT extensions.plan(40);
 
 -- Mixed-owner fixture: one canonical parent row, two separate feature paths,
 -- and four actual publishers. Only the first field receives a valid evidence pair.
@@ -221,6 +221,23 @@ SELECT extensions.is(
   )),
   0::bigint,
   'bulk participant reader excludes the entire row when one adjacent required field lacks its own evidence'
+);
+
+SELECT extensions.ok(
+  (SELECT
+     field_values -> '/stats/shots_for' = '31'::jsonb
+     AND jsonb_array_length(field_lineage) = 1
+     AND field_lineage -> 0 ->> 'primary_source_id' = '62000000-0000-0000-0000-000000000001'
+     AND NOT (field_lineage -> 0 ? 'control_field_value')
+   FROM public.mfq_verified_participant_history_fields(
+     'NBA',
+     ARRAY['NBA:TEAM:Alpha'],
+     '2026-12-02'::date,
+     clock_timestamp(),
+     ARRAY['/stats/shots_for'],
+     20
+   )),
+  'bulk RPC returns the Primary field value and its lineage metadata without raw Control values'
 );
 
 RESET ROLE;
