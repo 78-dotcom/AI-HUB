@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(26);
+SELECT extensions.plan(27);
 
 SELECT extensions.ok(
   EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='mfq.source_rights_reviews'::regclass
@@ -129,6 +129,14 @@ SELECT extensions.ok(
   AND pg_get_functiondef('mfq.validate_participant_history_field_evidence()'::regprocedure)
     ILIKE '%v_control_batch.retrieved_at_utc > new.as_of_utc%',
   'both source batches must have existed by the as-of cutoff'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('mfq.validate_participant_history_ingest_batch()'::regprocedure)
+    ILIKE '%v_history.canonical_event_key is distinct from new.canonical_event_key%'
+  AND pg_get_functiondef('mfq.validate_participant_history_ingest_batch()'::regprocedure)
+    ILIKE '%v_history.canonical_entity_key is distinct from new.canonical_entity_key%',
+  'each source manifest must map to the exact canonical event and participant identity'
 );
 
 SELECT extensions.ok(
