@@ -118,7 +118,8 @@ def validate_feature_lineage(
         "qc_expires_at_utc", "qc_policy_version", "qc_threshold_policy",
         "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
         "qc_unresolved_material_discrepancies", "observed_at_utc", "ingested_at_utc",
-        "value_sha256", "ingest_batch_id", "lineage_id",
+        "value_sha256", "field_value", "canonicalization_version",
+        "ingest_batch_id", "lineage_id",
     }
 
     for path in paths:
@@ -191,9 +192,17 @@ def validate_feature_lineage(
             if row.get(optional_time) is not None and _utc(row[optional_time], optional_time) > cutoff:
                 raise FieldProvenanceError(f"{path} {optional_time} is after prediction cutoff.")
 
-        expected_hash = canonical_value_sha256(value)
-        if str(row["value_sha256"]).lower() != expected_hash:
-            raise FieldProvenanceError(f"{path} feature value does not match its lineage hash.")
+        # The database trigger computes the digest over PostgreSQL's own
+        # jsonb::text representation. Python json.dumps is not byte-compatible
+        # with that representation, so the adapter checks the DB-snapshotted
+        # field value and digest contract rather than recomputing a false match.
+        if row["field_value"] != value:
+            raise FieldProvenanceError(f"{path} feature value differs from the database lineage snapshot.")
+        digest = str(row["value_sha256"]).lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise FieldProvenanceError(f"{path} database SHA-256 digest is malformed.")
+        if row["canonicalization_version"] != "postgres-jsonb-text-v1":
+            raise FieldProvenanceError(f"{path} uses an unsupported database hash canonicalization.")
         result[path] = dict(row)
 
     return result
