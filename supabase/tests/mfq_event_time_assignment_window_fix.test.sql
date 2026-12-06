@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(18);
+SELECT extensions.plan(20);
 SET LOCAL session_replication_role = replica;
 
 INSERT INTO mfq.source_role_assignments (
@@ -189,6 +189,18 @@ SELECT extensions.ok(
  pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure)
    ILIKE '%o.source_id = f.control_source_id%',
  'event-facts RPC reads the independent Control observation from the Control source'
+);
+
+SELECT extensions.ok(
+ pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure)
+   ILIKE '%o.observed_at_utc = f.latest_observed_at_utc%',
+ 'event-facts RPC requires the Control observation at the Primary observation timestamp'
+);
+
+SELECT extensions.ok(
+ pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure)
+   ILIKE '%o.fact_value = f.fact_value%',
+ 'event-facts RPC requires the Control observation to corroborate the same fact value'
 );
 
 SELECT * FROM extensions.finish();
