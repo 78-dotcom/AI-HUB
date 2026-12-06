@@ -51,7 +51,7 @@ Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the OpenFo
 - PSV's official match centre is a separate first-party club source for the result.
 - KNVB independently confirms the scheduled fixture identity/date, but the inspected document does not confirm the final score.
 - Sportaurus and TopscorerVoetbal both display the result, but their underlying collection lineages were not proven independent. They are leads, not counted as separate independent owners.
-- OpenLigaDB states that records are community-entered and not imported from third-party databases, and that data is licensed under ODbL 1.0. Its API endpoint and the relevant match row were not successfully retrieved during this pass. It is **not counted as a confirmation**.
+- OpenLigaDB states that records are community-entered and not imported from third-party databases, and that data is licensed under ODbL 1.0 (commercial use allowed with attribution; share-alike applies to a publicly redistributed modified database). It also states that there is no editorial review or public immutable change history. The documented API supports discovery of leagues by season and match retrieval, but the live JSON endpoint could not be retrieved through the current research interface in this pass. Its actual 2024 Eredivisie league shortcut and match row are therefore still unverified; OpenLigaDB is **not counted as a confirmation**. Do not assume it covers the Dutch Eredivisie merely because it exposes a generic league API: coverage is selective and community-maintained.
 
 ## Provisional comparison
 
@@ -72,8 +72,8 @@ The OpenFootball file's current branch is not an immutable event-time snapshot. 
 
 ## Next validation steps
 
-1. Retrieve the actual WFD Zenodo CSV release, verify SHA-256, inspect the row's upstream_source, upstream_source_url and upstream_licence values, and pin the release DOI/version.
-2. Retrieve the exact OpenLigaDB match row through its documented API, preserve the response and retrieval timestamp, and verify that the row is independently community-entered.
+1. Retrieve the actual WFD Zenodo CSV release, verify SHA-256, inspect the row's upstream_source, upstream_source_url and upstream_licence values, and pin the release DOI/version. Resolve the current WFD site terms requiring prior contact for bulk/commercial reuse against the Zenodo catalogue's CC BY 4.0 label before production use.
+2. Query OpenLigaDB's 2024 league catalogue, confirm whether the Netherlands Eredivisie is actually present, then retrieve the exact match row only if covered. Preserve the raw response and retrieval timestamp; verify the community-entry lineage. If the Eredivisie is absent, move the OpenLigaDB sample to a competition it does cover (for example Bundesliga) rather than forcing a Dutch comparison.
 3. Establish collection lineage for OpenFootball and both club match centres; identify whether they rely on a common live-score/statistics provider. Add a competition-authority or independently collected score source with documented correction lineage.
 4. Expand to a stratified sample across multiple rounds and teams, including postponements, rescheduled fixtures, extra-time/penalty cases where applicable, and name variants.
 5. Only after owner-lineage and rights checks, compute match-level agreement and discrepancy rates. Keep unqualified records out of verified history and backtests.
@@ -85,7 +85,8 @@ The OpenFootball file's current branch is not an immutable event-time snapshot. 
 - Events displayed by three separately operated publishers: 1 (PSV–FC Twente, 2024-12-06).
 - Independently documented score-collection lineages: not yet established for either event.
 - Events meeting strict three-independent-source verification: 0.
-- OpenLigaDB row retrieved: no.
+- OpenLigaDB row retrieved: no; actual Eredivisie coverage/shortcut not yet verified.
+- WFD bulk/commercial rights: pending clarification because the first-party WFD licensing page requires prior contact for bulk extraction/commercial use despite the Zenodo catalogue's CC BY 4.0 label.
 - Production-qualified events: 0; representative QC sample and rights gates remain incomplete.
 - Production sources approved: 0.
 - Sports facts ingested: 0.
