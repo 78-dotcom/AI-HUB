@@ -485,3 +485,77 @@ References:
 8. **MLB** — Retrosheet remains the conditional historical candidate with required notice; no independent free Control qualified.
 
 **Global conclusion unchanged:** no complete, commercially/betting-cleared independent Primary/Control pair is qualified for any direction. The only meaningful new leads are HSP for historical NHL and martj42 for a limited national-team football subset; both remain unqualified pending record-level validation. Research only: no paid services, API calls, account/key creation, downloads, ingestion, database writes, source promotions, Render changes, deployments or merges.
+
+
+---
+
+## Targeted follow-up — NCAA / NFL provenance, NBA feed lineage and international football rights (2026-12-06)
+
+### American football — James Howell is a useful NCAA historical record candidate, not an independent Control yet
+
+- James Howell's FBS Historical Scores archive is a hand-compiled, revisable historical results collection. The AIDb catalogue exposes a free bulk CSV/JSON/Parquet-style export for 2000-present with 22,036 rows, stable game IDs, date, teams, scores, neutral-site fields, game names and a per-record verification state (`verified`, `disputed`, `unverified`). Its documentation says the rows are built from Howell's team-by-team pages and that Howell revises completed seasons.
+- The AIDb page describes the underlying scores as facts (not copyrightable) and requires attribution to James Howell. This is a materially more transparent provenance path than an anonymous scraped table, but it is still a secondary transcription/aggregation of historical score records, not an independently observed scorekeeper feed. The page does not provide record-level links to the original gamebooks for every row or a formal correction/version protocol.
+- Putting Up Numbers' college-football page independently confirms it uses James Howell for game scores and sites, alongside other named sources for different fields. It is therefore not a separate Control for Howell-derived rows.
+- Decision: **NCAA historical-results candidate only**, with attribution and row-level verification flags preserved. Do not count it as an independent Control or assume the AIDb export's reuse statement settles every upstream rights issue. NFL and NCAA remain separately qualified subdomains inside the single American-football direction.
+
+References:
+- https://www.jhowell.net/cf/scores/
+- https://aidb.si/d/college-football-games-2000-present
+- https://puttingupnumbers.com/cfb/data/
+
+### NFL — FiveThirtyEight adds a distinct historical dataset family, but not a proven same-game independent Control
+
+- FiveThirtyEight's NFL Elo game file documents game-level dates, teams, scores, playoff status, Elo forecasts and quarterback-adjusted fields, with coverage beginning in 1920. Its public data repository and downstream documentation identify the file as CC BY 4.0, with attribution.
+- This is a separate published data family from nflverse, but the reviewed README describes the dataset's contents and model lineage rather than a sufficiently detailed original collection method for every score. For the 1920–1998 period it extends historical coverage beyond nflverse's 1999-onward schedules; because there is no same-game overlap with nflverse in that period, it cannot function as a paired Control for those games. For overlapping seasons, independence of the underlying score observations still needs proof.
+- Decision: **historical NFL candidate / possible cross-check lead only**, not a qualified independent Control. Pin the exact FiveThirtyEight file, archive capture, licence and checksum before any future validation; do not infer independence from a different repository or licence.
+
+References:
+- https://github.com/fivethirtyeight/data/tree/master/nfl-elo
+- https://github.com/fivethirtyeight/nfl-elo-game
+- https://indyfootball2022.com/data-licences/
+
+### NBA — newly found large archives are explicitly derived from NBA feeds
+
+- The Shufinskiy NBA archive states that its play-by-play and shot data are collected from `stats.nba.com`, `data.nba.com` and `pbpstats.com`; the newer HoopsHype mirror says it mirrors that archive and the same underlying APIs. The mirror's Apache-2.0 licence applies to its code/repository packaging and does not create an independent data source or override upstream NBA terms.
+- A separate 30-season Parquet archive likewise states that its data are derived from NBA public play-by-play feeds. It is technically convenient and free to read, but not independent from NBA-origin content. NBA Terms §9's gambling-related restriction remains unresolved.
+- Decision: **NBA remains BLOCKED**. These archives are explicitly tagged as NBA-origin source-family derivatives, not candidate Controls.
+
+References:
+- https://github.com/shufinskiy/nba_data
+- https://github.com/jsierrahoopshype/nba-data-archive
+- https://github.com/ramirobentes/nba_data
+- https://www.nba.com/termsofuse
+
+### Major football — martj42's own README weakens the earlier independence/CC0 assumption
+
+- The original `martj42/international_results` README says the maintainer collected the data personally, but also states that the dataset was gathered from several sources including Wikipedia, RSSSF and individual football-association websites. It covers men's full internationals from 1872 to 2024, with date, teams, scores, tournament, city, country and neutral-venue fields; it excludes Olympic and non-full-international selections.
+- The Mon Sport Info catalogue labels its derivative as CC0, but the original GitHub README reviewed here does not itself document a CC0 grant or provide row-level source links. A downstream catalogue's CC0 label cannot alone establish that every upstream contribution was validly relicensed.
+- This is still a potentially valuable historical national-team results dataset, but it is **not yet a proven independent Control** against WFD: it uses mixed upstream sources, some of which may overlap WFD's row-level origins, and lacks row-level provenance in the README.
+- Decision: downgrade to **UNQUALIFIED national-team historical candidate**. Before any reuse, inspect the repository's actual licence metadata and history, map individual rows to upstream sources where possible, and test overlap against WFD/openfootball. Do not treat the catalogue CC0 label as sufficient rights clearance.
+
+References:
+- https://github.com/martj42/international_results
+- https://www.mon-sport-info.com/en/catalogue/football-results-intl
+- https://huggingface.co/datasets/mattcrawford/world-football-match-results
+
+### MLB — new Apify actor is explicitly paid and Retrosheet-derived
+
+- The surfaced MLB Box Scores actor advertises 235,611 game rows and 173 fields, but charges per 1,000 games and states that its archive is parsed from Retrosheet game logs. It repeats Retrosheet's required commercial-use notice.
+- This makes it both outside the strict zero-budget rule and non-independent from Retrosheet. It adds a convenient schema/normalisation layer, not a new source family.
+- Decision: **excluded**. Do not create an Apify account or run it.
+
+Reference:
+- https://apify.com/sourcerow/mlb-boxscore-history
+
+### Eight-direction disposition after this pass
+
+1. **NHL** — HSP remains a promising historical independent-source candidate for 1917-18–2008-09; not yet a qualified same-field Control.
+2. **NBA** — blocked; all newly surfaced large archives explicitly derive from NBA public feeds or prior NBA-origin mirrors.
+3. **KHL** — blocked; historical digitisation is League-led, announced for 22 December 2026, and does not establish independent lineage or commercial rights.
+4. **Major football** — WFD remains the bounded historical candidate; martj42 is downgraded to an unqualified mixed-source national-team dataset, not a proven Control.
+5. **Tennis** — blocked for broad/live commercial use; large point-by-point samples remain CC BY-NC or CC BY-NC-SA.
+6. **American football (NFL + NCAA Football)** — FiveThirtyEight adds a historical NFL candidate; James Howell/AIDb adds an NCAA FBS historical candidate. Neither currently supplies a proven independent same-game Control with complete lineage.
+7. **Volleyball** — blocked; visible historical archive lacks open commercial rights; Wikipedia-derived scores are not an independent observer.
+8. **MLB** — Retrosheet remains the conditional historical candidate; the new Apify wrapper is paid and Retrosheet-derived.
+
+**Global conclusion unchanged:** no complete, commercially/betting-cleared independent Primary/Control pair is qualified for any direction. The pass found useful historical candidates and clarified several false positives, but promoted nothing. Research/documentation only: no paid services, API calls, account/key creation, downloads, ingestion, database writes, source promotions, Render changes, deployments or merges.
