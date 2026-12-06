@@ -16,7 +16,7 @@ It does not connect to Supabase, call external APIs, create source assignments, 
 - Exact JSON-value agreement across Primary and Control, with JSONB-like numeric semantics and strict boolean/number distinction.
 - Exact SHA-256 digests of the raw input payload bytes.
 
-The sanitized report contains hashes, metadata, checked paths and value types only. It does not contain raw payloads or Control field values.
+The sanitized report contains hashes, metadata, checked paths and value types only. Source locators are reduced to publisher origins: URL paths, query strings and fragments are omitted because they may contain signed links or access tokens. It does not contain raw payloads or Control field values. Duplicate JSON object keys are rejected rather than silently resolved using the last occurrence.
 
 ## Example manifest
 
