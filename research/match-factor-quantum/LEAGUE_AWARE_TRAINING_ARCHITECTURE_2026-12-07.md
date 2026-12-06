@@ -106,3 +106,15 @@ These are search leads, not accepted data. Search snippets and ranking do not es
 ## Release gate
 
 A league/market model is not eligible for official prediction output until its own historical coverage, point-in-time feature availability, chronological holdout performance and calibration are documented. Missing or weak target-league data must be visible in the output and lower the model's confidence; it must never be hidden by cross-league transfer.
+
+
+## Additional Tavily-lead screening (2026-12-07)
+
+The following leads were opened for preliminary qualification after the existing discovery ledger was inspected. They remain candidates, not ingested facts:
+
+- **KHL — Kaggle "Kontinental Hockey League (KHL) player performance":** advertises season- and match-level player performance across KHL history. The available discovery trail does not establish a clear data licence, exact upstream owner, version/hash or completeness. Keep on rights/provenance hold; do not ingest yet. Lead: https://www.kaggle.com/datasets/darkhobbit/kontinental-hockey-league-khl-player-performance
+- **Tennis — Cito API:** current docs advertise a very large tennis archive, but current Free tier gives only 30 days of in-depth match history and 500 calls/month; older detailed history is outside the free window. Its terms also prohibit using the service to build a competing service. This is not a zero-cost historical training source for Match-Factor; do not create an account/key or ingest it. Leads: https://dashboard.citoapi.com/docs/api/tennis/ and https://docs.citoapi.com/terms/
+- **Indoor volleyball — University of Michigan Athletics archive:** public season pages expose results, rosters and stats in XML/PDF, with seasons listed back to 1990 and some earlier history pages. This may provide a route to extend NCAA women's indoor coverage beyond the 2019 sample. Exact machine-readable season files, terms, row-level coverage and hashes still need inspection. Lead: https://mgoblue.com/sports/2017/6/16/volleyball-archive
+- **Indoor volleyball — Ursuline College Athletics archive:** public archive lists season results, statistics, rosters and some player-match logs/season box scores, extending back to 2000. Division/competition scope and data-use terms still need qualification. Lead: https://ursulinearrows.com/sports/2011/10/20/WVB_1020110152.aspx
+
+These findings reinforce the source-selection rule: Tavily is useful for discovering specific archive endpoints, but its search result must be followed to the actual data owner and actual terms. A promising title or large advertised archive is not a licence and is not an import.
