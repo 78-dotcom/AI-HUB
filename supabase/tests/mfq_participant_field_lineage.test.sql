@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(21);
+SELECT extensions.plan(22);
 
 SELECT extensions.ok(
   EXISTS (
@@ -163,6 +163,12 @@ SELECT extensions.ok(
   AND NOT has_function_privilege('authenticated',
     'public.mfq_verified_participant_field_lineage(text,uuid,timestamptz,text[])','EXECUTE'),
   'only service_role can execute participant field-lineage RPC'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('public.mfq_verified_participant_field_lineage(text,uuid,timestamptz,text[])'::regprocedure)
+    ILIKE '%p_as_of_utc > clock_timestamp()%',
+  'participant RPC rejects future as-of cutoffs'
 );
 
 SELECT extensions.ok(
