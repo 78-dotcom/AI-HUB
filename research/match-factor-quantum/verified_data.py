@@ -537,6 +537,12 @@ def load_verified_participant_history_rows(
         ]
         if len(returned_paths) != len(paths) or set(returned_paths) != set(paths):
             raise VerifiedDataError("Bulk participant history RPC returned missing, duplicate or unrequested field evidence.")
+        if any(
+            evidence.get("canonical_event_key") != item["canonical_event_key"]
+            or evidence.get("canonical_entity_key") != item["canonical_entity_key"]
+            for evidence in field_lineage
+        ):
+            raise VerifiedDataError("Bulk participant field evidence is attached to another canonical event or entity.")
 
         feature_values: dict[str, Any] = {}
         for path, value in field_values.items():
