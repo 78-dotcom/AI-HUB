@@ -224,6 +224,7 @@ CREATE TABLE IF NOT EXISTS mfq.participant_history_field_evidence (
   observed_at_utc timestamptz NOT NULL,
   as_of_utc timestamptz NOT NULL,
   created_at_utc timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT participant_field_exact_scope CHECK (field_group = field_path),
   CONSTRAINT participant_field_distinct_batches CHECK (primary_batch_id <> control_batch_id),
   CONSTRAINT participant_field_control_not_retained CHECK (control_field_value IS NULL),
   CONSTRAINT participant_field_control_hash_required CHECK (control_value_sha256 IS NOT NULL)
