@@ -4,7 +4,7 @@
 
 Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the OpenFootball upstream used by WFD against separately maintained official home/away club match centres and additional public result indexes.
 
-**One of the two tested events reaches three independently published score confirmations (OpenFootball, PSV, FC Twente); it is a sample-level corroboration, not yet a production-qualified record. OpenLigaDB's row was not retrieved. No data was written to Supabase.**
+**One of the two tested events is displayed by three separately operated publishers (OpenFootball, PSV, FC Twente), but the collection/correction lineage of OpenFootball and the club match-centre feeds has not been proven independent. Therefore neither event is accepted as meeting the strict three-independent-source rule. OpenLigaDB's row was not retrieved. No data was written to Supabase.**
 
 ## Sample event
 
@@ -60,9 +60,9 @@ Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the OpenFo
 | PSV–Feyenoord, 2024-12-22 | 3–0 (HT 2–0) | PSV: 3–0 | KNVB schedule confirms fixture only; secondary indexes show 3–0 but lineage unresolved | 2 |
 | PSV–FC Twente, 2024-12-06 | 6–1 (HT 3–1) | PSV: 6–1 | FC Twente: 6–1 | 3 |
 
-Event B has three separately operated publishing owners for the same date, home/away order and final score: OpenFootball, PSV and FC Twente. This is the first sample in this pass that satisfies the project's three-owner *score corroboration* test. Event A does not: KNVB confirms the scheduled fixture but not the final score, and the other result indexes have unresolved upstream lineage.
+Event B is displayed by three separately operated publishers for the same date, home/away order and final score: OpenFootball, PSV and FC Twente. However, the OpenFootball README says the JSON is generated from Football.TXT sources and invites community updates; it does not document the original evidence/collection lineage for each score. The two club match centres may also consume a shared match-data provider. Separate domains and publishers do not prove independent observation. Event A has the same limitation; KNVB confirms the scheduled fixture but not the final score, and the other result indexes have unresolved upstream lineage.
 
-This is still not a production approval. The WFD CSV row itself has not yet been downloaded and checked for its row-level upstream_source, upstream_source_url and upstream_licence fields; OpenLigaDB has not been fetched; and this tiny, PSV-centred sample is not a representative QC audit.
+This is not a production approval and neither event is currently counted as three-source verified. The WFD CSV row itself has not yet been downloaded and checked for its row-level upstream_source, upstream_source_url and upstream_licence fields; OpenLigaDB has not been fetched; and this tiny, PSV-centred sample is not a representative QC audit.
 
 ## Data-quality distinction
 
@@ -74,7 +74,7 @@ The OpenFootball file's current branch is not an immutable event-time snapshot. 
 
 1. Retrieve the actual WFD Zenodo CSV release, verify SHA-256, inspect the row's upstream_source, upstream_source_url and upstream_licence values, and pin the release DOI/version.
 2. Retrieve the exact OpenLigaDB match row through its documented API, preserve the response and retrieval timestamp, and verify that the row is independently community-entered.
-3. Identify a third score source with independently documented collection and correction lineage (preferably the competition authority or the away club's official match centre).
+3. Establish collection lineage for OpenFootball and both club match centres; identify whether they rely on a common live-score/statistics provider. Add a competition-authority or independently collected score source with documented correction lineage.
 4. Expand to a stratified sample across multiple rounds and teams, including postponements, rescheduled fixtures, extra-time/penalty cases where applicable, and name variants.
 5. Only after owner-lineage and rights checks, compute match-level agreement and discrepancy rates. Keep unqualified records out of verified history and backtests.
 
@@ -82,8 +82,9 @@ The OpenFootball file's current branch is not an immutable event-time snapshot. 
 
 - Sample events examined: 2.
 - OpenFootball rows inspected: 2.
-- Events with three independent score owners in this sample: 1 (PSV–FC Twente, 2024-12-06).
-- Event with only two established score owners: 1 (PSV–Feyenoord, 2024-12-22).
+- Events displayed by three separately operated publishers: 1 (PSV–FC Twente, 2024-12-06).
+- Independently documented score-collection lineages: not yet established for either event.
+- Events meeting strict three-independent-source verification: 0.
 - OpenLigaDB row retrieved: no.
 - Production-qualified events: 0; representative QC sample and rights gates remain incomplete.
 - Production sources approved: 0.
