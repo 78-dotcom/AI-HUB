@@ -42,7 +42,7 @@ def valid_record(value, **changes):
 class FieldProvenanceTests(unittest.TestCase):
     def validate(self, values, records, paths=None, cutoff="2026-12-06T12:00:00Z"):
         return adapter.validate_feature_lineage(
-            values, records, required_paths=paths or [records[0]["field_path"]], as_of_utc=cutoff
+            values, records, required_paths=paths or ([records[0]["field_path"]] if records else list(values)), as_of_utc=cutoff
         )
 
     def test_accepts_one_field_with_complete_lineage(self):
