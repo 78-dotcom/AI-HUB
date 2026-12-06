@@ -1,8 +1,12 @@
-"""Sport-neutral, leakage-aware last-N event history for all Match-Factor directions.
+"""Exploratory SQLite-only last-N history; never a verified prediction input.
 
-This is a history/feature foundation, not a probability model. It treats each
-participant as an entity (teams for team sports, players for tennis) and keeps
-score fields generic so goals, points, runs and sets are never conflated.
+This utility is not connected to the production prediction gate. Use the server-side
+field-lineage reader for model features; this output is explicitly ineligible.
+
+American football is one of the eight directions, with NFL and NCAA_FOOTBALL
+kept as separate competition codes and never pooled. This is a history/feature
+foundation, not a probability model. It treats each participant as an entity
+(teams for team sports, players for tennis) and keeps score fields generic.
 """
 from __future__ import annotations
 
@@ -15,6 +19,8 @@ SPORTS = {
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
     "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
 }
+SPORT_CODES = SPORTS | {"NFL", "NCAA_FOOTBALL"}
+SPORT_DIRECTION = {"NFL": "AMERICAN_FOOTBALL", "NCAA_FOOTBALL": "AMERICAN_FOOTBALL"}
 COMPLETED = {"FINISHED", "FINAL", "OFF", "COMPLETED"}
 BASE_ELO = 1500.0
 K_FACTOR = 20.0
@@ -33,8 +39,8 @@ def expected_score(rating: float, opponent: float) -> float:
 
 def load_events(db_path: str, sport: str) -> list[dict]:
     sport = sport.upper()
-    if sport not in SPORTS:
-        raise ValueError(f"Unsupported Match-Factor sport: {sport}")
+    if sport not in SPORT_CODES:
+        raise ValueError(f"Unsupported Match-Factor sport code: {sport}")
     with sqlite3.connect(db_path) as con:
         con.row_factory = sqlite3.Row
         return [dict(row) for row in con.execute(
@@ -50,8 +56,8 @@ def build_team_history(events: list[dict], target_event_id: str, n: int = 20) ->
     if target is None:
         raise KeyError(f"Unknown event_id: {target_event_id}")
     sport = str(target.get("sport", "")).upper()
-    if sport not in SPORTS:
-        raise ValueError(f"Unsupported Match-Factor sport: {sport or 'UNKNOWN'}")
+    if sport not in SPORT_CODES:
+        raise ValueError(f"Unsupported Match-Factor sport code: {sport or 'UNKNOWN'}")
 
     kickoff = parse_dt(target["start_time_utc"])
     home, away = target.get("home_name"), target.get("away_name")
@@ -145,11 +151,14 @@ def build_team_history(events: list[dict], target_event_id: str, n: int = 20) ->
     return {
         "event_id": target_event_id,
         "sport": sport,
+        "direction": SPORT_DIRECTION.get(sport, sport),
         "target_kickoff_utc": kickoff.isoformat(),
         "lookback": n,
         "participants": participants,
         "leakage_guard": "Only completed matches strictly earlier than target kickoff were used.",
-        "model_scope": "History features only; not a calibrated prediction.",
+        "model_scope": "Exploratory SQLite history only; not a calibrated or verified prediction input.",
+        "model_eligible": False,
+        "data_provenance": "local_sqlite_unverified",
     }
 
 

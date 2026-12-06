@@ -112,13 +112,15 @@ def validate_feature_lineage(
 
     result: dict[str, dict[str, Any]] = {}
     required = {
-        "field_group", "metric_key", "primary_source_id", "primary_upstream_owner_id",
+        "record_kind", "record_id", "field_group", "primary_assignment_id",
+        "control_assignment_id", "primary_source_id", "primary_upstream_owner_id",
         "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
         "control_rights_approved", "qc_audit_id", "qc_status", "qc_checked_at_utc",
         "qc_expires_at_utc", "qc_policy_version", "qc_threshold_policy",
         "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
         "qc_unresolved_material_discrepancies", "observed_at_utc", "ingested_at_utc",
-        "value_sha256", "ingest_batch_id", "lineage_id",
+        "as_of_utc", "value_sha256", "field_value", "canonicalization_version",
+        "lineage_id",
     }
 
     for path in paths:
@@ -135,8 +137,14 @@ def validate_feature_lineage(
         if missing:
             raise FieldProvenanceError(f"{path} lineage is incomplete: {sorted(missing)}")
 
-        for key in ("lineage_id", "ingest_batch_id", "field_group", "metric_key",
-                    "primary_source_id", "primary_upstream_owner_id",
+        if row["record_kind"] != "event_fact":
+            raise FieldProvenanceError(
+                f"{path} record kind is not enabled for verified reads; participant-history "
+                "requires explicit per-field upstream attribution."
+            )
+
+        for key in ("lineage_id", "record_id", "field_group", "primary_assignment_id",
+                    "control_assignment_id", "primary_source_id", "primary_upstream_owner_id",
                     "control_source_id", "control_upstream_owner_id", "qc_audit_id",
                     "qc_policy_version"):
             if not str(row.get(key) or "").strip():
@@ -183,17 +191,26 @@ def validate_feature_lineage(
         expires = _utc(row["qc_expires_at_utc"], "qc_expires_at_utc")
         observed = _utc(row["observed_at_utc"], "observed_at_utc")
         ingested = _utc(row["ingested_at_utc"], "ingested_at_utc")
+        evidence_as_of = _utc(row["as_of_utc"], "as_of_utc")
         if checked > cutoff or expires <= cutoff:
             raise FieldProvenanceError(f"{path} QC was not valid at prediction cutoff.")
-        if observed > cutoff or ingested > cutoff:
+        if observed > cutoff or ingested > cutoff or evidence_as_of > cutoff:
             raise FieldProvenanceError(f"{path} lineage was not available at prediction cutoff.")
         for optional_time in ("source_published_at_utc", "source_updated_at_utc"):
             if row.get(optional_time) is not None and _utc(row[optional_time], optional_time) > cutoff:
                 raise FieldProvenanceError(f"{path} {optional_time} is after prediction cutoff.")
 
-        expected_hash = canonical_value_sha256(value)
-        if str(row["value_sha256"]).lower() != expected_hash:
-            raise FieldProvenanceError(f"{path} feature value does not match its lineage hash.")
+        # The database trigger computes the digest over PostgreSQL's own
+        # jsonb::text representation. Python json.dumps is not byte-compatible
+        # with that representation, so the adapter checks the DB-snapshotted
+        # field value and digest contract rather than recomputing a false match.
+        if row["field_value"] != value:
+            raise FieldProvenanceError(f"{path} feature value differs from the database lineage snapshot.")
+        digest = str(row["value_sha256"]).lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise FieldProvenanceError(f"{path} database SHA-256 digest is malformed.")
+        if row["canonicalization_version"] != "postgres-jsonb-text-v1":
+            raise FieldProvenanceError(f"{path} uses an unsupported database hash canonicalization.")
         result[path] = dict(row)
 
     return result

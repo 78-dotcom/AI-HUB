@@ -26,6 +26,21 @@ class TeamHistoryTests(unittest.TestCase):
             result = history.build_team_history([target], "target")
             self.assertEqual(result["sport"], sport)
             self.assertEqual(result["lookback"], 20)
+            self.assertIs(result["model_eligible"], False)
+            self.assertEqual(result["data_provenance"], "local_sqlite_unverified")
+
+    def test_nfl_and_ncaa_are_separate_codes_within_one_direction(self):
+        self.assertEqual(history.SPORT_DIRECTION["NFL"], "AMERICAN_FOOTBALL")
+        self.assertEqual(history.SPORT_DIRECTION["NCAA_FOOTBALL"], "AMERICAN_FOOTBALL")
+        events = [
+            self.make_event("nfl", "NFL", "2026-11-01T12:00:00Z", "Alpha", "Rival", 24, 17),
+            self.make_event("ncaa", "NCAA_FOOTBALL", "2026-11-02T12:00:00Z", "Alpha", "CollegeRival", 31, 21),
+            self.make_event("target", "NFL", "2026-12-01T12:00:00Z", "Alpha", "Beta", None, None, "SCHEDULED"),
+        ]
+        result = history.build_team_history(events, "target")
+        self.assertEqual(result["direction"], "AMERICAN_FOOTBALL")
+        self.assertEqual(result["participants"]["Alpha"]["sample_size"], 1)
+        self.assertEqual(result["participants"]["Alpha"]["last_games"][0]["event_id"], "nfl")
 
     def test_twenty_games_are_counted_per_participant_not_pooled(self):
         events = []

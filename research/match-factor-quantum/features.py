@@ -1,4 +1,4 @@
-"""Leakage-aware team form features for pre-match research.
+"""Exploratory SQLite-only team form features; never a verified prediction input.
 
 Features are computed only from completed games whose start time is before
 the target kickoff. Elo ratings are reconstructed chronologically and the
@@ -95,7 +95,8 @@ def build_team_features(events, target_event_id, n=20):
         }
     return {"event_id": target_event_id, "sport": target["sport"],
             "target_kickoff_utc": kickoff.isoformat(), "lookback": n, "teams": output,
-            "leakage_guard": "Only completed events strictly earlier than target kickoff were used."}
+            "leakage_guard": "Only completed events strictly earlier than target kickoff were used.",
+            "model_eligible": False, "data_provenance": "local_sqlite_unverified"}
 
 def main():
     p=argparse.ArgumentParser(description="Build pre-match last-N team features")

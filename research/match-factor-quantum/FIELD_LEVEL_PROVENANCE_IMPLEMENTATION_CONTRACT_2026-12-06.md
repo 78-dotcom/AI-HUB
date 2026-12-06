@@ -2,7 +2,25 @@
 
 Status: Draft engineering contract, 2026-12-06.
 
-This proposal is intentionally separate from the pending Primary + Control migration chain. It does not apply SQL, write to Supabase, assign providers, approve rights, import data, or enable betting. Its purpose is to define the minimum safe contract before an implementation migration is authored.
+This document records the Draft implementation and its acceptance boundaries. All migrations remain CI-only: no Production SQL, provider assignment, rights approval, historical backfill, ingestion, or betting enablement has been performed.
+
+## Implementation status — 2026-12-06
+
+- Draft migration `20261206140000_mfq_field_lineage_evidence.sql` adds append-only per-field evidence for `event_fact`, with exact Primary/Control observations, assignments and DB-computed value hashes.
+- Draft migration `20261206150000_mfq_verified_field_lineage_rpc.sql` adds a service-role-only, as-of RPC for `event_fact` only.
+- Participant-history evidence is deliberately excluded from this table. The legacy `entity_match_history` has `UNIQUE (sport, match_id, entity_type, entity_name)`, so a second Control history row for the same event/entity cannot be inserted. The parent row's single `source_id` also cannot prove mixed-owner nested fields.
+- The Python adapters consume the RPC return schemas and reject missing, duplicate, stale, rights-ineligible, same-owner, malformed-pointer, mismatched-value, and wrong-path evidence.
+- `verified_history.build_verified_participant_histories()` independently requires a validated Primary/Control pair for every sport-specific model statistic in every historical row. Complete parent-row stats and parent-level QC alone cannot make a participant prediction-ready.
+- This is still a Draft CI-only implementation. No Production migrations, source promotions, rights approvals, historical backfills, or ingestion have been performed.
+- A schema review found that the earlier dual-history-row design was structurally impossible under the existing event/entity unique constraint. The implementation migration and pgTAP now explicitly limit this evidence table to event facts; no participant-history support is claimed.
+- Draft migration `20261206160000_mfq_participant_field_lineage.sql` now adds source-homogeneous Primary/Control batch manifests tied to the same canonical history row, plus atomic per-field evidence pairs. The parent history row is not duplicated and its single `source_id` is not used to infer field ownership.
+- Draft migration `20261206161000_mfq_verified_participant_field_lineage_rpc.sql` adds a service-role-only as-of RPC for one canonical history row.
+- Draft migration `20261206162000_mfq_verified_participant_history_fields_rpc.sql` adds a bounded bulk reader: at most 20 recent rows per requested participant, and a row is returned only when every requested field has exactly one valid pair.
+- Control field values are compared and SHA-256 hashed inside PostgreSQL, then discarded before persistence; only the Control digest remains. This avoids assuming Control storage rights while retaining evidence of exact agreement.
+- `participant_field_provenance.py`, `verified_data.load_verified_participant_field_lineage()` and `verified_data.load_verified_participant_history_rows()` validate the returned field-level contract. The prediction history loader now calls the bulk RPC and reconstructs model statistics only from Primary field values; it never uses the parent JSON or a raw/SQLite fallback.
+- `verified_history.build_verified_participant_histories()` independently requires exact field evidence for result, score, opponent and every sport-specific required model statistic. Parent-row provenance alone cannot make a row prediction-ready.
+- A seeded mixed-owner pgTAP fixture now creates one canonical parent history row, two separate feature paths, and four actual publishers. It proves one field pair can pass while a mismatching adjacent field is rejected and a request for the missing adjacent pair fails closed. The fixture runs in a transaction and rolls back; no source-specific batch has been ingested.
+- Latest Python/repository/quantum CI passed after the per-field readiness hardening. The matching isolated Supabase migration replay and pgTAP runs are in progress; no SQL pass is claimed until both finish.
 
 ## 1. Why the existing gate is insufficient
 
@@ -37,21 +55,17 @@ The adapter is metadata only. It must not be inserted as a source owner or promo
 
 ### 2.2 Participant field lineage
 
-Add append-only `mfq.entity_match_history_field_lineage`, linked by FK to `entity_match_history.history_id`. One row represents one exact model-relevant field in one participant-history record.
+Implemented in Draft migration `20261206160000_mfq_participant_field_lineage.sql`.
 
-Required columns:
+- `mfq.participant_history_ingest_batches` is source-homogeneous: each manifest references one canonical history row, its exact canonical event/entity keys, one source-specific participant ID, one actual source and upstream owner, one role assignment, one rights review, one source event/export ID, one payload digest, retrieval adapter/version, importer commit and workflow run metadata. Retrieval/creation timestamps are assigned by the database. The adapter is never treated as the publisher.
+- `mfq.participant_history_field_evidence` stores one atomic Primary/Control pair for a single normalized feature path. Both batch FKs point to the same canonical history row, but they point to separate source-specific manifests and assignments. The existing unique constraint on `entity_match_history` remains unchanged.
+- The pair records the Primary field value, both source-specific payload pointers, exact feature path, both batch IDs and the exact QC audit. `field_group` is constrained to equal the canonical feature path, so assignments and QC cannot be borrowed from a broad `participant_history` group. The Control value is transient: the insert trigger compares it to the Primary value, computes both PostgreSQL JSONB-text SHA-256 digests, and clears the Control value before storage. Only the Control digest remains.
+- Competing pairs are append-only. The verified RPC does not silently select one: every requested field must have exactly one valid pair at the requested as-of cutoff.
+- Primary rights require collection, storage, model training, prediction generation, public output and commercial use. Control requires collection and quality validation; raw Control payload values are not retained.
+- Source/owner, assignment role/scope/event-time, rights review, exact-path QC audit, latest QC, quarantine, publisher timestamps, retrieval time and as-of constraints are enforced at insert and rechecked at read. Role-assignment creation, rights-review creation, QC audit check/creation, and quarantine event creation timestamps are server-stamped to prevent caller backdating.
+- The raw payload SHA-256 is recorded as importer-supplied evidence; because raw payload bytes are not retained, the database does not claim to recompute or independently verify that raw-byte digest. The Primary field-value digest and transient Control digest are database-computed.
 
-- `lineage_id uuid PK`, `history_id uuid FK`, `ingest_batch_id uuid FK`;
-- `field_path text`: canonical JSON Pointer, e.g. `/stats/shots_for`, `/lineup_context/starting_goalie`;
-- `field_group text` and `metric_key text`: controlled taxonomy used by role assignments and model contracts;
-- `source_id uuid`, `upstream_owner_id uuid`: actual publisher, not adapter;
-- `source_event_id text`, `source_url text`;
-- `source_published_at_utc timestamptz NULL`, `source_updated_at_utc timestamptz NULL`;
-- `observed_at_utc timestamptz`, `ingested_at_utc timestamptz` (server-assigned);
-- `value_sha256 char(64)`: hash of the canonical serialized field value, not the whole parent JSON;
-- `rights_review_id bigint`.
-
-Unique key: `(history_id, field_path, ingest_batch_id)`. Multiple competing lineage candidates must be retained and explicitly resolved; never silently overwrite one candidate.
+The Primary field value is the only value returned to model code. A passing pair for `/stats/shots_for` does not validate `/stats/goalie_save_pct`. No second parent history row is created.
 
 ### 2.3 Event-fact lineage
 
@@ -77,14 +91,14 @@ The verified participant read must not return the entire `stats` or `lineup_cont
 
 For every requested feature path:
 
-1. Require exactly one resolved Primary lineage candidate for that history ID and field path.
+1. Require exactly one resolved Primary/Control field-evidence pair for that history ID and field path; do not infer Control by joining a second parent history row.
 2. Require the lineage source/owner to match an active Primary assignment for the exact sport, competition, field group and event-time window.
 3. Require the lineage's rights review to be current and approved for every use required by the model.
 4. Require the source-quality audit to cover that exact field group and event-time interval, with a different upstream owner for Control.
 5. Require the latest applicable audit, not an older passing audit; warning/fail/expired or unresolved material discrepancy blocks the affected scope.
 6. Require source timestamps and collection time to be strictly available at the prediction cutoff. A later correction or QC audit cannot leak into a historical backtest.
 7. Require the hash of the selected value to match the hash recorded in the lineage row.
-8. Return per-field provenance (lineage ID, source ID, owner ID, batch ID, timestamps and QC audit ID) with each selected feature.
+8. Return the Primary field value and its per-field provenance (lineage ID, source ID, owner ID, batch ID, timestamps and QC audit ID); retain Control only as corroboration evidence.
 
 A pass for `/stats/shots_for` does not validate `/stats/goalie_save_pct`. A Control check for a field group does not turn the Control value into a model feature.
 
@@ -130,7 +144,19 @@ For rows without complete field lineage, verified readers must omit/block the af
 - Tests cover NHL goalie confirmation as an event-specific fact, and do not infer a future starter from historical participation.
 - Existing score-only paths remain separate and cannot satisfy participant-stat requirements.
 
-## 7. Acceptance gates before any migration is applied
+## 7. Current release boundary and next engineering gate
+
+The bulk read path is now implemented in Draft migrations and Python, but it is not deployed to Production and no source-specific field batches have been ingested:
+
+1. The legacy whole-row participant-history RPC remains fail-closed in `verified_data.load_verified_history()`.
+2. `mfq_verified_participant_history_fields` returns at most 20 recent rows per requested participant and includes a row only when every requested field has exactly one valid pair at the requested as-of cutoff.
+3. The Python adapter reconstructs `result`, `score`, `opponent_name`, `stats` and optional nested features only from Primary values in the field-evidence RPC response. It rejects missing, duplicate, extra, malformed or mismatched evidence.
+4. `verified_history.load_verified_participant_histories()` now uses the bulk RPC. The history builder independently revalidates every required field path before setting `model_ready`; parent-row JSON cannot bypass it.
+5. The production prediction gate and verified backtest remain blocked until the Draft migration chain is reviewed and deployed with approval, and qualifying source-specific manifests/evidence exist. Production was not changed.
+
+**Next task:** complete CI and review the bulk RPC; then build the rights-cleared source-specific importer that produces homogeneous Primary/Control manifests and exact field pairs. Begin with a bounded non-production fixture. Do not promote sources, approve rights or ingest Production data without explicit authorization.
+
+## 8. Acceptance gates before any migration is applied
 
 1. Review exact existing table definitions and constraints against this contract.
 2. Author a forward-only migration plus SQL integration tests on an isolated Supabase branch or disposable test database; never Production.
@@ -141,6 +167,6 @@ For rows without complete field lineage, verified readers must omit/block the af
 7. Obtain explicit human rights decisions for each actual provider and use scope before any source can become Primary or Control.
 8. Keep all PRs Draft and live betting disabled until source rights, real coverage, calibration, walk-forward backtests and paper-trading gates pass.
 
-## 8. Current scope and safety boundary
+## 9. Current scope and safety boundary
 
 This document is a design proposal only. No Supabase migration was applied, no Production row or schema was changed, no provider was approved or assigned, no raw payload was ingested, and no deployment was triggered.

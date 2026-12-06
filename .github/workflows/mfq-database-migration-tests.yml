@@ -5,11 +5,14 @@ on:
   push:
     branches:
       - mfq/event-time-assignment-read-gate
+      - mfq/json-pointer-lineage-fix-2026-12-06
       - mfq/event-time-window-gate-fix
+      - mfq/field-lineage-evidence-table-2026-12-06
   pull_request:
     branches:
       - mfq/primary-control-source-gate
       - mfq/event-time-assignment-read-gate
+      - mfq/json-pointer-lineage-fix-2026-12-06
   workflow_dispatch:
 
 permissions:

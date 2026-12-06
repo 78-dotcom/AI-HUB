@@ -4,7 +4,7 @@
 
 This is a read-only audit of the connected Production Supabase project, Render services, GitHub PR chain and the current source qualification research. No Production writes, migrations, deployments, provider registrations, purchases or source promotions were performed.
 
-**The corpus is larger than the verified corpus.** Production contains 32,778 participant-history rows, but the live verified participant-history view returns zero rows. The live verified score-history view returns 588 rows and the live verified-facts view returns 294 rows; both are exclusively FOOTBALL. This is not sufficient coverage for the five priority directions (NHL, NBA, KHL, major football and tennis), and it is not model-ready.
+**The corpus is larger than the verified corpus.** Production contains 32,778 participant-history rows, but the live verified participant-history view returns zero rows. The live verified score-history view returns 588 rows and the live verified-facts view returns 294 rows; both are exclusively FOOTBALL. This is not sufficient coverage for any of the project's eight directions: NHL, NBA, KHL, major football, tennis, American football (NFL and NCAA), volleyball and MLB. The verified participant-history view returns zero rows across all eight; verified score/fact rows currently exist only for major football. No direction is model-ready.
 
 ## 1. Production Supabase snapshot
 
@@ -75,6 +75,12 @@ The following pending migration families are **not present** in the live Product
 - PR #61: policy documentation only.
 
 Read-only checks also show that `mfq.source_quality_audits` and `mfq.source_role_assignments` do not exist in Production yet. Do not assign Primary/Control roles or claim the new QC model is active in Production. The Draft PR chain has successful CI runs on the inspected heads, but passing CI is not a Production migration or release approval.
+
+### Draft field-level lineage work — PR #65
+
+PR #65 extends the pending migration chain with append-only source-homogeneous participant batch manifests, exact-path Primary/Control field evidence, a single-history as-of RPC and a bounded bulk history RPC. The bulk reader returns up to 20 rows per participant only when every requested field has exactly one valid pair. Python reconstructs model features from Primary field values and independently validates all required paths. Parent-row JSON and SQLite fallback remain excluded from the prediction path.
+
+This work is still Draft and CI-only. It does not change the Production snapshot above, does not create source rights, does not promote any provider, and has not ingested source-specific field batches. Keep the Production prediction gate blocked until the complete migration chain is reviewed, explicitly approved and applied, then qualifying source-specific batches are collected under approved rights.
 
 ## 3. Tavily and Render status
 
