@@ -149,13 +149,13 @@ def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def _decode_payload(raw: bytes, label: str) -> Any:
+def _decode_json_document(raw: bytes, label: str) -> Any:
     if not isinstance(raw, bytes) or not raw:
-        raise ParticipantIngestPreflightError(f"{label} payload must be non-empty raw bytes.")
+        raise ParticipantIngestPreflightError(f"{label} must be non-empty raw UTF-8 JSON bytes.")
     if len(raw) > MAX_PAYLOAD_BYTES:
-        raise ParticipantIngestPreflightError(f"{label} payload exceeds the 10 MiB preflight limit.")
+        raise ParticipantIngestPreflightError(f"{label} exceeds the 10 MiB preflight limit.")
     try:
-        value = json.loads(
+        return json.loads(
             raw.decode("utf-8"),
             parse_float=Decimal,
             object_pairs_hook=_unique_json_object,
@@ -164,7 +164,11 @@ def _decode_payload(raw: bytes, label: str) -> Any:
             ),
         )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ParticipantIngestPreflightError(f"{label} payload must be valid UTF-8 JSON.") from exc
+        raise ParticipantIngestPreflightError(f"{label} must be valid UTF-8 JSON.") from exc
+
+
+def _decode_payload(raw: bytes, label: str) -> dict[str, Any]:
+    value = _decode_json_document(raw, f"{label} payload")
     if not isinstance(value, dict):
         raise ParticipantIngestPreflightError(f"{label} payload root must be a JSON object.")
     return value
@@ -323,8 +327,8 @@ def main() -> None:
                         help="UTF-8 JSON file containing an array of canonical feature JSON Pointers")
     args = parser.parse_args()
     try:
-        manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-        field_paths = json.loads(args.field_paths.read_text(encoding="utf-8"))
+        manifest = _decode_json_document(args.manifest.read_bytes(), "Manifest")
+        field_paths = _decode_json_document(args.field_paths.read_bytes(), "Field-path document")
         report = preflight_participant_history_pair(
             args.primary_payload.read_bytes(),
             args.control_payload.read_bytes(),
