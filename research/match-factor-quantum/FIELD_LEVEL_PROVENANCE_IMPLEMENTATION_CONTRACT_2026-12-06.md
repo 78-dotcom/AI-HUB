@@ -4,6 +4,15 @@ Status: Draft engineering contract, 2026-12-06.
 
 This proposal is intentionally separate from the pending Primary + Control migration chain. It does not apply SQL, write to Supabase, assign providers, approve rights, import data, or enable betting. Its purpose is to define the minimum safe contract before an implementation migration is authored.
 
+## Implementation status — 2026-12-06
+
+- Draft migration `20261206140000_mfq_field_lineage_evidence.sql` adds append-only per-field evidence with exact Primary/Control assignments and DB-computed value hashes.
+- Draft migration `20261206150000_mfq_verified_field_lineage_rpc.sql` adds a service-role-only, as-of RPC. It currently returns `event_fact` evidence only.
+- Participant-history reads are deliberately blocked in the Python adapter. The legacy `entity_match_history.source_id` cannot establish the upstream owner of each nested `stats` or `lineup_context` field.
+- The Python adapter consumes the RPC's actual return schema and rejects missing, duplicate, stale, rights-ineligible, same-owner, or non-event-fact evidence.
+- This is still a Draft CI-only implementation. No Production migrations, source promotions, rights approvals, historical backfills, or ingestion have been performed.
+- Next implementation gate: add immutable ingest-batch manifests and explicit per-field Primary/Control source attribution for participant history, then prove a mixed-owner fixture where one metric passes and an adjacent metric is blocked.
+
 ## 1. Why the existing gate is insufficient
 
 The participant-history row in `mfq.entity_match_history` has one `source_id`, while model inputs can be nested under `stats`, `lineup_context`, and `opponent_strength` JSON objects. The source registry maps one upstream owner to a source record. A distribution adapter such as Sportsleader MCP can deliver values originating from several upstream publishers.
