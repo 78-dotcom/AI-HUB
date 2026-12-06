@@ -137,14 +137,22 @@ def validate_participant_field_lineage(
         if row["primary_rights_approved"] is not True or row["control_rights_approved"] is not True:
             raise ParticipantFieldProvenanceError(f"{path} Primary or Control rights are not approved.")
         for key in (
-            "evidence_id", "field_group", "primary_payload_pointer", "control_payload_pointer",
+            "evidence_id", "canonical_event_key", "canonical_entity_key",
+            "field_group", "primary_payload_pointer", "control_payload_pointer",
             "primary_batch_id", "control_batch_id",
             "primary_assignment_id", "control_assignment_id", "qc_audit_id",
+            "primary_source_url", "control_source_url",
             "primary_source_event_id", "control_source_event_id",
             "primary_source_participant_id", "control_source_participant_id", "qc_policy_version",
         ):
             if not str(row.get(key) or "").strip():
                 raise ParticipantFieldProvenanceError(f"{path} has an empty {key}.")
+        if row["primary_batch_id"] == row["control_batch_id"]:
+            raise ParticipantFieldProvenanceError(f"{path} Primary and Control share an ingest batch.")
+        if row["primary_assignment_id"] == row["control_assignment_id"]:
+            raise ParticipantFieldProvenanceError(f"{path} Primary and Control share a role assignment.")
+        if not str(row["primary_source_url"]).startswith("https://") or not str(row["control_source_url"]).startswith("https://"):
+            raise ParticipantFieldProvenanceError(f"{path} source locators must use HTTPS.")
 
         policy = row["qc_threshold_policy"]
         if not isinstance(policy, dict):
