@@ -61,7 +61,15 @@ The existing 620 football rows remain:
    - Provider advertises 299,631 indoor matches, international coverage from 2001 and national leagues from 2009, with some rally/player data.
    - The free tier only allows today/yesterday and 50 calls/day; archive access and commercial betting-product use require paid plans. Bulk rebuilding a database is prohibited on the free tier. Not usable under Match-Factor's zero-budget constraint.
 
-These leads confirm that indoor volleyball has materially broader historical/statistical coverage than the first 2019 NCAA women's slice. They do not change the import count until rights and access conditions are satisfied.
+
+7. **volleystat — German indoor 1st Division, men and women, 2013/14–2018/19 (priority import candidate)**
+   - Repository: https://github.com/bozhinvi/volleystat
+   - Package declares **CC0** and describes data collected from the official Volleyball Bundesliga archive and official match-report PDFs.
+   - Available tables: match-level results, set-level scores and durations, match-player statistics, player-season records and team staff. Package documentation reports 3,392 team-perspective match rows (each match is represented twice, home and away), 12,660 set-perspective rows, 32,755 match-player statistic rows and 1,853 player-season rows.
+   - Scope is men's and women's German first division indoor volleyball for six seasons, 2013/14 through 2018/19. This is the strongest newly found licensed detailed indoor archive for expanding beyond the 2019 NCAA women's sample.
+   - Registered in `mfq.research_sources` as enabled for research/import preparation. The repository distributes datasets as R binary files; conversion and parsing are still pending. Before import, deduplicate home/away perspectives using season + league_gender + match_id, validate match/set/player row counts and score consistency, and pin exact file hashes. No rows from this source have yet been imported.
+
+These leads confirm that indoor volleyball has materially broader historical/statistical coverage than the first 2019 NCAA women's slice. The German volleystat archive is the next import priority; it is CC0 but conversion and validation are still pending.
 
 ## Eight-direction historical coverage status
 
