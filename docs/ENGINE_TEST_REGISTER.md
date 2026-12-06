@@ -27,6 +27,17 @@ This is the durable register for completed validation. Preserve a historical PAS
 
 ## Sports Intelligence / classical probability + portfolio optimizer
 
+### Required coverage contract (project scope, not completion claim)
+
+- Eight directions: NHL, NBA, KHL, football, tennis, American football
+  (NFL/NCAA together), volleyball and MLB.
+- Each team requires its own 20 most recent completed matches. Do not treat
+  20 league-wide matches or a combined two-team sample as satisfying this.
+- Preserve source, capture timestamp, event time, opponent, result and
+  sport-relevant statistics. Missing data stays missing and is flagged.
+- Existing quantum and synthetic integration passes below do not establish
+  sports-data coverage, model calibration or real-match prediction quality.
+
 | Stage | Status | Verified evidence |
 |---|---|---|
 | Classical probability -> Sports Intelligence -> optimizer integration | PASSED (synthetic live smoke) | Live Render workflow run `47340849931` checked the classical NHL probability endpoint and passed its result into Sports Intelligence. |

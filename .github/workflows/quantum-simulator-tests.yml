@@ -26,6 +26,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
+      - name: Run focused Match-Factor tests
+        run: |
+          python -m unittest discover -s tests -p "test_mfq_team_history.py" -v
+          python -m unittest discover -s tests -p "test_mfq_verified_history.py" -v
+          python -m unittest discover -s tests -p "test_mfq_features.py" -v
+          python -m unittest discover -s tests -p "test_mfq_data_ingest.py" -v
+          python -m unittest discover -s tests -p "test_mfq_sport_models.py" -v
+          python -m unittest discover -s tests -p "test_mfq_american_football.py" -v
+          python -m unittest discover -s tests -p "test_mfq_mlb.py" -v
+          python -m unittest discover -s tests -p "test_mfq_volleyball.py" -v
       - name: Run repository tests
         run: python -m unittest discover -s tests -v
       - name: Run quantum simulator tests, including dual-backend API
