@@ -48,7 +48,7 @@ A second read-only aggregation grouped the MCP-labelled rows by sport, exact not
 | NBA | 3 | Notes mention NBA.com score/recap checks. Same restriction applies; do not use as an eligible Control. |
 | NCAA_FOOTBALL | 661 | GitHub Releases; the 520-row primary sample is explicitly described as single-source pending official NCAA/CFP score verification. |
 | NFL | 1,499 | GitHub Releases; no independent source is identified in the returned note groups. |
-| NHL | 1,581 | GitHub Releases. 14 rows explicitly say not independently cross-checked; remaining notes describe team-game stats but do not identify a row-level second owner. |
+| NHL | 1,581 | GitHub Releases. 14 rows explicitly say not independently cross-checked. Team-game stats are explicitly marked not independently cross-checked; goalie logs say historical starter flags are not reliable for identifying the actual game starter. |
 
 Counts above are counts of participant-history rows, not unique games; the same match can contribute multiple team/player rows. Note text is an audit clue, not cryptographic proof that a cross-check was performed. In particular, do not treat a note string as an actual Control observation unless the original Control URL, exact field/value, observation time, owner and rights basis can be recovered.
 
@@ -69,6 +69,21 @@ The source registry already contains some distinct providers, but the correspond
 **Additional source-attribution defect:** the source record named `ESPN Sports` contains NBA and NFL `final_result` observations whose URLs are CBS Sports, plus an NBA recap URL on `espntoday.pages.dev`. These URLs do not establish ESPN as the publisher. The notes themselves call the CBS entries “CBS/ESPN” or “ESPN/CBS”, which is not a valid single-owner attribution. Split source identity by the actual publisher and preserve the ESPN adapter separately, or leave these observations unqualified until exact upstream lineage is recovered.
 
 The NBA.com Stats participant-history rows have URLs on `nba.com` and notes describing final-score/quarter-score checks. Although the source is currently disabled and the read gates should exclude it, the raw rows remain in Production. This is another reason to keep the historical raw archive distinct from verified model inputs. Separately, all 29 ESPN NBA injury observations lack `valid_for_utc`, and all 56 ESPN probable-goalie observations lack canonical event/fact keys. NHL.com has 100 lineup snapshots with the same missing-key problem. These observations are not eligible for event-time verification as currently stored.
+
+## 1.3 NHL Data Releases: player-log truncation and goalie semantics
+
+A separate note-group audit of the 9,607-row `Sportsleader Data Releases` batch found:
+
+| Dataset note | Rows | Distinct match IDs | Explicit limitation |
+|---|---:|---:|---|
+| NHL skater logs, first team-scoped export | 6,750 | 224 | Hard cap of 250 rows; may truncate deeper roster players; candidate players require player-filtered last-20 query and independent verification. |
+| NHL skater logs, second team-scoped export | 1,250 | 63 | Same 250-row team cap and truncation warning. |
+| NHL goalie game logs | 867 | 455 | Historical participation only; not a reliable future starter indicator. |
+| NHL team-game stats | 626 | 327 | Explicitly marked not independently cross-checked. |
+| NHL goalie game logs (older/alternate note) | 94 | 85 | Starter flag explicitly unverified; must not identify actual starter. |
+| NHL goalie performance lines with note-level official recap cross-check | 6 | 3 | Six rows mention an official NHL recap check; exact per-field URLs/values still need manifest-level validation. |
+
+These are row counts, not unique games. The source notes themselves warn that skater team queries can truncate players. Therefore the dataset cannot support complete last-10 / last-20 player coverage by team without player-specific queries. The goalie starter flag must never be treated as a confirmed pre-match starter; it records historical participation and is not a forecast/announcement. No source owner is assigned to Sportsleader Data Releases, and its GitHub Release URL is a distribution location, not the upstream provider.
 
 ## 2. Upstream map from the deployed MCP and data-repository documentation
 
