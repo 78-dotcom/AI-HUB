@@ -125,6 +125,19 @@ BEGIN
     AND e.ingested_at_utc <= p_as_of_utc
     AND q.checked_at_utc <= p_as_of_utc
     AND q.expires_at_utc > p_as_of_utc
+    AND pa.assignment_role = 'primary'
+    AND ca.assignment_role = 'control'
+    AND pa.source_id = q.primary_source_id
+    AND ca.source_id = q.control_source_id
+    AND pa.upstream_owner_id = q.primary_upstream_owner_id
+    AND ca.upstream_owner_id = q.control_upstream_owner_id
+    AND q.sport = upper(btrim(p_sport))
+    AND q.competition_scope IN (po.competition, '*')
+    AND q.field_group = e.field_group
+    AND q.scope_start_utc <= po.observed_at_utc
+    AND q.scope_end_utc > po.observed_at_utc
+    AND q.status = 'pass'
+    AND q.unresolved_material_discrepancies = 0
     AND pr.review_status = 'approved'
     AND pr.permitted_use_scopes @> ARRAY[
       'collection','storage','model_training','prediction_generation'
