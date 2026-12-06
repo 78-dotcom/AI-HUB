@@ -69,7 +69,7 @@ class VerifiedHistoryError(RuntimeError):
 
 def _verified_field_paths_for_history(row: dict[str, Any], sport: str, as_of_utc: str | None) -> tuple[set[str], str | None]:
     """Validate every model statistic against its own Primary/Control field pair."""
-    required_paths = [f"/stats/{field}" for field in MODEL_REQUIRED_STATS[sport]]
+    required_paths = ["/result", "/score", "/opponent_name", *[f"/stats/{field}" for field in MODEL_REQUIRED_STATS[sport]]]
     if as_of_utc is None:
         return set(), "an explicit as-of timestamp is required for per-field evidence"
     history_id = row.get("history_id")
