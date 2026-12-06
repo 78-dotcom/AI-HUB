@@ -224,6 +224,7 @@ class VerifiedHistoryTests(unittest.TestCase):
     def test_adapter_imports_from_hyphenated_research_directory(self):
         adapter = history._load_verified_data_adapter()
         self.assertTrue(callable(adapter.load_verified_history))
+        self.assertTrue(callable(adapter.load_verified_participant_history_rows))
 
     def test_loader_uses_verified_adapter_and_builds_history(self):
         sample = row("2026-11-01")
@@ -231,12 +232,23 @@ class VerifiedHistoryTests(unittest.TestCase):
             history, "_load_verified_data_adapter"
         ) as adapter_loader:
             adapter = adapter_loader.return_value
-            adapter.load_verified_history.return_value = [sample]
+            adapter.load_verified_participant_history_rows.return_value = [sample]
             result = history.load_verified_participant_histories(
                 "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
                 as_of_utc="2026-12-01T19:00:00Z",
             )
-        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"], as_of_utc="2026-12-01T19:00:00Z")
+        adapter.load_verified_participant_history_rows.assert_called_once_with(
+            "NBA",
+            "2026-12-01",
+            ["NBA:TEAM:ALPHA"],
+            [
+                "/result", "/score", "/opponent_name",
+                "/stats/pace", "/stats/possessions", "/stats/offensive_rating",
+                "/stats/defensive_rating", "/stats/turnover_rate", "/stats/rebound_rate",
+            ],
+            "2026-12-01T19:00:00Z",
+            limit_per_entity=20,
+        )
         self.assertEqual(result["participants"]["NBA:TEAM:ALPHA"]["sample_size"], 1)
 
     def test_requires_canonical_entity_keys(self):
