@@ -215,6 +215,8 @@ class VerifiedDataTests(unittest.TestCase):
             [valid_participant_field_row(field_group="participant_stats")],
             [valid_participant_field_row(primary_source_id="")],
             [valid_participant_field_row(control_payload_pointer="/bad~2pointer")],
+            [valid_participant_field_row(control_assignment_id="40000000-0000-0000-0000-000000000001")],
+            [valid_participant_field_row(primary_source_url="http://primary.example/match/1")],
         ):
             with self.subTest(records=records), self.assertRaises(module.ParticipantFieldProvenanceError):
                 module.validate_participant_field_lineage(values, records, **args)
