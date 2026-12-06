@@ -29,7 +29,7 @@ def make_manifest():
             "upstream_owner_id": "60000000-0000-0000-0000-000000000001",
             "assignment_id": "40000000-0000-0000-0000-000000000001",
             "rights_review_id": 101,
-            "source_url": "https://primary.example/match/1",
+            "source_url": "https://primary.example/match/1?access_token=primary-secret",
             "source_event_id": "primary-event-1",
             "source_participant_id": "primary-team-1",
             "source_published_at_utc": "2026-12-01T10:00:00Z",
@@ -47,7 +47,7 @@ def make_manifest():
             "upstream_owner_id": "60000000-0000-0000-0000-000000000002",
             "assignment_id": "40000000-0000-0000-0000-000000000002",
             "rights_review_id": 102,
-            "source_url": "https://control.example/game/1",
+            "source_url": "https://control.example/game/1?signature=control-secret",
             "source_event_id": "control-event-1",
             "source_participant_id": "control-team-1",
             "source_published_at_utc": "2026-12-01T10:00:00Z",
@@ -82,6 +82,11 @@ class ParticipantIngestPreflightTests(unittest.TestCase):
         self.assertEqual(report["status"], "preflight_passed")
         self.assertEqual(report["mode"], "dry_run_only")
         self.assertEqual(report["direction"], "NBA")
+        self.assertEqual(report["primary"]["source_url_origin"], "https://primary.example")
+        self.assertEqual(report["control"]["source_url_origin"], "https://control.example")
+        self.assertNotIn("access_token", str(report))
+        self.assertNotIn("primary-secret", str(report))
+        self.assertNotIn("control-secret", str(report))
         self.assertEqual(report["field_count"], len(PATHS))
         self.assertEqual(
             report["primary"]["raw_payload_sha256"],
@@ -98,6 +103,13 @@ class ParticipantIngestPreflightTests(unittest.TestCase):
         self.assertNotIn('"shots": 31', serialized)
         self.assertNotIn('"shots_for": 31', serialized)
         self.assertNotIn("field_pointers", serialized)
+
+    def test_duplicate_json_object_keys_are_rejected(self):
+        primary = b'{"statistics":{"shots_for":31,"shots_for":32,"shots_against":22},"outcome":"W","final_score":"110-100","opponent":"Beta"}'
+        with self.assertRaises(preflight.ParticipantIngestPreflightError):
+            preflight.preflight_participant_history_pair(
+                primary, CONTROL, make_manifest(), PATHS
+            )
 
     def test_mismatch_blocks_entire_preflight(self):
         control = b'{"boxscore":{"shots":32,"allowed":22},"result_code":"W","scoreline":"110-100","rival":"Beta"}'
