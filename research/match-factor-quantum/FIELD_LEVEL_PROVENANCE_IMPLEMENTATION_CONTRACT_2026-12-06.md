@@ -14,9 +14,11 @@ This document records the Draft implementation and its acceptance boundaries. Al
 - This is still a Draft CI-only implementation. No Production migrations, source promotions, rights approvals, historical backfills, or ingestion have been performed.
 - A schema review found that the earlier dual-history-row design was structurally impossible under the existing event/entity unique constraint. The implementation migration and pgTAP now explicitly limit this evidence table to event facts; no participant-history support is claimed.
 - Draft migration `20261206160000_mfq_participant_field_lineage.sql` now adds source-homogeneous Primary/Control batch manifests tied to the same canonical history row, plus atomic per-field evidence pairs. The parent history row is not duplicated and its single `source_id` is not used to infer field ownership.
-- Draft migration `20261206161000_mfq_verified_participant_field_lineage_rpc.sql` adds a service-role-only as-of RPC. It requires exactly one valid pair for every requested field and returns Primary values only.
+- Draft migration `20261206161000_mfq_verified_participant_field_lineage_rpc.sql` adds a service-role-only as-of RPC for one canonical history row.
+- Draft migration `20261206162000_mfq_verified_participant_history_fields_rpc.sql` adds a bounded bulk reader: at most 20 recent rows per requested participant, and a row is returned only when every requested field has exactly one valid pair.
 - Control field values are compared and SHA-256 hashed inside PostgreSQL, then discarded before persistence; only the Control digest remains. This avoids assuming Control storage rights while retaining evidence of exact agreement.
-- `participant_field_provenance.py` and `verified_data.load_verified_participant_field_lineage()` validate the returned field-level contract. The legacy whole-row participant-history reader remains blocked; no raw/SQLite fallback exists.
+- `participant_field_provenance.py`, `verified_data.load_verified_participant_field_lineage()` and `verified_data.load_verified_participant_history_rows()` validate the returned field-level contract. The prediction history loader now calls the bulk RPC and reconstructs model statistics only from Primary field values; it never uses the parent JSON or a raw/SQLite fallback.
+- `verified_history.build_verified_participant_histories()` independently requires exact field evidence for result, score, opponent and every sport-specific required model statistic. Parent-row provenance alone cannot make a row prediction-ready.
 - A seeded mixed-owner pgTAP fixture now creates one canonical parent history row, two separate feature paths, and four actual publishers. It proves one field pair can pass while a mismatching adjacent field is rejected and a request for the missing adjacent pair fails closed. The fixture runs in a transaction and rolls back; no source-specific batch has been ingested.
 - Latest Python/repository/quantum CI passed after the per-field readiness hardening. The matching isolated Supabase migration replay and pgTAP runs are in progress; no SQL pass is claimed until both finish.
 
@@ -144,15 +146,15 @@ For rows without complete field lineage, verified readers must omit/block the af
 
 ## 7. Current release boundary and next engineering gate
 
-The field-level write schema and single-history read RPC are implemented and covered by Draft tests, but the complete prediction path is intentionally not enabled:
+The bulk read path is now implemented in Draft migrations and Python, but it is not deployed to Production and no source-specific field batches have been ingested:
 
 1. The legacy whole-row participant-history RPC remains fail-closed in `verified_data.load_verified_history()`.
-2. The per-history field RPC can retrieve exact feature evidence only when the caller already knows a canonical `history_id`.
-3. The prediction-history loader does not yet enumerate the required 20 history IDs and fetch/validate all required per-field evidence for every participant. Therefore it cannot produce a model-ready participant sample.
-4. The history builder independently marks every required statistic missing unless its exact field path has a valid Primary/Control pair. Parent-row source labels cannot bypass this check.
-5. The production prediction gate and verified backtest consequently remain blocked until a bulk, as-of, field-aware history loader is implemented and tested end-to-end.
+2. `mfq_verified_participant_history_fields` returns at most 20 recent rows per requested participant and includes a row only when every requested field has exactly one valid pair at the requested as-of cutoff.
+3. The Python adapter reconstructs `result`, `score`, `opponent_name`, `stats` and optional nested features only from Primary values in the field-evidence RPC response. It rejects missing, duplicate, extra, malformed or mismatched evidence.
+4. `verified_history.load_verified_participant_histories()` now uses the bulk RPC. The history builder independently revalidates every required field path before setting `model_ready`; parent-row JSON cannot bypass it.
+5. The production prediction gate and verified backtest remain blocked until the Draft migration chain is reviewed and deployed with approval, and qualifying source-specific manifests/evidence exist. Production was not changed.
 
-**Next task:** implement a bounded bulk participant-history RPC/adapter that enumerates canonical history rows for each participant and attaches exact per-field evidence for all required model paths, while preserving pagination, as-of cutoffs, independent owners, exact QC and rights checks. Add end-to-end tests showing the same participant row cannot become prediction-ready when even one adjacent required metric lacks its own evidence pair. Keep the existing fail-closed gate in place until this passes.
+**Next task:** complete CI and review the bulk RPC; then build the rights-cleared source-specific importer that produces homogeneous Primary/Control manifests and exact field pairs. Begin with a bounded non-production fixture. Do not promote sources, approve rights or ingest Production data without explicit authorization.
 
 ## 8. Acceptance gates before any migration is applied
 
@@ -165,6 +167,6 @@ The field-level write schema and single-history read RPC are implemented and cov
 7. Obtain explicit human rights decisions for each actual provider and use scope before any source can become Primary or Control.
 8. Keep all PRs Draft and live betting disabled until source rights, real coverage, calibration, walk-forward backtests and paper-trading gates pass.
 
-## 8. Current scope and safety boundary
+## 9. Current scope and safety boundary
 
 This document is a design proposal only. No Supabase migration was applied, no Production row or schema was changed, no provider was approved or assigned, no raw payload was ingested, and no deployment was triggered.
