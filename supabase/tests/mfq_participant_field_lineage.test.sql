@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(32);
+SELECT extensions.plan(33);
 
 -- Mixed-owner fixture: one canonical parent row, two separate feature paths,
 -- and four actual publishers. Only the first field receives a valid evidence pair.
@@ -128,6 +128,76 @@ INSERT INTO mfq.participant_history_field_evidence (
   '64000000-0000-0000-0000-000000000001',
   '31'::jsonb,'31'::jsonb,clock_timestamp(),clock_timestamp()
 );
+
+SELECT extensions.is(
+  (SELECT count(*) FROM mfq.entity_match_history
+   WHERE history_id='65000000-0000-0000-0000-000000000001'),
+  1::bigint,
+  'mixed-owner fixture retains exactly one canonical parent history row'
+);
+
+SELECT extensions.is(
+  (SELECT count(*) FROM mfq.participant_history_field_evidence
+   WHERE history_id='65000000-0000-0000-0000-000000000001'),
+  1::bigint,
+  'only the independently corroborated feature has stored field evidence'
+);
+
+SELECT extensions.ok(
+  (SELECT control_field_value IS NULL
+          AND value_sha256 = control_value_sha256
+   FROM mfq.participant_history_field_evidence
+   WHERE evidence_id='67000000-0000-0000-0000-000000000001'),
+  'stored evidence retains Primary value and matching Control digest, not raw Control value'
+);
+
+SELECT extensions.throws_ok(
+  $$INSERT INTO mfq.participant_history_field_evidence (
+      evidence_id, history_id, field_path, field_group,
+      primary_batch_id, control_batch_id, primary_payload_pointer,
+      control_payload_pointer, qc_audit_id, primary_field_value,
+      control_field_value, observed_at_utc, as_of_utc
+    ) VALUES (
+      '67000000-0000-0000-0000-000000000002',
+      '65000000-0000-0000-0000-000000000001',
+      '/stats/goalie_save_pct','/stats/goalie_save_pct',
+      '66000000-0000-0000-0000-000000000003',
+      '66000000-0000-0000-0000-000000000004',
+      '/statistics/goalie_save_pct','/boxscore/goalie_save_pct',
+      '64000000-0000-0000-0000-000000000002',
+      '0.925'::jsonb,'0.924'::jsonb,clock_timestamp(),clock_timestamp()
+    )$$,
+  '23514',
+  'Primary and Control values disagree for participant field /stats/goalie_save_pct',
+  'a mismatching adjacent feature is rejected even when it has separate source manifests'
+);
+
+SET LOCAL ROLE service_role;
+
+SELECT extensions.is(
+  (SELECT count(*) FROM public.mfq_verified_participant_field_lineage(
+    'NBA',
+    '65000000-0000-0000-0000-000000000001',
+    clock_timestamp(),
+    ARRAY['/stats/shots_for']
+  )),
+  1::bigint,
+  'verified RPC returns the one independently corroborated participant feature'
+);
+
+SELECT extensions.throws_ok(
+  $$SELECT * FROM public.mfq_verified_participant_field_lineage(
+    'NBA',
+    '65000000-0000-0000-0000-000000000001',
+    clock_timestamp(),
+    ARRAY['/stats/shots_for','/stats/goalie_save_pct']
+  )$$,
+  '42501',
+  'required participant field /stats/goalie_save_pct has 0 valid evidence pairs; exactly one is required',
+  'requesting a neighboring feature without its own valid pair fails closed'
+);
+
+RESET ROLE;
 
 SELECT extensions.ok(
   EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='mfq.source_rights_reviews'::regclass
