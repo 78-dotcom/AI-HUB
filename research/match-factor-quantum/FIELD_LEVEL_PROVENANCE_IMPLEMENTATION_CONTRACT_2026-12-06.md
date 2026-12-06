@@ -12,7 +12,11 @@ This proposal is intentionally separate from the pending Primary + Control migra
 - The Python adapter consumes the RPC's actual return schema and rejects missing, duplicate, stale, rights-ineligible, same-owner, or non-event-fact evidence.
 - This is still a Draft CI-only implementation. No Production migrations, source promotions, rights approvals, historical backfills, or ingestion have been performed.
 - A schema review found that the earlier dual-history-row design was structurally impossible under the existing event/entity unique constraint. The implementation migration and pgTAP now explicitly limit this evidence table to event facts; no participant-history support is claimed.
-- Next implementation gate: add immutable, source-homogeneous ingest-batch manifests and a participant field-evidence pair table. Primary and Control values must be stored as separate role-tagged field records tied to the same canonical history row, not as duplicate `entity_match_history` rows. The new RPC must return Primary field values only and require exactly one valid independent Control pair for each requested field. Prove a mixed-owner fixture where one metric passes and an adjacent metric is blocked.
+- Draft migration `20261206160000_mfq_participant_field_lineage.sql` now adds source-homogeneous Primary/Control batch manifests tied to the same canonical history row, plus atomic per-field evidence pairs. The parent history row is not duplicated and its single `source_id` is not used to infer field ownership.
+- Draft migration `20261206161000_mfq_verified_participant_field_lineage_rpc.sql` adds a service-role-only as-of RPC. It requires exactly one valid pair for every requested field and returns Primary values only.
+- Control field values are compared and SHA-256 hashed inside PostgreSQL, then discarded before persistence; only the Control digest remains. This avoids assuming Control storage rights while retaining evidence of exact agreement.
+- `participant_field_provenance.py` and `verified_data.load_verified_participant_field_lineage()` validate the returned field-level contract. The legacy whole-row participant-history reader remains blocked; no raw/SQLite fallback exists.
+- Remaining acceptance gate: add a seeded mixed-owner SQL fixture proving one requested metric can pass while an adjacent metric without its own valid pair is rejected. Then complete latest CI and code review. No source-specific batch has been ingested.
 
 ## 1. Why the existing gate is insufficient
 
@@ -47,21 +51,16 @@ The adapter is metadata only. It must not be inserted as a source owner or promo
 
 ### 2.2 Participant field lineage
 
-Add append-only participant field evidence linked by FK to the canonical `entity_match_history.history_id`. Store separate role-tagged Primary and Control field records (or an equivalently enforced pair) against that same canonical history row. Do not require a second `entity_match_history` row: the existing event/entity unique constraint forbids it.
+Implemented in Draft migration `20261206160000_mfq_participant_field_lineage.sql`.
 
-Required columns:
+- `mfq.participant_history_ingest_batches` is source-homogeneous: each manifest references one canonical history row, one actual source and upstream owner, one role assignment, one rights review, one source event/export ID, one payload digest, retrieval adapter/version, importer commit and workflow run metadata. Retrieval/creation timestamps are assigned by the database. The adapter is never treated as the publisher.
+- `mfq.participant_history_field_evidence` stores one atomic Primary/Control pair for a single normalized feature path. Both batch FKs point to the same canonical history row, but they point to separate source-specific manifests and assignments. The existing unique constraint on `entity_match_history` remains unchanged.
+- The pair records the Primary field value, both source-specific payload pointers, exact field group, both batch IDs and the exact QC audit. The Control value is transient: the insert trigger compares it to the Primary value, computes both PostgreSQL JSONB-text SHA-256 digests, and clears the Control value before storage. Only the Control digest remains.
+- Competing pairs are append-only. The verified RPC does not silently select one: every requested field must have exactly one valid pair at the requested as-of cutoff.
+- Primary rights require collection, storage, model training and prediction generation. Control requires collection and quality validation; raw Control payload values are not retained.
+- Source/owner, assignment role/scope/event-time, rights review, exact QC audit, latest QC, quarantine, publisher timestamps, retrieval time and as-of constraints are enforced at insert and rechecked at read.
 
-- `lineage_id uuid PK`, `history_id uuid FK`, `ingest_batch_id uuid FK`, `evidence_role` (`primary` or `control`), and a stable pair key;
-- `field_path text`: canonical JSON Pointer, e.g. `/stats/shots_for`, `/lineup_context/starting_goalie`;
-- `field_group text` and `metric_key text`: controlled taxonomy used by role assignments and model contracts;
-- `source_id uuid`, `upstream_owner_id uuid`, `assignment_id uuid`, `qc_audit_id uuid`: actual publisher and exact role/QC assignment, not adapter;
-- `source_event_id text`, `source_url text`;
-- `source_published_at_utc timestamptz NULL`, `source_updated_at_utc timestamptz NULL`;
-- `observed_at_utc timestamptz`, `ingested_at_utc timestamptz` (server-assigned);
-- `value_sha256 char(64)`: hash of the canonical serialized field value, not the whole parent JSON;
-- `rights_review_id bigint`.
-
-Each Primary/Control pair must share `(history_id, field_path, pair_key, qc_audit_id)` while having different evidence roles, source IDs and upstream owners. Keep competing candidates append-only; the verified RPC blocks zero or multiple valid pairs instead of silently choosing one. The returned model value always comes from the Primary record; Control is QC evidence only.
+The Primary field value is the only value returned to model code. A passing pair for `/stats/shots_for` does not validate `/stats/goalie_save_pct`. No second parent history row is created.
 
 ### 2.3 Event-fact lineage
 
