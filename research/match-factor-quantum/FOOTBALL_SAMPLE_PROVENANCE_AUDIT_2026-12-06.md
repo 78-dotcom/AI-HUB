@@ -2,9 +2,9 @@
 
 ## Scope and decision
 
-Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the World Football Database (WFD) lineage against a separately maintained official club match centre and additional public result indexes.
+Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the OpenFootball upstream used by WFD against separately maintained official home/away club match centres and additional public result indexes.
 
-**No event is promoted to verified history. OpenLigaDB's row was not retrieved in this environment, and fewer than three independently established score-source owners were demonstrated. No data was written to Supabase.**
+**One of the two tested events reaches three independently published score confirmations (OpenFootball, PSV, FC Twente); it is a sample-level corroboration, not yet a production-qualified record. OpenLigaDB's row was not retrieved. No data was written to Supabase.**
 
 ## Sample event
 
@@ -21,20 +21,28 @@ Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the World 
 
 ## Evidence inspected
 
-1. **OpenFootball source file** — repository openfootball/football.json, file 2024-25/nl.1.json, retrieved from branch master. It contains PSV vs Feyenoord on 2024-12-22 with FT 3–0. Retrieved Git blob SHA: 668124659dac4fe9ab3a956a7b72b8b91b7c7bbb. The branch name is mutable; future ingestion must pin a commit SHA and file checksum.
+### Event A — PSV 3–0 Feyenoord, 2024-12-22
+
+1. **OpenFootball source file** — repository openfootball/football.json, file 2024-25/nl.1.json, retrieved from branch master. It contains PSV vs Feyenoord, 2024-12-22, HT 2–0, FT 3–0. Retrieved Git blob SHA: 668124659dac4fe9ab3a956a7b72b8b91b7c7bbb. The branch name is mutable; future ingestion must pin a commit SHA and file checksum.
    - https://github.com/openfootball/football.json/blob/master/2024-25/nl.1.json
-
-2. **PSV official match centre** — club-hosted match page reports PSV 3–0 Feyenoord on 22 December 2024; timeline records PSV goals at 19', 27' and 63'. This is a primary club source for the fixture and result.
+2. **PSV official match centre** — club-hosted match page reports PSV 3–0 Feyenoord; timeline records PSV goals at 19', 27' and 63'.
    - https://www.psv.nl/match-center/wedstrijd/psv-feyenoord-22-12-2024?toplevel=timeline
-
-3. **KNVB competition programme** — official competition schedule identifies PSV–Feyenoord as a league fixture on 22 December 2024. The inspected schedule confirms fixture identity/date, not final score.
+3. **KNVB competition programme** — official schedule identifies PSV–Feyenoord as a league fixture on 22 December 2024. This confirms fixture identity/date, not final score.
    - https://www.knvb.nl/downloads/bestand/28902/najaarsprogrammaeredivisiepublicatie#page=6
-
-4. **Sportaurus** — public 2024/25 Eredivisie results index reports PSV Eindhoven 3–0 Feyenoord Rotterdam on 22 December. It is a secondary result index; upstream collection lineage has not been established.
+4. **Sportaurus** — season results index reports PSV Eindhoven 3–0 Feyenoord Rotterdam on 22 December; upstream collection lineage is unresolved.
    - https://sportaurus.com/league/eredivisie/2024-2025
-
-5. **TopscorerVoetbal** — public 2024/25 Eredivisie results page includes the season schedule/results. It is a secondary result index; independent upstream ownership relative to Sportaurus and OpenFootball has not been established.
+5. **TopscorerVoetbal** — season results page; upstream collection lineage relative to other indexes is unresolved.
    - https://www.topscorervoetbal.nl/eredivisie/standen-en-wedstrijden-2024/2025
+
+### Event B — PSV 6–1 FC Twente, 2024-12-06
+
+1. **OpenFootball source file** — the same pinned-by-blob OpenFootball file contains Matchday 15, 2024-12-06, PSV vs FC Twente '65, HT 3–1, FT 6–1. Git blob SHA: 668124659dac4fe9ab3a956a7b72b8b91b7c7bbb.
+   - https://github.com/openfootball/football.json/blob/master/2024-25/nl.1.json
+2. **PSV official match centre** — club page reports PSV 6–1 FC Twente and provides the match timeline and statistics.
+   - https://www.psv.nl/match-center/wedstrijd/psv-fc-twente-06-12-2024?toplevel=timeline
+3. **FC Twente official site** — the away club's own results index records PSV 6–1 FC Twente on 6 December 2024. Its historical club article also identifies this as the previous season's away defeat at PSV.
+   - https://fctwente.nl/teams/eerste-selectie/uitslagen
+   - https://fctwente.nl/nieuws/terug-in-de-tijd-psv-fctwente
 
 ## Source-lineage assessment
 
@@ -47,15 +55,14 @@ Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the World 
 
 ## Provisional comparison
 
-| Field | OpenFootball row | PSV official page | KNVB schedule | Secondary indexes |
-|---|---|---|---|---|
-| Date | 2024-12-22 | 22 Dec 2024 | 22 Dec 2024 | 22 Dec 2024 |
-| Home / away | PSV / Feyenoord | PSV / Feyenoord | PSV / Feyenoord | PSV / Feyenoord |
-| FT score | 3–0 | 3–0 | Not stated | 3–0 |
-| Match type | Eredivisie row | Club match centre | Eredivisie programme | Eredivisie season |
-| Independence status | OpenFootball lineage | Separate club owner | Competition authority | Upstream lineage unresolved |
+| Event | OpenFootball | Home club | Away club / authority | Independent score lineages |
+|---|---|---|---|---:|
+| PSV–Feyenoord, 2024-12-22 | 3–0 (HT 2–0) | PSV: 3–0 | KNVB schedule confirms fixture only; secondary indexes show 3–0 but lineage unresolved | 2 |
+| PSV–FC Twente, 2024-12-06 | 6–1 (HT 3–1) | PSV: 6–1 | FC Twente: 6–1 | 3 |
 
-No discrepancy was observed in the date, home/away order or final score among sources that state those fields. This is **not** a three-owner verification: only OpenFootball and PSV are presently established as distinct relevant score lineages, while KNVB confirms the fixture but not the score.
+Event B has three separately operated publishing owners for the same date, home/away order and final score: OpenFootball, PSV and FC Twente. This is the first sample in this pass that satisfies the project's three-owner *score corroboration* test. Event A does not: KNVB confirms the scheduled fixture but not the final score, and the other result indexes have unresolved upstream lineage.
+
+This is still not a production approval. The WFD CSV row itself has not yet been downloaded and checked for its row-level upstream_source, upstream_source_url and upstream_licence fields; OpenLigaDB has not been fetched; and this tiny, PSV-centred sample is not a representative QC audit.
 
 ## Data-quality distinction
 
@@ -73,12 +80,12 @@ The OpenFootball file's current branch is not an immutable event-time snapshot. 
 
 ## Status
 
-- Sample events examined: 1.
-- Matching candidate score rows observed: 1 OpenFootball row; official PSV result page agrees.
-- Independent score lineages established: 2.
-- Third independent score confirmation: not established.
+- Sample events examined: 2.
+- OpenFootball rows inspected: 2.
+- Events with three independent score owners in this sample: 1 (PSV–FC Twente, 2024-12-06).
+- Event with only two established score owners: 1 (PSV–Feyenoord, 2024-12-22).
 - OpenLigaDB row retrieved: no.
-- Three-owner verified events: 0.
+- Production-qualified events: 0; representative QC sample and rights gates remain incomplete.
 - Production sources approved: 0.
 - Sports facts ingested: 0.
 - Production writes: none.
