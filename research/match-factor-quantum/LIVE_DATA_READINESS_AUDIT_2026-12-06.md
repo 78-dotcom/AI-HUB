@@ -114,7 +114,7 @@ Read-only checks also show that `mfq.source_quality_audits`, `mfq.source_role_as
 
 PR #65 extends the pending migration chain with append-only source-homogeneous participant batch manifests, exact-path Primary/Control field evidence, a single-history as-of RPC and a bounded bulk history RPC. The bulk reader returns up to 20 rows per participant only when every requested field has exactly one valid pair. Python reconstructs model features from Primary field values and independently validates all required paths. Parent-row JSON and SQLite fallback remain excluded from the prediction path.
 
-This work is still Draft and CI-only. It does not change the Production snapshot above, does not create source rights, does not promote any provider, and has not ingested source-specific field batches. Keep the Production prediction gate blocked until the complete migration chain is reviewed, explicitly approved and applied, then qualifying source-specific batches are collected under approved rights.
+This work is still Draft and CI-only. On PR #65 head `8c6119973c7697237f5726fa63f0384f4f404447`, push and pull-request workflows passed, including the complete isolated Supabase migration replay and database behavior tests. It does not change the Production snapshot above, does not create source rights, does not promote any provider, and has not ingested source-specific field batches. Keep the Production prediction gate blocked until the complete migration chain is reviewed, explicitly approved and applied, then qualifying source-specific batches are collected under approved rights.
 
 ## 3. Tavily and Render status
 
@@ -124,7 +124,7 @@ This work is still Draft and CI-only. It does not change the Production snapshot
 - **0 of 62 rows have a populated `published_date` field.**
 - Append windows: 38 candidates across all eight directions on 2026-12-05 15:00 UTC; 9 across six directions on 2026-12-06 16:00 UTC; 15 across five directions on 2026-12-06 19:00 UTC.
 - The two latest append windows are partial. The candidate ledger stores only returned candidates, not one row per attempted direction, so the database alone cannot distinguish an unrequested direction from a successful zero-result search or a failed search. Per-direction statuses are returned by the endpoint but are not persisted.
-- **Draft PR #66** forces every public discovery request to search all eight fixed directions; a client cannot narrow the sweep. Tests assert that a legacy request containing only `NBA` still triggers all eight. This change is not deployed. A durable per-direction run-audit ledger remains a follow-up.
+- **Draft PR #66** (head `353879f06f989247492b414a71d2f020210dfdbb`) forces every public discovery request to search all eight fixed directions; a client cannot narrow the sweep. Query set `open-license-and-rights-v2` prioritizes open-license/commercial-use candidates while retaining official-domain terms checks, including NBA.com. Tests assert that a legacy request containing only `NBA` still triggers all eight. Its pull-request workflow passed. This change is not deployed and adds no Production migration or data write. A durable per-direction run-audit ledger remains a follow-up.
 - Tavily API key name is present in the AI-HUB Render environment; the value was not accessed. Render logs show the 2026-12-06 startup Tavily smoke test passed (one result, response time 1.28s).
 - Candidate records remain discovery leads only. No rights approval or sports-fact ingestion follows from a successful search.
 
