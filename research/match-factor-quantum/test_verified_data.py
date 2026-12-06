@@ -43,6 +43,8 @@ def valid_field_row(**changes):
         "record_id": "20000000-0000-0000-0000-000000000001",
         "canonical_event_key": "NBA:2026-12-01:Alpha:Beta",
         "canonical_entity_key": "NBA:TEAM:Alpha",
+        "canonical_event_key": "NBA:2026-12-01:Alpha:Beta",
+        "canonical_entity_key": "NBA:TEAM:Alpha",
         "field_path": "/fact_value/injury_status",
         "field_group": "event_facts",
         "primary_assignment_id": "30000000-0000-0000-0000-000000000001",
