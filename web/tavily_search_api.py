@@ -74,11 +74,8 @@ class SearchBody(BaseModel):
 
 
 class DiscoveryBody(BaseModel):
-    directions: list[str] = Field(
-        default_factory=lambda: list(DISCOVERY_DIRECTIONS),
-        min_length=1,
-        max_length=len(DISCOVERY_DIRECTIONS),
-    )
+    # The public discovery endpoint is always a full eight-direction sweep.
+    # Clients cannot narrow this request to a partial sports subset.
     max_results: int = Field(default=5, ge=1, le=MAX_RESULTS)
     search_depth: str = Field(default="advanced", pattern="^(basic|advanced)$")
 
@@ -290,4 +287,6 @@ async def run_match_factor_discovery(
 async def match_factor_discover(body: DiscoveryBody, request: Request) -> dict[str, Any]:
     """Search all eight directions and append discoveries to the candidate-only ledger."""
     _require_session(request)
-    return await run_match_factor_discovery(body.directions, body.max_results, body.search_depth)
+    return await run_match_factor_discovery(
+        list(DISCOVERY_DIRECTIONS), body.max_results, body.search_depth
+    )
