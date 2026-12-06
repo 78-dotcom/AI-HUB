@@ -98,3 +98,25 @@ This addendum records a further zero-cost public-source search across all eight 
 ## Audit boundary
 
 Research/documentation only. No paid services, paid API calls, account/key creation, data downloads, API requests, ingestion, database writes, source promotions, Render changes, deployments or merges.
+
+
+## Targeted follow-up: NFL and NCAA football archives
+
+A narrower search found primary record repositories, but not a reusable independent Control:
+
+- NFL Support confirms that each NFL.com Game Center offers a downloadable official Game Book PDF containing scores and statistics. The PDF itself states that it is copyrighted by the NFL, is supplied expressly to assist media coverage, and that any other use is prohibited without written permission. Therefore public visibility does not qualify it for Match-Factor commercial/betting ingestion.
+- NFL Game Books are also described as an immediate post-game snapshot that may differ from final official stats after scoring corrections. Even with rights, they would need a separate final-stat reconciliation rule.
+- NCAA's official football statistics and records site exposes FBS/FCS/Division II/III historical rankings and season records, including archives back to 1987 and 1990s. This is a valuable verification/reference path, but the page is copyright NCAA and links to official NCAA-origin data; no commercial/betting reuse licence was established.
+- SportsDataverse's NCAA MFB data producer documents the chain `stats.ncaa.org -> raw repo -> normalized repo -> SportsDataverse releases`. Its CC BY 4.0 covers SportsDataverse's own collection/cleaning/joining/modeling rights, not source rights. It is not independent from NCAA stats.
+- Putting Up Numbers' college-football archive claims CC BY 4.0 for its own 3,718 rows of corrections, rulings and research, but its underlying game-results sources include James Howell, Warren Repole, CollegeFootballData.com, ESPN via cfbfastR, school box scores and Wikipedia. The dataset may help locate disputed or missing historical games; it is not a broad, independent match-level Control without row-level lineage and source-rights checks.
+- CollegeFootballDigest explicitly says its game results come from CollegeFootballData.com; its own CC BY 4.0 covers computed metrics, not republished scores or box scores. It is therefore not a separate raw-results Control for CFBD.
+
+**Decision:** keep NFL historical releases via exact nflverse-data files as the bounded open candidate; block NFL Game Books absent written permission. Keep NCAA Football separate within the American-football direction and blocked for commercial ingestion until exact source rights are documented. Do not count NCAA official stats, SportsDataverse's NCAA release, or CFBD-derived archives as independent from their documented upstreams.
+
+Additional references:
+- NFL Game Books access instructions: https://support.nfl.com/hc/en-us/articles/35869678028180-Game-Books
+- Example NFL Game Book copyright/use restriction: https://static.clubs.nfl.com/image/upload/packers/yg93t1h9kgzmqgjmcj5r
+- NCAA football statistics archive: https://www.ncaa.org/championships/statistics-and-records/football/
+- SportsDataverse NCAA MFB data producer and lineage: https://github.com/sportsdataverse/ncaa-mfb-football-data
+- Putting Up Numbers college-football data and provenance: https://puttingupnumbers.com/cfb/data/
+- CollegeFootballDigest source and rights notes: https://collegefootballdigest.com/data
