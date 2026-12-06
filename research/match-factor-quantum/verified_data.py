@@ -415,6 +415,201 @@ def load_verified_participant_field_lineage(
         raise VerifiedDataError(str(exc)) from exc
 
 
+
+def load_verified_participant_history_rows(
+    sport: str,
+    before_date: str,
+    entity_keys: list[str],
+    required_paths: list[str],
+    as_of_utc: str,
+    *,
+    limit_per_entity: int = 20,
+) -> list[dict[str, Any]]:
+    """Load bounded participant rows only when every requested field has exact lineage."""
+    import importlib.util
+    from pathlib import Path
+
+    normalized_sport = sport.upper().strip()
+    if normalized_sport not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
+    cutoff_date = date.fromisoformat(before_date).isoformat()
+    selected_keys = list(dict.fromkeys(str(key or "").strip() for key in entity_keys))
+    if not 1 <= len(selected_keys) <= 4 or any(not key for key in selected_keys):
+        raise ValueError("entity_keys must contain one to four non-empty canonical keys.")
+    paths = list(dict.fromkeys(str(path).strip() for path in required_paths))
+    mandatory_paths = {"/result", "/score", "/opponent_name"}
+    if not mandatory_paths.issubset(paths) or not 1 <= len(paths) <= 64 or any(not path for path in paths):
+        raise ValueError("required_paths must include /result, /score, /opponent_name and contain at most 64 paths.")
+    if not 1 <= limit_per_entity <= 20:
+        raise ValueError("limit_per_entity must be between 1 and 20.")
+    try:
+        as_of = datetime.fromisoformat(as_of_utc.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("as_of_utc must be a valid ISO-8601 timestamp.") from exc
+    if as_of.tzinfo is None:
+        raise ValueError("as_of_utc must include a timezone.")
+    as_of = as_of.astimezone(timezone.utc)
+
+    base_url, key = _credentials()
+    endpoint = f"{base_url}/rest/v1/rpc/mfq_verified_participant_history_fields"
+    payload = {
+        "p_sport": normalized_sport,
+        "p_entity_keys": selected_keys,
+        "p_before_date": cutoff_date,
+        "p_as_of_utc": as_of.isoformat(),
+        "p_field_paths": paths,
+        "p_limit_per_entity": limit_per_entity,
+    }
+    request = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", errors="replace")
+        raise VerifiedDataError(
+            f"Bulk verified participant history RPC failed (HTTP {exc.code}). Details: {detail}"
+        ) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise VerifiedDataError("Bulk verified participant history RPC is unreachable.") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VerifiedDataError("Bulk verified participant history RPC returned invalid JSON.") from exc
+    if not isinstance(rows, list):
+        raise VerifiedDataError("Bulk verified participant history RPC did not return a JSON array.")
+    if len(rows) > len(selected_keys) * limit_per_entity:
+        raise VerifiedDataError("Bulk participant history RPC exceeded the requested per-participant row limit.")
+
+    module_path = Path(__file__).resolve().with_name("participant_field_provenance.py")
+    spec = importlib.util.spec_from_file_location("mfq_participant_field_provenance_bulk_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise VerifiedDataError("Participant field-provenance validator is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    output: list[dict[str, Any]] = []
+    seen_history_ids: set[str] = set()
+    for item in rows:
+        if not isinstance(item, dict):
+            raise VerifiedDataError("Bulk participant history RPC returned a non-object row.")
+        required = {
+            "history_id", "sport", "competition", "season", "match_id", "match_date",
+            "entity_type", "entity_name", "canonical_event_key", "canonical_entity_key",
+            "field_values", "field_lineage",
+        }
+        missing = required - set(item)
+        if missing:
+            raise VerifiedDataError(f"Bulk participant history row is missing fields: {sorted(missing)}")
+        history_id = str(item["history_id"])
+        if history_id in seen_history_ids:
+            raise VerifiedDataError("Bulk participant history RPC returned a duplicate history_id.")
+        seen_history_ids.add(history_id)
+        if str(item["sport"]).upper() != normalized_sport:
+            raise VerifiedDataError("Bulk participant history RPC returned another sport.")
+        if item["canonical_entity_key"] not in selected_keys:
+            raise VerifiedDataError("Bulk participant history RPC returned an unrequested participant.")
+        if item["canonical_entity_key"] is None or not str(item["canonical_event_key"] or "").strip():
+            raise VerifiedDataError("Bulk participant history row lacks canonical identity.")
+        try:
+            event_date = date.fromisoformat(str(item["match_date"])[:10])
+        except (TypeError, ValueError) as exc:
+            raise VerifiedDataError("Bulk participant history row has an invalid match_date.") from exc
+        if event_date >= date.fromisoformat(cutoff_date):
+            raise VerifiedDataError("Bulk participant history row is not strictly before the target date.")
+
+        field_values = item["field_values"]
+        field_lineage = item["field_lineage"]
+        if not isinstance(field_values, dict) or set(field_values) != set(paths):
+            raise VerifiedDataError("Bulk participant history row does not contain exactly the requested field paths.")
+        if not isinstance(field_lineage, list):
+            raise VerifiedDataError("Bulk participant history row has no field-lineage evidence array.")
+
+        feature_values: dict[str, Any] = {}
+        for path, value in field_values.items():
+            tokens = module._tokens(path)
+            current = feature_values
+            for token in tokens[:-1]:
+                child = current.get(token)
+                if child is None:
+                    child = {}
+                    current[token] = child
+                if not isinstance(child, dict):
+                    raise VerifiedDataError(f"Conflicting nested feature paths at {path}.")
+                current = child
+            current[tokens[-1]] = value
+
+        try:
+            module.validate_participant_field_lineage(
+                feature_values,
+                field_lineage,
+                history_id=history_id,
+                required_paths=paths,
+                as_of_utc=as_of.isoformat(),
+            )
+        except module.ParticipantFieldProvenanceError as exc:
+            raise VerifiedDataError(str(exc)) from exc
+
+        if not isinstance(feature_values.get("stats"), dict):
+            raise VerifiedDataError("Verified participant feature paths did not produce a stats object.")
+        if not all(str(feature_values.get(key) or "").strip() for key in ("result", "score", "opponent_name")):
+            raise VerifiedDataError("Verified participant history is missing its independently sourced result, score or opponent.")
+        first = field_lineage[0]
+        primary_retrievals = [
+            datetime.fromisoformat(str(row["primary_retrieved_at_utc"]).replace("Z", "+00:00"))
+            for row in field_lineage
+        ]
+        if any(value.tzinfo is None for value in primary_retrievals):
+            raise VerifiedDataError("Primary retrieval timestamps must include a timezone.")
+        latest_collected = max(primary_retrievals).astimezone(timezone.utc)
+        if latest_collected >= as_of:
+            raise VerifiedDataError("At least one Primary field was retrieved on/after the prediction cutoff.")
+
+        output.append({
+            "history_id": history_id,
+            "sport": normalized_sport,
+            "competition": item["competition"],
+            "season": item["season"],
+            "match_id": item["match_id"],
+            "match_date": event_date.isoformat(),
+            "entity_type": item["entity_type"],
+            "entity_name": item["entity_name"],
+            "opponent_name": feature_values["opponent_name"],
+            "result": feature_values["result"],
+            "score": feature_values["score"],
+            "stats": feature_values["stats"],
+            "lineup_context": feature_values.get("lineup_context", {}),
+            "latest_collected_at_utc": latest_collected.isoformat(),
+            "canonical_event_key": item["canonical_event_key"],
+            "canonical_entity_key": item["canonical_entity_key"],
+            "primary_source_id": first["primary_source_id"],
+            "primary_upstream_owner_id": first["primary_upstream_owner_id"],
+            "primary_rights_approved": first["primary_rights_approved"],
+            "control_source_id": first["control_source_id"],
+            "control_upstream_owner_id": first["control_upstream_owner_id"],
+            "control_rights_approved": first["control_rights_approved"],
+            "qc_audit_id": first["qc_audit_id"],
+            "qc_status": first["qc_status"],
+            "qc_checked_at_utc": first["qc_checked_at_utc"],
+            "qc_expires_at_utc": first["qc_expires_at_utc"],
+            "qc_policy_version": first["qc_policy_version"],
+            "qc_threshold_policy": first["qc_threshold_policy"],
+            "qc_sample_size": first["qc_sample_size"],
+            "qc_match_count": first["qc_match_count"],
+            "qc_discrepancy_count": first["qc_discrepancy_count"],
+            "qc_unresolved_material_discrepancies": first["qc_unresolved_material_discrepancies"],
+            "field_lineage": field_lineage,
+        })
+    return output
+
+
 def load_verified_event_facts(
     sport: str,
     canonical_event_key: str,
