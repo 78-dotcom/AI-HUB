@@ -531,6 +531,12 @@ def load_verified_participant_history_rows(
             raise VerifiedDataError("Bulk participant history row does not contain exactly the requested field paths.")
         if not isinstance(field_lineage, list):
             raise VerifiedDataError("Bulk participant history row has no field-lineage evidence array.")
+        returned_paths = [
+            str(evidence.get("field_path") or "")
+            for evidence in field_lineage if isinstance(evidence, dict)
+        ]
+        if len(returned_paths) != len(paths) or set(returned_paths) != set(paths):
+            raise VerifiedDataError("Bulk participant history RPC returned missing, duplicate or unrequested field evidence.")
 
         feature_values: dict[str, Any] = {}
         for path, value in field_values.items():
