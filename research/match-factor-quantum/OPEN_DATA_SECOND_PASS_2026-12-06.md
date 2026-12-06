@@ -70,17 +70,19 @@ Sources:
 
 ### Football — World Football Database and OpenLigaDB
 
-The World Football Database historical results subset reports 114,654 completed matches across 57 competitions, from 1888-89 to 2025-26, and a CC BY 4.0 licence. Crucially, it says only rows from CC0 upstream sources are included and records each row's upstream source/licence. Those upstreams are OpenFootball and aisteve/eng-england (a Football.CSV historical mirror).
+The World Football Database historical results subset reports 114,654 completed matches across 57 competitions, from 1888-89 to 2025-26, and the Zenodo/NLM catalogue metadata states CC BY 4.0. It says only rows from CC0 upstream sources are included and records each row's upstream source/licence. Those upstreams are OpenFootball and aisteve/eng-england (a Football.CSV historical mirror). **New rights caveat:** WFD's current first-party Licensing & Reuse page says commercial use, bulk extraction, republication and redistribution require contacting WFD before use; its Data Access page also says public JSON availability does not grant blanket redistribution rights and records may combine WFD compilation work with separately governed upstream material. This conflicts in practical scope with treating the catalogue's CC BY label as an unconditional production bulk-feed permission. Require written clarification for this exact Zenodo release and intended commercial/model use before any production ingestion.
 
-**Decision:** strong candidate for a reproducible historical-results baseline after file-level validation. It is not three independent sources: the database is a compilation of two upstream projects, and aisteve/eng-england is described as a historical mirror. The row-level source/rights fields must be retained.
+**Decision:** strong research candidate for a reproducible historical-results baseline, but rights approval is on hold pending written clarification of the Zenodo subset licence versus WFD's current bulk/commercial-use policy. It is not three independent sources: the database is a compilation of two upstream projects, and aisteve/eng-england is described as a historical mirror. The row-level source/rights fields must be retained.
 
-OpenLigaDB separately states that its data is entered and maintained by registered users, not imported from third-party databases; it permits commercial use under ODbL 1.0 with attribution. It also explicitly says there is no editorial review, no public change history and no immutable historical snapshots. Coverage is selective and quality varies by league/season.
+OpenLigaDB separately states that its data is entered and maintained by registered users, not imported from third-party databases; it permits commercial use under ODbL 1.0 with attribution and share-alike if the database is redistributed. It also explicitly says there is no editorial review, no public change history and no immutable historical snapshots. Coverage is selective and quality varies by league/season. The current public homepage lists several major competitions, including a Premier League entry, but those are user-created/community-maintained leagues, not evidence of official league affiliation or complete coverage. For the Netherlands sample specifically, the API's actual 2024 league catalogue/shortcut and match row still need to be fetched before assuming Eredivisie coverage.
 
 **Decision:** promising independent community source for result cross-checks where there is overlap with OpenFootball/WFD. It cannot alone provide point-in-time correction evidence, and no match is considered verified until a third genuinely independent source also agrees.
 
 Sources:
 - https://datasetcatalog.nlm.nih.gov/dataset?q=0003494841
 - https://huggingface.co/datasets/mattcrawford/world-football-match-results
+- https://worldfootballdatabase.com/licensing/
+- https://worldfootballdatabase.com/data-access/
 - https://www.openligadb.de/en/license
 - https://www.openligadb.de/en/terms-of-use
 - https://www.openligadb.de/
@@ -102,7 +104,7 @@ Sources:
 
 ## Practical acquisition order
 
-1. **Football:** validate the WFD Zenodo release metadata, schema, per-row upstream attribution and file checksums; then compare a stratified sample against OpenLigaDB and a third independent source. Preserve ODbL obligations if storing or redistributing the OpenLigaDB database.
+1. **Football:** obtain written rights clarification for WFD's Zenodo subset; validate its release metadata, schema, per-row upstream attribution and file checksums. Separately query OpenLigaDB's league catalogue first and choose an actually covered competition/season; then compare a stratified sample against a third independent source. Preserve ODbL attribution/share-alike obligations if storing or redistributing the OpenLigaDB database.
 2. **NHL:** inspect NHLData package files and exact licence metadata, but do not use until Hockey-Reference upstream rights are resolved. Continue commercial-provider field-lineage qualification.
 3. **NBA:** inspect NBA Data Archive schema and source map; separate NBA-owned endpoint facts from any pbpstats-origin facts before deciding whether a genuinely independent subset exists.
 4. **Tennis:** test only the explicitly CC BY 4.0 Cito sample, after verifying the actual file's licence and provenance manifest. Keep non-commercial datasets outside the production corpus.
@@ -121,7 +123,7 @@ For every candidate file or API field:
 
 ## Final status
 
-- Newly qualified as promising research leads: World Football Database, OpenLigaDB, NHLData, NBA Data Archive, Cito's public tennis sample.
+- Promising research leads: World Football Database (rights clarification required), OpenLigaDB, NHLData, NBA Data Archive, Cito's public tennis sample.
 - Sources approved for production ingestion: **0**.
 - New sports facts ingested: **0**.
 - Primary/Control assignments created: **0**.
