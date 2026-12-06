@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
 
 class FieldProvenanceError(ValueError):
     """Raised when a requested feature lacks complete field-level provenance."""
+
+
+_MISSING = object()
 
 
 def _utc(value: Any, field: str) -> datetime:
@@ -26,6 +30,44 @@ def _utc(value: Any, field: str) -> datetime:
     if parsed.tzinfo is None:
         raise FieldProvenanceError(f"{field} must include a timezone.")
     return parsed.astimezone(timezone.utc)
+
+
+def _pointer_tokens(path: str) -> list[str]:
+    """Decode an RFC 6901 JSON Pointer, rejecting malformed escape sequences."""
+    if not isinstance(path, str) or not path.startswith("/") or path == "/":
+        raise FieldProvenanceError("Feature paths must be non-root JSON Pointers.")
+    tokens = path[1:].split("/")
+    decoded: list[str] = []
+    for token in tokens:
+        if re.search(r"~(?![01])", token):
+            raise FieldProvenanceError(f"Invalid JSON Pointer escape in {path}.")
+        decoded.append(token.replace("~1", "/").replace("~0", "~"))
+    return decoded
+
+
+def _resolve_pointer(document: dict[str, Any], path: str) -> Any:
+    """Resolve a JSON Pointer against nested JSON, with flat-map compatibility."""
+    tokens = _pointer_tokens(path)
+    if path in document:
+        return document[path]
+
+    current: Any = document
+    for token in tokens:
+        if isinstance(current, dict):
+            current = current.get(token, _MISSING)
+        elif isinstance(current, list):
+            if token == "0":
+                index = 0
+            elif re.fullmatch(r"[1-9][0-9]*", token):
+                index = int(token)
+            else:
+                return _MISSING
+            current = current[index] if index < len(current) else _MISSING
+        else:
+            return _MISSING
+        if current is _MISSING:
+            return _MISSING
+    return current
 
 
 def canonical_value_sha256(value: Any) -> str:
@@ -56,8 +98,10 @@ def validate_feature_lineage(
         raise FieldProvenanceError("feature_values must be an object.")
     cutoff = _utc(as_of_utc, "as_of_utc")
     paths = list(dict.fromkeys(str(path).strip() for path in required_paths))
-    if not paths or any(not path.startswith("/") for path in paths):
+    if not paths:
         raise FieldProvenanceError("At least one canonical JSON Pointer path is required.")
+    for path in paths:
+        _pointer_tokens(path)
 
     by_path: dict[str, list[dict[str, Any]]] = {}
     for record in lineage_records:
@@ -78,7 +122,8 @@ def validate_feature_lineage(
     }
 
     for path in paths:
-        if path not in feature_values:
+        value = _resolve_pointer(feature_values, path)
+        if value is _MISSING:
             raise FieldProvenanceError(f"Required feature value is missing: {path}")
         candidates = by_path.get(path, [])
         if len(candidates) != 1:
@@ -146,7 +191,7 @@ def validate_feature_lineage(
             if row.get(optional_time) is not None and _utc(row[optional_time], optional_time) > cutoff:
                 raise FieldProvenanceError(f"{path} {optional_time} is after prediction cutoff.")
 
-        expected_hash = canonical_value_sha256(feature_values[path])
+        expected_hash = canonical_value_sha256(value)
         if str(row["value_sha256"]).lower() != expected_hash:
             raise FieldProvenanceError(f"{path} feature value does not match its lineage hash.")
         result[path] = dict(row)
