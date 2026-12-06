@@ -49,14 +49,6 @@ These are prioritization leads, not source approvals.
 
 ## Next discovery queries
 
-Run targeted discovery rather than another broad query:
-
-- NBA.com official stats and game logs, explicitly constrained to `nba.com/stats`.
-- KHL official statistics, game reports and historical box scores on KHL-owned domains.
-- ATP, WTA and ITF official match/statistics archives.
-- Official Premier League, UEFA, LaLiga, Bundesliga, Serie A and Ligue 1 historical statistics.
-- NFL.com official statistics plus NCAA/CFBStats college-football records.
-- Volleyball World and NCAA official match/statistics archives.
-- MLB.com official game logs/Statcast alongside Retrosheet.
+Run the rights-aware query set `open-license-and-rights-v2` rather than broad discovery alone. It searches open-license/commercial-use alternatives and still checks official-domain terms, including NBA.com. Priorities are OpenFootball CC0/OpenLigaDB ODbL for football results, nflverse CC-BY 4.0 for NFL datasets (with field-level upstream review), Retrosheet for MLB history, and open-license candidates for NHL, NBA, KHL, tennis and volleyball. Do not treat a query hit as a rights approval or as an independent Control source.
 
 After targeted discovery, inspect each candidate directly. Keep it in the candidate ledger until source ownership, exact fields, coverage, timestamps and rights are established. Then assign a separate Control source from a genuinely different upstream owner for each feature path.
