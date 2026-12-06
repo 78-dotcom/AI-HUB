@@ -99,12 +99,39 @@ However:
 - score-only verified history and verified facts do not amount to a complete pre-match feature history;
 - no sport is currently approved for live betting.
 
+### 7.1 Deployed sports data connector — technical feed, not a rights approval
+
+The Render service `match-factor-sports-data` is live from `WalrusQuant/sports-leader-mcp`, version 0.10.1 (deployed commit `2b7b9b3`). Its current documented surface is 43 live-data tools plus 11 research-lab tools (54 total), covering 30 verified leagues across 11 sports. Live-data capabilities include schedules/scoreboards, game summaries and plays, team/player statistics and game logs, injuries, odds, standings, rankings and news. A public historical Parquet export is documented for MLB, NBA, NFL, NHL, NCAA FBS football and men's Division I college basketball from the 2021 season through the current season.
+
+This is an acquisition/normalization layer, **not 54 independent data sources** and not automatically a data owner. The README documents ESPN as the main upstream for live sports endpoints and identifies separate upstreams for some fields (for example NHL goalies/shift charts). Qualification must therefore be field-by-field:
+- record the actual upstream owner and endpoint for every field;
+- treat ESPN-derived mirrors and ESPN-backed endpoints as one lineage for Control purposes;
+- keep the historical export's documented limitations visible (older scoreboard days omit period scores, records, odds and broadcasts; no historical odds store is claimed by the research lab);
+- do not assume that the repository's MIT software licence grants rights to underlying ESPN or other sports data;
+- use only in research/staging until upstream collection, storage, historical retention, commercial model and betting-analytics rights are established.
+
+The Render deployment is confirmed live, but the service's MCP tools are not yet wired into the Match-Factor ingestion pipeline. No automatic import into verified history is claimed here.
+
+### 7.2 Tavily discovery run — candidates only
+
+On 2026-12-06, the AI HUB Render service passed a live Tavily API smoke test and completed a new one-shot discovery batch. The append-only candidate ledger increased from 38 to 47 rows (30 to 37 distinct domains): 9 new candidate URLs were stored across 6 of 8 directions (NHL, NBA, KHL, tennis, volleyball and MLB). This batch returned no stored candidates for major football or American football.
+
+The returned set includes low-confidence or unsuitable leads (for example a YouTube video, Grokipedia summary and generic tool page). These are discovery leads only: they are not accepted sports data, not rights-cleared, not independently QC-verified and not eligible for model features, backtests or predictions. Tavily is a discovery/search layer, not a sports-data owner.
+
+### 7.3 OpenLigaDB import status
+
+The OpenLigaDB API is publicly accessible without an API key and its retrieved database is licensed under ODbL 1.0, including commercial use subject to attribution and share-alike requirements for publicly distributed modified databases. Its own documentation says records are community-entered, not editorially reviewed, and coverage varies by competition/season; it has no immutable historical snapshots. The service asks clients to poll its last-change endpoint, cache results and respect its fair-use limits.
+
+The Production staging table `mfq.openligadb_match_staging` currently contains **0 rows**. The source is registered but has not yet been imported. Treat it as a result-history candidate/control only for competitions and seasons whose coverage has been sampled; do not infer lineup, injury, odds or other point-in-time features from it.
+
 Next steps, in order:
-1. Complete provider qualification for one sport/competition at a time, beginning with fields that can actually be licensed and time-stamped.
-2. Approve one Primary and one Control only after rights and lineage evidence are reviewed.
-3. Build a small, reproducible pilot and measure missingness, coverage, discrepancy and correction lag.
-4. Only then enable that source pair in a non-production ingestion environment.
-5. Connect a sport-specific model only when its required inputs and point-in-time history are available; calibrate chronologically before paper trading.
+1. Build a non-production adapter for the deployed sports-leader MCP service and retrieve a bounded sample (one league/season per supported sport) with full source lineage and timestamps.
+2. Qualify underlying data rights and historical as-of coverage before persisting any of those records as model inputs.
+3. Complete provider qualification for one sport/competition at a time, beginning with fields that can actually be licensed and time-stamped.
+4. Approve one Primary and one Control only after rights and lineage evidence are reviewed.
+5. Build a small, reproducible pilot and measure missingness, coverage, discrepancy and correction lag.
+6. Only then enable that source pair in a non-production ingestion environment.
+7. Connect a sport-specific model only when its required inputs and point-in-time history are available; calibrate chronologically before paper trading.
 
 ## 8. Supersession
 
