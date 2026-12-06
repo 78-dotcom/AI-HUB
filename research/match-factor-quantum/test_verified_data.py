@@ -245,20 +245,23 @@ class VerifiedDataTests(unittest.TestCase):
     def test_bulk_participant_history_rpc_rejects_missing_or_duplicate_field_evidence(self):
         row = valid_bulk_participant_history_row()
         row["field_values"].pop("/stats/pace")
+        duplicate_evidence_row = valid_bulk_participant_history_row()
+        duplicate_evidence_row["field_lineage"].append(dict(duplicate_evidence_row["field_lineage"][0]))
         paths = [
             "/result", "/score", "/opponent_name",
             "/stats/pace", "/stats/possessions", "/stats/offensive_rating",
             "/stats/defensive_rating", "/stats/turnover_rate", "/stats/rebound_rate",
         ]
-        with patch.object(verified_data.urllib.request, "urlopen", return_value=Response([row])), patch.dict(
-            os.environ,
-            {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "test-key"},
-        ):
-            with self.assertRaises(verified_data.VerifiedDataError):
-                verified_data.load_verified_participant_history_rows(
-                    "NBA", "2026-12-02", ["NBA:TEAM:Alpha"], paths,
-                    "2026-12-04T10:00:00Z", limit_per_entity=20,
-                )
+        for invalid_row in (row, duplicate_evidence_row):
+            with patch.object(verified_data.urllib.request, "urlopen", return_value=Response([invalid_row])), patch.dict(
+                os.environ,
+                {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "test-key"},
+            ):
+                with self.assertRaises(verified_data.VerifiedDataError):
+                    verified_data.load_verified_participant_history_rows(
+                        "NBA", "2026-12-02", ["NBA:TEAM:Alpha"], paths,
+                        "2026-12-04T10:00:00Z", limit_per_entity=20,
+                    )
 
     def test_participant_field_lineage_uses_exact_paths_and_server_rpc(self):
         seen = {}
