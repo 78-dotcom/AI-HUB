@@ -45,7 +45,7 @@ INSERT INTO mfq.source_role_assignment_closures (
 ),(
  '41000000-0000-0000-0000-000000000004',
  '11000000-0000-0000-0000-000000000004',
- '2026-01-10 11:00:00+00','event closure recorded after cutoff','2026-02-02 00:00:00+00'
+ '2026-01-10 09:00:00+00','event closure recorded after cutoff','2026-02-02 00:00:00+00'
 );
 
 SELECT extensions.is(
