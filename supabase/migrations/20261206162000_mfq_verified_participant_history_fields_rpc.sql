@@ -97,9 +97,9 @@ BEGIN
        AND count(DISTINCT e.field_path) = cardinality(p_field_paths)
   ),
   unambiguous_events AS (
-    SELECT canonical_entity_key, canonical_event_key
+    SELECT eligible.canonical_entity_key, eligible.canonical_event_key
     FROM eligible
-    GROUP BY canonical_entity_key, canonical_event_key
+    GROUP BY eligible.canonical_entity_key, eligible.canonical_event_key
     HAVING count(*) = 1
   ),
   ranked AS (
@@ -109,7 +109,9 @@ BEGIN
         ORDER BY eligible.match_date DESC, eligible.match_id DESC, eligible.history_id DESC
       ) AS participant_rank
     FROM eligible
-    JOIN unambiguous_events USING (canonical_entity_key, canonical_event_key)
+    JOIN unambiguous_events
+      ON unambiguous_events.canonical_entity_key = eligible.canonical_entity_key
+     AND unambiguous_events.canonical_event_key = eligible.canonical_event_key
   ),
   selected AS (
     SELECT * FROM ranked
