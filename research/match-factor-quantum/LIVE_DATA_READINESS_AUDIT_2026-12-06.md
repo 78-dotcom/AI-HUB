@@ -32,7 +32,7 @@ Project: `qklegntwetagsgdctrlr` (EU West, PostgreSQL 17).
 | NBA | 9,679 | 1,153 | 2 |
 | NCAA_FOOTBALL | 689 | 564 | 2 |
 | NFL | 1,501 | 751 | 2 |
-| NHL | 11,236 | 1,340 | 4 |
+| NHL | 11,236 | 881 | 4 |
 | TENNIS | 10 | 5 | 1 |
 | VOLLEYBALL | 52 | 25 | 1 |
 | **Total** | **32,778** | — | — |
