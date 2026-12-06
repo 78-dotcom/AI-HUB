@@ -4,7 +4,7 @@
 
 ### Evidence model
 - Added `single_source` to the allowed confidence values in `mfq.research_observations`.
-- This supports the dependency-tolerant source policy: one suitable source can be recorded without pretending it is independently corroborated.
+- Dependency-tolerant source policy is in effect: one suitable source can be recorded; source-family/upstream dependencies are preserved rather than mislabelled as independent.
 - Existing RLS and access policies were not changed.
 
 ### Daily schedule snapshot — 2026-12-07
@@ -25,7 +25,7 @@ These are calendar observations, not betting picks, settled results or a claim t
 
 ### Source-stack reviews
 Added one source-stack metadata observation for each of the eight fixed directions:
-1. NHL — Hockey Summary Project historical archive, 1917-18 to 2008-09; required prominent attribution.
+1. NHL — Hockey Summary Project historical archive, 1917-18 to 2008-09; required attribution.
 2. NBA — BoxScore Lab candidate; upstream provenance and rights still require review; NBA.com-origin statistics remain restricted for gambling/commercial modelling absent express consent.
 3. KHL — IceStat as a dependent KHL.ru-derived context source; same KHL source family.
 4. Major football — WFD historical results candidate, CC BY 4.0, local file validation pending.
@@ -40,19 +40,29 @@ The deployed service was inspected without changing or redeploying it:
 - Render service: `match-factor-sports-data`, free plan, Frankfurt.
 - Endpoint: `https://match-factor-sports-data.onrender.com/mcp`.
 - Repository: `https://github.com/WalrusQuant/sports-leader-mcp`.
-- README documents 54 tools and 30 verified leagues across 11 sports.
-- Historical Parquet exports cover MLB, NBA, NFL, NHL, NCAA football and men's college basketball from 2021 onward. The live catalogue also includes soccer and tennis.
+- Current README documents **43 tools**, 4 resources, 7 resource templates, 5 prompts and 30 verified leagues across 11 sports. The earlier count of 54 was incorrect and has been corrected.
+- Historical exports cover MLB, NBA, NFL, NHL, NCAA football and men's college basketball from 2021 onward. The live catalogue also includes soccer and tennis.
 - It does not cover KHL or volleyball. Historical exports do not include soccer or tennis.
-- The server's live and historical data are ESPN-derived. The wrapper/repository MIT licence is a code licence, not a licence for upstream ESPN data. Record this as one ESPN source family.
-- A private ChatGPT plugin package named `Match-Factor Sports Data` (version 0.1.0) was created with the verified Streamable HTTP endpoint and a workflow skill. It is awaiting the user's connection action; its 54 MCP tools are not yet exposed in this chat.
-- Render request logs for `/mcp` returned no calls during this inspection. Therefore no data is claimed to have been fetched from the hosted MCP.
-- Initial Render build logs reported 10 npm audit vulnerabilities (4 moderate, 4 high, 2 critical). No `npm audit fix`, configuration change, deploy or restart was performed.
+- The server's live and historical data are chiefly ESPN-derived. The wrapper/repository MIT licence is a code licence, not a licence for upstream ESPN data.
+- The sportsleader-data README expressly states that no additional data licence is granted and underlying source terms remain applicable.
+- Disney Terms of Use §2 restrict automated extraction, dataset/database compilation, AI tool/model development/testing/validation and commercial/business use absent express permission. Because Match-Factor is a betting-model/commercial project, ESPN-origin data is blocked for ingestion/use until the relevant written permission is obtained.
+- A private ChatGPT plugin package named `Match-Factor Sports Data` (version 0.1.0) exists as a technical artifact. Connection state is not confirmed. No MCP calls were made; do not connect/use it for Match-Factor collection pending rights clearance.
+- Render request logs for `/mcp` returned no calls during this inspection. No data is claimed to have been fetched from the hosted MCP.
+- Initial Render build logs reported 10 npm audit vulnerabilities (4 moderate, 4 high, 2 critical). No dependency remediation, configuration change, deploy or restart was performed.
 
-The Sportsleader source records in `mfq.research_sources` now explicitly identify ESPN as the upstream family. The MCP record covers the live in-scope directions (NHL, NBA, major football, tennis, American football, MLB); the historical-release record remains limited to its documented export scope.
+## New pinned NFL release
 
-## Current database counts (after this capture)
+- Source: nflverse/nflverse-data, release tag `schedules`.
+- Asset: `games.csv`, 2,193,433 bytes.
+- SHA-256: `509fa922cbc879922b7e443c31eba50ff66b07c640d2010ca96d12190d60e262`.
+- Asset updated: 2026-12-06T21:26:50Z.
+- Release URL: `https://github.com/nflverse/nflverse-data/releases/tag/schedules`.
+- nflverse states that most datasets (excluding FTN) are CC BY 4.0 for commercial and noncommercial use with attribution; FTN data is CC BY-SA 4.0 and excluded unless share-alike obligations are accepted.
+- Release metadata is pinned in `mfq.research_observations`. File has not been downloaded or ingested yet. NCAA FBS is not included in this schedule asset.
 
-| Direction | Source records | Enabled source records | Total observations | 2026-12-07 schedule events | Schedule coverage statuses | Source-stack reviews |
+## Current database counts (after the 2026-12-07 schedule capture)
+
+| Direction | Source records | Enabled source records | Total observations | Schedule events | Schedule coverage statuses | Source-stack reviews |
 |---|---:|---:|---:|---:|---:|---:|
 | NHL | 34 | 31 | 240 | 4 | 0 | 1 |
 | NBA | 33 | 27 | 90 | 4 | 0 | 1 |
@@ -74,8 +84,8 @@ Observation totals include earlier research records, not just this schedule capt
 
 ## Next implementation sequence
 
-1. User connects the private Match-Factor Sports Data plugin; then verify the read-only scoreboard and `get_data_status` tools.
-2. Validate and pin the first small historical files from the clearly reusable datasets (nflverse exact CC BY 4.0 release; WFD v1.0.0; Retrosheet CSV/event files; HSP; Valuebetennis), preserving source hashes and attribution.
-3. Build a dry-run importer that maps each dataset into the existing observation/history tables with event IDs, dates, source IDs, hashes, timestamps and dependency metadata.
-4. Run dry-run checks and compare counts, duplicates, nulls, team/player ID mappings and date coverage before any larger import.
+1. Download and validate the pinned nflverse schedule CSV through a permitted file-transfer path; recompute SHA-256 and inspect schema, duplicates, date range and missing values.
+2. Pin WFD, Retrosheet, HSP and Valuebetennis exact versions/hashes; validate each before ingestion.
+3. Build a dry-run importer mapping event IDs, dates, scores, team/player identifiers, source IDs, hashes, timestamps and dependency metadata to the existing MFQ history tables.
+4. Keep ESPN/Sportsleader data blocked from model collection unless express rights are obtained.
 5. Keep all eight directions in the coverage matrix. Do not silently substitute CBB for volleyball or KHL.
