@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS mfq.participant_history_ingest_batches (
   batch_role text NOT NULL CHECK (batch_role IN ('primary', 'control')),
   sport text NOT NULL CHECK (sport = upper(sport)),
   competition text NOT NULL CHECK (length(btrim(competition)) > 0),
+  canonical_event_key text NOT NULL CHECK (length(btrim(canonical_event_key)) > 0),
+  canonical_entity_key text NOT NULL CHECK (length(btrim(canonical_entity_key)) > 0),
+  source_participant_id text NOT NULL CHECK (length(btrim(source_participant_id)) > 0),
   field_group text NOT NULL CHECK (length(btrim(field_group)) > 0),
   source_id uuid NOT NULL REFERENCES mfq.research_sources(source_id) ON DELETE RESTRICT,
   upstream_owner_id uuid NOT NULL REFERENCES mfq.source_owner_registry(upstream_owner_id) ON DELETE RESTRICT,
@@ -100,7 +103,9 @@ BEGIN
   WHERE history_id = NEW.history_id;
   IF NOT FOUND
      OR v_history.sport <> NEW.sport
-     OR v_history.competition <> NEW.competition THEN
+     OR v_history.competition <> NEW.competition
+     OR v_history.canonical_event_key IS DISTINCT FROM NEW.canonical_event_key
+     OR v_history.canonical_entity_key IS DISTINCT FROM NEW.canonical_entity_key THEN
     RAISE EXCEPTION 'participant batch does not match the canonical history record'
       USING ERRCODE = '23514';
   END IF;
