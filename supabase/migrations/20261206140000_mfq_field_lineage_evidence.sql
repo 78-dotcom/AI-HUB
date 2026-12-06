@@ -117,7 +117,7 @@ DECLARE
 BEGIN
   IF NEW.record_kind = 'participant_history' THEN
     SELECT h.source_id, h.sport, h.competition,
-           h.match_date::timestamp AT TIME ZONE 'UTC', h.stats,
+           h.match_date::timestamp AT TIME ZONE 'UTC', jsonb_build_object('stats', h.stats),
            h.collected_at_utc
       INTO v_primary_source_id, v_sport, v_competition,
            v_effective_at, v_primary_document, NEW.observed_at_utc
@@ -129,7 +129,7 @@ BEGIN
         USING ERRCODE = '23503';
     END IF;
 
-    SELECT h.source_id, h.stats
+    SELECT h.source_id, jsonb_build_object('stats', h.stats)
       INTO v_control_source_id, v_control_document
     FROM mfq.entity_match_history h
     JOIN mfq.entity_match_history p
@@ -148,7 +148,7 @@ BEGIN
         USING ERRCODE = '23514';
     END IF;
   ELSE
-    SELECT o.source_id, o.sport, o.competition, o.observed_at_utc, o.fact_value,
+    SELECT o.source_id, o.sport, o.competition, o.observed_at_utc, jsonb_build_object('fact_value', o.fact_value),
            o.observed_at_utc
       INTO v_primary_source_id, v_sport, v_competition,
            v_effective_at, v_primary_document, NEW.observed_at_utc
@@ -160,7 +160,7 @@ BEGIN
         USING ERRCODE = '23503';
     END IF;
 
-    SELECT o.source_id, o.fact_value
+    SELECT o.source_id, jsonb_build_object('fact_value', o.fact_value)
       INTO v_control_source_id, v_control_document
     FROM mfq.research_observations o
     JOIN mfq.research_observations p
