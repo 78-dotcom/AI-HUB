@@ -13,6 +13,7 @@ import json
 import re
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -111,8 +112,9 @@ def _jsonb_equal(left: Any, right: Any) -> bool:
     """Compare JSON values with PostgreSQL JSONB-like numeric and type semantics."""
     if isinstance(left, bool) or isinstance(right, bool):
         return type(left) is type(right) and left == right
-    if isinstance(left, (int, float)) and isinstance(right, (int, float)):
-        return left == right
+    numeric_types = (int, float, Decimal)
+    if isinstance(left, numeric_types) and isinstance(right, numeric_types):
+        return Decimal(str(left)) == Decimal(str(right))
     if type(left) is not type(right):
         return False
     if isinstance(left, dict):
@@ -128,7 +130,13 @@ def _decode_payload(raw: bytes, label: str) -> Any:
     if len(raw) > MAX_PAYLOAD_BYTES:
         raise ParticipantIngestPreflightError(f"{label} payload exceeds the 10 MiB preflight limit.")
     try:
-        value = json.loads(raw.decode("utf-8"))
+        value = json.loads(
+            raw.decode("utf-8"),
+            parse_float=Decimal,
+            parse_constant=lambda constant: (_ for _ in ()).throw(
+                ParticipantIngestPreflightError(f"Non-standard JSON numeric constant {constant} is not allowed.")
+            ),
+        )
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ParticipantIngestPreflightError(f"{label} payload must be valid UTF-8 JSON.") from exc
     if not isinstance(value, dict):
@@ -196,6 +204,8 @@ def preflight_participant_history_pair(
             raise ParticipantIngestPreflightError(f"{role}.rights_review_id must be a positive integer.")
         if not normalized[role]["source_event_id"] or not normalized[role]["source_participant_id"]:
             raise ParticipantIngestPreflightError(f"{role} source event and participant IDs are required.")
+        if normalized[role]["source_updated_at_utc"] < normalized[role]["source_published_at_utc"]:
+            raise ParticipantIngestPreflightError(f"{role} update timestamp precedes its publication timestamp.")
         if normalized[role]["source_published_at_utc"] > as_of or normalized[role]["source_updated_at_utc"] > as_of:
             raise ParticipantIngestPreflightError(f"{role} publisher timestamps are later than the as-of cutoff.")
         if not isinstance(normalized[role]["field_pointers"], dict):
@@ -214,8 +224,10 @@ def preflight_participant_history_pair(
 
     checked_fields: list[dict[str, Any]] = []
     for field_path in field_paths:
-        primary_pointer = str(normalized["primary"]["field_pointers"].get(field_path) or field_path)
-        control_pointer = str(normalized["control"]["field_pointers"].get(field_path) or field_path)
+        primary_pointer = normalized["primary"]["field_pointers"].get(field_path, field_path)
+        control_pointer = normalized["control"]["field_pointers"].get(field_path, field_path)
+        if not isinstance(primary_pointer, str) or not isinstance(control_pointer, str):
+            raise ParticipantIngestPreflightError(f"Payload pointers for {field_path} must be strings.")
         primary_value = _resolve_pointer(primary_doc, primary_pointer)
         control_value = _resolve_pointer(control_doc, control_pointer)
         if not _jsonb_equal(primary_value, control_value):
