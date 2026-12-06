@@ -69,7 +69,7 @@ class FieldProvenanceTests(unittest.TestCase):
         self.assertEqual(set(result), {"/fact_value/0/x~1y", "/fact_value/0/tilde~0key"})
 
     def test_qc_for_one_metric_does_not_validate_another_metric(self):
-        values = {"stats": {"shots_for": 31, "goalie_save_pct": 0.925}}
+        values = {"fact_value": {"shots_for": 31, "goalie_save_pct": 0.925}}
         with self.assertRaises(adapter.FieldProvenanceError):
             self.validate(values, [valid_record(31)], paths=["/fact_value/shots_for", "/fact_value/goalie_save_pct"])
 
@@ -121,6 +121,7 @@ class FieldProvenanceTests(unittest.TestCase):
             {"qc_checked_at_utc": "2026-12-06T12:00:01Z"},
             {"observed_at_utc": "2026-12-06T12:00:01Z"},
             {"ingested_at_utc": "2026-12-06T12:00:01Z"},
+            {"as_of_utc": "2026-12-06T12:00:01Z"},
         ):
             with self.subTest(changes=changes), self.assertRaises(adapter.FieldProvenanceError):
                 self.validate({"/fact_value/shots_for": 31}, [valid_record(31, **changes)])
@@ -145,8 +146,8 @@ class FieldProvenanceTests(unittest.TestCase):
             self.validate({"fact_value.shots_for": 31}, [valid_record(31)])
         with self.assertRaises(adapter.FieldProvenanceError):
             self.validate({"fact_value": {"shots_for": 31}}, [
-                valid_record(31, field_path="/stats/bad~2escape")
-            ], paths=["/stats/bad~2escape"])
+                valid_record(31, field_path="/fact_value/bad~2escape")
+            ], paths=["/fact_value/bad~2escape"])
 
     def test_source_publication_after_cutoff_fails(self):
         with self.assertRaises(adapter.FieldProvenanceError):
