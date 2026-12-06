@@ -302,12 +302,24 @@ BEGIN
       AND r.source_id = v_primary_source_id
       AND r.review_status = 'approved'
       AND r.permitted_use_scopes @> ARRAY['collection','storage','model_training','prediction_generation']::text[]
+      AND NOT EXISTS (
+        SELECT 1 FROM mfq.source_rights_reviews newer
+        WHERE newer.source_id = v_primary_source_id
+          AND newer.review_id > v_primary_assignment.rights_review_id
+          AND newer.created_at_utc <= NEW.as_of_utc
+      )
   ) OR NOT EXISTS (
     SELECT 1 FROM mfq.source_rights_reviews r
     WHERE r.review_id = v_control_assignment.rights_review_id
       AND r.source_id = v_control_source_id
       AND r.review_status = 'approved'
       AND r.permitted_use_scopes @> ARRAY['collection','quality_validation']::text[]
+      AND NOT EXISTS (
+        SELECT 1 FROM mfq.source_rights_reviews newer
+        WHERE newer.source_id = v_control_source_id
+          AND newer.review_id > v_control_assignment.rights_review_id
+          AND newer.created_at_utc <= NEW.as_of_utc
+      )
   ) THEN
     RAISE EXCEPTION 'Primary/Control rights do not authorize their respective field-evidence uses'
       USING ERRCODE = '42501';
