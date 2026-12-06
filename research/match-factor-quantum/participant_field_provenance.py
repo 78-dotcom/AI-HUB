@@ -84,7 +84,7 @@ def validate_participant_field_lineage(
 
     required = {
         "evidence_id", "record_kind", "record_id", "field_path", "field_group",
-        "primary_batch_id", "control_batch_id", "primary_assignment_id",
+        "primary_payload_pointer", "control_payload_pointer",\n        "primary_batch_id", "control_batch_id", "primary_assignment_id",
         "control_assignment_id", "primary_source_id", "primary_upstream_owner_id",
         "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
         "control_rights_approved", "primary_source_url", "control_source_url",
@@ -123,7 +123,7 @@ def validate_participant_field_lineage(
         if row["primary_rights_approved"] is not True or row["control_rights_approved"] is not True:
             raise ParticipantFieldProvenanceError(f"{path} Primary or Control rights are not approved.")
         for key in (
-            "evidence_id", "field_group", "primary_batch_id", "control_batch_id",
+            "evidence_id", "field_group", "primary_payload_pointer", "control_payload_pointer",\n            "primary_batch_id", "control_batch_id",
             "primary_assignment_id", "control_assignment_id", "qc_audit_id",
             "primary_source_event_id", "control_source_event_id", "qc_policy_version",
         ):
