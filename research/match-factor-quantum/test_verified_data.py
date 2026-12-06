@@ -36,6 +36,42 @@ def valid_row(**changes):
     return row
 
 
+def valid_field_row(**changes):
+    row = {
+        "lineage_id": "10000000-0000-0000-0000-000000000001",
+        "record_kind": "event_fact",
+        "record_id": "20000000-0000-0000-0000-000000000001",
+        "field_path": "/fact_value/injury_status",
+        "field_group": "event_facts",
+        "primary_assignment_id": "30000000-0000-0000-0000-000000000001",
+        "control_assignment_id": "30000000-0000-0000-0000-000000000002",
+        "primary_source_id": "40000000-0000-0000-0000-000000000001",
+        "primary_upstream_owner_id": "50000000-0000-0000-0000-000000000001",
+        "primary_rights_approved": True,
+        "control_source_id": "40000000-0000-0000-0000-000000000002",
+        "control_upstream_owner_id": "50000000-0000-0000-0000-000000000002",
+        "control_rights_approved": True,
+        "qc_audit_id": "60000000-0000-0000-0000-000000000001",
+        "qc_status": "pass",
+        "qc_checked_at_utc": "2026-12-06T10:00:00Z",
+        "qc_expires_at_utc": "2026-12-07T10:00:00Z",
+        "qc_policy_version": "injury-v1",
+        "qc_threshold_policy": {"min_sample_size": 20, "max_discrepancy_rate": 0.05},
+        "qc_sample_size": 20,
+        "qc_match_count": 20,
+        "qc_discrepancy_count": 0,
+        "qc_unresolved_material_discrepancies": 0,
+        "observed_at_utc": "2026-12-06T09:00:00Z",
+        "ingested_at_utc": "2026-12-06T09:05:00Z",
+        "as_of_utc": "2026-12-06T10:00:00Z",
+        "field_value": "available",
+        "value_sha256": "a" * 64,
+        "canonicalization_version": "postgres-jsonb-text-v1",
+    }
+    row.update(changes)
+    return row
+
+
 class Response:
     def __init__(self, value):
         self.value = value
@@ -60,6 +96,25 @@ class VerifiedDataTests(unittest.TestCase):
         self.assertEqual(verified_data.PARTICIPANT_RPC, "mfq_verified_history")
         self.assertEqual(verified_data.SCORE_RPC, "mfq_verified_score_history")
         self.assertNotEqual(verified_data.PARTICIPANT_RPC, verified_data.SCORE_RPC)
+
+    def test_field_lineage_rpc_returns_only_validated_event_fact_fields(self):
+        seen = {}
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return Response([valid_field_row()])
+        with patch.object(verified_data.urllib.request, "urlopen", fake_open):
+            rows = verified_data.load_verified_field_lineage(
+                "NBA",
+                "20000000-0000-0000-0000-000000000001",
+                {"injury_status": "available"},
+                ["/fact_value/injury_status"],
+                "2026-12-06T10:30:00Z",
+            )
+        self.assertIn("/rpc/mfq_verified_field_lineage", seen["url"])
+        self.assertEqual(seen["body"]["p_record_kind"], "event_fact")
+        self.assertEqual(seen["body"]["p_sport"], "NBA")
+        self.assertEqual(list(rows), ["/fact_value/injury_status"])
 
     def test_participant_history_is_blocked_until_field_owner_lineage_exists(self):
         with patch.object(verified_data.urllib.request, "urlopen") as request:
