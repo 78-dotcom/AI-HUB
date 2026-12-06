@@ -2,7 +2,7 @@
 
 ## Database reality check
 
-The live Supabase query now finds **5,451 historical_match_result observations**: 620 football and 4,831 volleyball. Volleyball rows are all NCAA Division I women's indoor matches from the 2019 season. No historical match-result observations are yet stored for NHL, NBA, KHL, tennis, American football (NFL/NCAA) or MLB.
+The live Supabase query now finds **5,466 historical_match_result observations**: 620 football and 4,846 volleyball. Volleyball rows are all NCAA Division I women's indoor matches from the 2019 season. No historical match-result observations are yet stored for NHL, NBA, KHL, tennis, American football (NFL/NCAA) or MLB.
 
 The existing 620 football rows remain:
 - Football Charts CSL 2025: 240.
