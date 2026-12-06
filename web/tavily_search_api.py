@@ -18,30 +18,40 @@ DISCOVERY_DIRECTIONS = (
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
     "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
 )
+DISCOVERY_QUERY_VERSION = "open-license-and-rights-v2"
+
 DISCOVERY_QUERIES: dict[str, tuple[str, str]] = {
     "NHL": (
-        "NHL", "NHL historical game results boxscores play by play statistics archive official"
+        "NHL",
+        "NHL.com official statistics terms of use plus open-license hockey historical game logs, box scores and play-by-play datasets with commercial reuse rights",
     ),
     "NBA": (
-        "NBA", "NBA.com historical game logs box scores play by play statistics archive"
+        "NBA",
+        "NBA.com official stats archive terms plus open-license basketball historical game logs and box-score datasets CC0 CC-BY commercial reuse",
     ),
     "KHL": (
-        "KHL", "KHL historical game results boxscores player team statistics archive"
+        "KHL",
+        "KHL.ru official statistics terms plus independently maintained open-license KHL historical game results and player team statistics",
     ),
     "FOOTBALL": (
-        "FOOTBALL", "major football soccer leagues historical match results lineups team player statistics archive"
+        "FOOTBALL",
+        "OpenFootball CC0 OpenLigaDB ODbL and other open-license major football league historical fixtures results match statistics commercial reuse",
     ),
     "TENNIS": (
-        "TENNIS", "ATP WTA ITF Challenger historical tennis match results player statistics match archive"
+        "TENNIS",
+        "ATP WTA ITF official statistics terms plus open-license tennis match results and player statistics datasets CC-BY commercial reuse",
     ),
     "AMERICAN_FOOTBALL": (
-        "NFL_NCAA", "NFL and NCAA college football historical gamebooks results play by play statistics archive"
+        "NFL_NCAA",
+        "nflverse CC-BY 4.0 NFL play-by-play player game statistics and open-license NCAA college football historical datasets commercial reuse",
     ),
     "VOLLEYBALL": (
-        "VOLLEYBALL", "volleyball historical match results box scores player statistics archive"
+        "VOLLEYBALL",
+        "FIVB Volleyball World NCAA official statistics terms plus open-license volleyball historical match results and player statistics datasets",
     ),
     "MLB": (
-        "MLB", "MLB historical box scores game logs play by play Retrosheet archive statistics"
+        "MLB",
+        "Retrosheet commercial-use data license attribution MLB historical game logs box scores play-by-play CSV plus independent open-license baseball datasets",
     ),
 }
 
@@ -268,7 +278,9 @@ async def run_match_factor_discovery(
 
         outcomes = await asyncio.gather(*(run_direction(direction) for direction in selected))
     return {
-        "provider": "Tavily", "mode": "discovery_only", "directions_requested": len(selected),
+        "provider": "Tavily", "mode": "discovery_only",
+        "query_version": DISCOVERY_QUERY_VERSION,
+        "directions_requested": len(selected),
         "directions": list(outcomes),
         "totals": {
             "found": sum(item["found"] for item in outcomes),
