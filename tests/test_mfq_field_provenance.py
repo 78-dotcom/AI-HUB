@@ -127,7 +127,7 @@ class FieldProvenanceTests(unittest.TestCase):
         with self.assertRaises(adapter.FieldProvenanceError):
             self.validate({"stats": {"shots_for": 31}}, [
                 valid_record(31, field_path="/stats/bad~2escape")
-            ])
+            ], paths=["/stats/bad~2escape"])
 
     def test_source_publication_after_cutoff_fails(self):
         with self.assertRaises(adapter.FieldProvenanceError):
