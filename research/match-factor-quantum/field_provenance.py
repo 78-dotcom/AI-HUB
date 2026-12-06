@@ -1,0 +1,154 @@
+"""Fail-closed validation for field-level provenance supplied by verified readers.
+
+This is an application contract, not a substitute for database-side foreign-key,
+rights, assignment, append-only, or checksum enforcement. It intentionally
+rejects legacy parent-row provenance without explicit per-field lineage.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from typing import Any, Iterable
+
+
+class FieldProvenanceError(ValueError):
+    """Raised when a requested feature lacks complete field-level provenance."""
+
+
+def _utc(value: Any, field: str) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise FieldProvenanceError(f"{field} is required.")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise FieldProvenanceError(f"{field} must be ISO-8601.") from exc
+    if parsed.tzinfo is None:
+        raise FieldProvenanceError(f"{field} must include a timezone.")
+    return parsed.astimezone(timezone.utc)
+
+
+def canonical_value_sha256(value: Any) -> str:
+    """Hash a deterministic JSON representation of a feature value."""
+    try:
+        payload = json.dumps(
+            value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise FieldProvenanceError("Feature value is not canonical JSON.") from exc
+    return hashlib.sha256(payload).hexdigest()
+
+
+def validate_feature_lineage(
+    feature_values: dict[str, Any],
+    lineage_records: Iterable[dict[str, Any]],
+    *,
+    required_paths: Iterable[str],
+    as_of_utc: str,
+) -> dict[str, dict[str, Any]]:
+    """Return one valid Primary lineage record per requested feature JSON path.
+
+    A QC pass is scoped to the exact field_group and must already exist and be
+    unexpired at as_of_utc. Control is validation evidence only, never a feature.
+    """
+    if not isinstance(feature_values, dict):
+        raise FieldProvenanceError("feature_values must be an object.")
+    cutoff = _utc(as_of_utc, "as_of_utc")
+    paths = list(dict.fromkeys(str(path).strip() for path in required_paths))
+    if not paths or any(not path.startswith("/") for path in paths):
+        raise FieldProvenanceError("At least one canonical JSON Pointer path is required.")
+
+    by_path: dict[str, list[dict[str, Any]]] = {}
+    for record in lineage_records:
+        if not isinstance(record, dict):
+            raise FieldProvenanceError("Every lineage record must be an object.")
+        path = str(record.get("field_path") or "").strip()
+        by_path.setdefault(path, []).append(record)
+
+    result: dict[str, dict[str, Any]] = {}
+    required = {
+        "field_group", "metric_key", "primary_source_id", "primary_upstream_owner_id",
+        "primary_rights_approved", "control_source_id", "control_upstream_owner_id",
+        "control_rights_approved", "qc_audit_id", "qc_status", "qc_checked_at_utc",
+        "qc_expires_at_utc", "qc_policy_version", "qc_threshold_policy",
+        "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
+        "qc_unresolved_material_discrepancies", "observed_at_utc", "ingested_at_utc",
+        "value_sha256", "ingest_batch_id", "lineage_id",
+    }
+
+    for path in paths:
+        if path not in feature_values:
+            raise FieldProvenanceError(f"Required feature value is missing: {path}")
+        candidates = by_path.get(path, [])
+        if len(candidates) != 1:
+            raise FieldProvenanceError(
+                f"{path} requires exactly one resolved Primary lineage record; found {len(candidates)}."
+            )
+        row = candidates[0]
+        missing = required - set(row)
+        if missing:
+            raise FieldProvenanceError(f"{path} lineage is incomplete: {sorted(missing)}")
+
+        for key in ("lineage_id", "ingest_batch_id", "field_group", "metric_key",
+                    "primary_source_id", "primary_upstream_owner_id",
+                    "control_source_id", "control_upstream_owner_id", "qc_audit_id",
+                    "qc_policy_version"):
+            if not str(row.get(key) or "").strip():
+                raise FieldProvenanceError(f"{path} has an empty {key}.")
+
+        if row["primary_source_id"] == row["control_source_id"]:
+            raise FieldProvenanceError(f"{path} cannot use the Primary as its own Control.")
+        if row["primary_upstream_owner_id"] == row["control_upstream_owner_id"]:
+            raise FieldProvenanceError(f"{path} Primary and Control share an upstream owner.")
+        if row["primary_rights_approved"] is not True:
+            raise FieldProvenanceError(f"{path} Primary rights are not approved.")
+        if row["control_rights_approved"] is not True:
+            raise FieldProvenanceError(f"{path} Control rights are not approved for QC.")
+
+        policy = row["qc_threshold_policy"]
+        if not isinstance(policy, dict):
+            raise FieldProvenanceError(f"{path} QC threshold policy must be an object.")
+        minimum = policy.get("min_sample_size")
+        maximum_rate = policy.get("max_discrepancy_rate")
+        if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum <= 0:
+            raise FieldProvenanceError(f"{path} QC minimum sample size is invalid.")
+        if isinstance(maximum_rate, bool) or not isinstance(maximum_rate, (int, float)):
+            raise FieldProvenanceError(f"{path} QC maximum discrepancy rate is invalid.")
+        if not 0 <= float(maximum_rate) <= 1:
+            raise FieldProvenanceError(f"{path} QC maximum discrepancy rate is outside [0, 1].")
+
+        sample = row["qc_sample_size"]
+        matched = row["qc_match_count"]
+        discrepancies = row["qc_discrepancy_count"]
+        unresolved = row["qc_unresolved_material_discrepancies"]
+        counts = (sample, matched, discrepancies, unresolved)
+        if any(isinstance(v, bool) or not isinstance(v, int) for v in counts):
+            raise FieldProvenanceError(f"{path} QC counts must be integers.")
+        if sample < minimum or sample <= 0 or matched < 0 or discrepancies < 0 or unresolved != 0:
+            raise FieldProvenanceError(f"{path} QC sample is incomplete or has unresolved discrepancies.")
+        if matched + discrepancies != sample:
+            raise FieldProvenanceError(f"{path} QC denominator does not reconcile.")
+        if discrepancies / sample > float(maximum_rate):
+            raise FieldProvenanceError(f"{path} QC discrepancy rate exceeds its threshold.")
+        if str(row["qc_status"]).casefold() != "pass":
+            raise FieldProvenanceError(f"{path} latest QC status is not pass.")
+
+        checked = _utc(row["qc_checked_at_utc"], "qc_checked_at_utc")
+        expires = _utc(row["qc_expires_at_utc"], "qc_expires_at_utc")
+        observed = _utc(row["observed_at_utc"], "observed_at_utc")
+        ingested = _utc(row["ingested_at_utc"], "ingested_at_utc")
+        if checked > cutoff or expires <= cutoff:
+            raise FieldProvenanceError(f"{path} QC was not valid at prediction cutoff.")
+        if observed > cutoff or ingested > cutoff:
+            raise FieldProvenanceError(f"{path} lineage was not available at prediction cutoff.")
+        for optional_time in ("source_published_at_utc", "source_updated_at_utc"):
+            if row.get(optional_time) is not None and _utc(row[optional_time], optional_time) > cutoff:
+                raise FieldProvenanceError(f"{path} {optional_time} is after prediction cutoff.")
+
+        expected_hash = canonical_value_sha256(feature_values[path])
+        if str(row["value_sha256"]).lower() != expected_hash:
+            raise FieldProvenanceError(f"{path} feature value does not match its lineage hash.")
+        result[path] = dict(row)
+
+    return result
