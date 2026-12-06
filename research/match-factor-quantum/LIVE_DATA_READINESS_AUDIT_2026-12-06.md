@@ -41,6 +41,21 @@ After normalizing the current `sport_scope` tokens, the source registry has reco
 
 These are registry classifications, not rights approvals or verified independent providers. NBA.com Stats, NBA.com Game Recaps and the NBA Official Injury Report are all disabled in Production pending rights clearance. The enabled BoxScore Lab NBA CSV entry says its data is derived from NBA Stats and has no mapped upstream owner; do not count it as an independent Control.
 
+A second read-only grouping by mapped upstream owner shows the actual independent-owner gap:
+
+| Direction | Enabled mapped source records | Distinct enabled owners | Primary-tier owners | Secondary-tier owners |
+|---|---:|---:|---:|---:|
+| NHL | 2 | **1** | 1 | 0 |
+| NBA | **0** | **0** | 0 | 0 |
+| KHL | 2 | **1** | 1 | 0 |
+| Major football | 3 | 3 | 1 | 1 |
+| Tennis | 3 | 3 | 3 | 0 |
+| American football | 5 | 4 | 3 | 2 |
+| Volleyball | 2 | **1** | 1 | 0 |
+| MLB | 3 | 2 | 1 | 1 |
+
+NHL.com and NHL EDGE share one upstream owner; KHL.ru and KHL Webcaster share one owner; FIVB VIS and Volleyball World share one owner. These pairs are not independent Control sources. The registry currently has no mapped, enabled NBA source owner. Even where two or more owners exist, rights approval, exact field assignment and passing QC are still absent in Production.
+
 ### Raw participant-history distribution
 
 | Direction | Rows | Events (distinct match IDs) | Source records |
