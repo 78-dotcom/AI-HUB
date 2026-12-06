@@ -1,0 +1,35 @@
+name: Match-Factor database migration tests
+
+on:
+  push:
+    branches:
+      - mfq/event-time-assignment-read-gate
+  pull_request:
+    branches:
+      - mfq/primary-control-source-gate
+      - mfq/event-time-assignment-read-gate
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mfq-db-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Initialize isolated local Supabase stack
+        run: supabase init --force
+      - name: Start local database services
+        run: supabase start -x studio,edge-runtime,logflare,vector,analytics
+      - name: Replay the complete migration chain
+        run: supabase db reset
+      - name: Run database behavior tests
+        run: supabase test db
