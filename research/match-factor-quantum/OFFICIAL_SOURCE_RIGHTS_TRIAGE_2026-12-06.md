@@ -100,7 +100,7 @@ This is a source-screening record, not legal advice. A provider's current writte
 
 - Data repository and license: https://github.com/nflverse/nflverse-data
 - nflverse states that most datasets are licensed CC-BY 4.0; FTN-provided datasets are CC-BY-SA 4.0 and must be treated separately. Its licensing guidance says commercial use is permitted with attribution for CC-BY 4.0 data.
-- The CC license only covers rights the dataset publisher is authorized to grant. Dataset-by-dataset provenance and any underlying third-party restrictions still need review; do not assume the repository license clears every underlying source.
+- The `nflverse-data` release repository does not expose a single root data-license file; `nflreadpy` documents the dataset-level licensing split. Its functions draw from different upstreams, including NFL Next Gen Stats, ESPN, FTN Data, DynastyProcess and FFverse. The CC license only covers rights the dataset publisher is authorized to grant. Dataset-by-dataset provenance and any underlying third-party restrictions still need review; do not treat all nflverse fields as one upstream owner or assume the repository license clears every underlying source.
 - **Decision:** promising NFL historical Primary candidate for a controlled pilot after checking the exact release, attribution, source provenance and exclusions. Do not mix FTN data into a closed commercial model unless its share-alike obligations are satisfied. This does not cover NCAA football.
 
 ### BALLDONTLIE — multi-sport API candidate
