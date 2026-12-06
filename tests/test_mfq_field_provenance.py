@@ -50,10 +50,23 @@ class FieldProvenanceTests(unittest.TestCase):
         result = self.validate({"/stats/shots_for": value}, [valid_record(value)])
         self.assertEqual(list(result), ["/stats/shots_for"])
 
+    def test_resolves_nested_json_pointer(self):
+        value = 31
+        result = self.validate({"stats": {"shots_for": value}}, [valid_record(value)], paths=["/stats/shots_for"])
+        self.assertEqual(result["/stats/shots_for"]["metric_key"], "shots_for")
+
+    def test_resolves_array_indices_and_escaped_pointer_tokens(self):
+        value = {"x/y": 7, "tilde~key": 8}
+        values = {"stats": [{"x/y": 7, "tilde~key": 8}]}
+        first = valid_record(7, field_path="/stats/0/x~1y")
+        second = valid_record(8, field_path="/stats/0/tilde~0key", lineage_id="lineage-2")
+        result = self.validate(values, [first, second], paths=["/stats/0/x~1y", "/stats/0/tilde~0key"])
+        self.assertEqual(set(result), {"/stats/0/x~1y", "/stats/0/tilde~0key"})
+
     def test_qc_for_one_metric_does_not_validate_another_metric(self):
-        values = {"/stats/shots_for": 31, "/stats/goalie_save_pct": 0.925}
+        values = {"stats": {"shots_for": 31, "goalie_save_pct": 0.925}}
         with self.assertRaises(adapter.FieldProvenanceError):
-            self.validate(values, [valid_record(31)])
+            self.validate(values, [valid_record(31)], paths=["/stats/shots_for", "/stats/goalie_save_pct"])
 
     def test_missing_or_duplicate_lineage_fails_closed(self):
         with self.assertRaises(adapter.FieldProvenanceError):
@@ -111,12 +124,20 @@ class FieldProvenanceTests(unittest.TestCase):
             ])
         with self.assertRaises(adapter.FieldProvenanceError):
             self.validate({"stats.shots_for": 31}, [valid_record(31)])
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"stats": {"shots_for": 31}}, [
+                valid_record(31, field_path="/stats/bad~2escape")
+            ], paths=["/stats/bad~2escape"])
 
     def test_source_publication_after_cutoff_fails(self):
         with self.assertRaises(adapter.FieldProvenanceError):
             self.validate({"/stats/shots_for": 31}, [
                 valid_record(31, source_published_at_utc="2026-12-06T12:00:01Z")
             ])
+
+    def test_missing_nested_value_fails(self):
+        with self.assertRaises(adapter.FieldProvenanceError):
+            self.validate({"stats": {"shots_against": 12}}, [valid_record(31)], paths=["/stats/shots_for"])
 
 
 if __name__ == "__main__":
