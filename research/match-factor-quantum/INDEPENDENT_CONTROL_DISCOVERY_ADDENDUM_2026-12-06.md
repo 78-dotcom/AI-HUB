@@ -120,3 +120,44 @@ Additional references:
 - SportsDataverse NCAA MFB data producer and lineage: https://github.com/sportsdataverse/ncaa-mfb-football-data
 - Putting Up Numbers college-football data and provenance: https://puttingupnumbers.com/cfb/data/
 - CollegeFootballDigest source and rights notes: https://collegefootballdigest.com/data
+
+
+## Targeted follow-up: additional historical and cross-sport leads
+
+### NHL — NHLData CC0 package
+- CRAN package `NHLData` declares CC0 and describes season-level NHL game scores, with fields including date, home/away teams, goals for/against, goal difference, overtime and tie flags. Documentation shows season-specific datasets.
+- This is a new *historical score-table candidate*, but its package documentation does not identify the original record source, collection method, per-row provenance, correction history or whether all seasons are complete. CC0 on the package is not sufficient evidence that the author had authority to relicense underlying league-derived records.
+- It is not an independent Control until source lineage and rights are established. Do not treat it as an approved alternative to NHL-origin content.
+
+### Volleyball — broad historical match-score dataset
+- The 2024 Elsevier Data in Brief article documents a Mendeley dataset of match scores across 12 team sports, including volleyball, basketball and ice hockey.
+- The article states that rows were obtained by scraping Wikipedia pages and contain edition year, team names, scores and winner. This may be useful for exploratory historical coverage mapping, but it is not an independently observed scorekeeper source. Wikipedia-derived records introduce upstream attribution/share-alike and page-level provenance requirements; it also lacks the detailed set/rally/lineup fields needed by our model.
+- The separate Volleyball API claims match-level records since 2001 with set scores, duration, venue, attendance and referees, but its docs show the full archive endpoints are available on paid plans; only the narrow yesterday endpoint is available on every plan. This fails the strict zero-budget requirement for archive use. No download or API request was made.
+
+### Tennis — source registry is not a commercial grant
+- Open Tennis Data v3 publishes a per-source registry with source URL, terms URL, attribution, allowed uses, policy state, parser version, review date and checksum. Its own licence notice explicitly says the combined dataset is not represented as commercially reusable; Sackmann remains non-commercial, and WTA/TV automation is blocked without written permission.
+- This is a strong *provenance engineering reference*, not an eligible source. It reinforces the requirement to gate every row by the exact source's rights rather than applying one repository licence to mixed-source data.
+- The Live Tennis API point-by-point public sample includes a large match index and a separately timestamped live-observed subset, but the deposited dataset is CC BY-NC 4.0. Its provenance detail does not cure the non-commercial restriction.
+
+### Football — cross-checking is not automatically independent or cleared
+- BISys Sports describes a three-way match-result cross-check using OpenFootball, OpenLigaDB and Football-Data.org. This is a useful candidate discovery map, but Football-Data.org's source terms and exact row provenance must be qualified before use; OpenFootball and OpenLigaDB also need per-competition lineage analysis. Majority voting alone does not establish independence.
+- The same methodology page states that its NFL statistics use nflverse and its NBA/MLB categories do not establish independently licensed Control sources. Do not adopt another site's majority-vote result as a rights grant or independent-source proof.
+
+### MLB / NBA / NFL / NHL — cross-sport Parquet archive
+- Sportsleader publishes Parquet releases for games, team box scores, team game stats and rosters across MLB, NBA, NFL, NHL and NCAA football, with season coverage and SHA-256 manifest metadata.
+- Its source documentation says these releases are chiefly ESPN-derived, and the repository has no broad rights grant for ESPN/upstream league material. The archive is useful for understanding coverage, schema and reproducible file pinning only; it is not an independent Control and must not be ingested into the commercial model absent rights review.
+
+## Updated decision
+
+No newly discovered source qualifies as an independent, same-field, rights-cleared Control. The only new NHL lead is a CC0-labelled historical package with unknown upstream lineage. The volleyball match-score dataset is Wikipedia-derived and too shallow for the model. The tennis registry is useful as an engineering pattern but explicitly does not clear commercial use. The volleyball full archive is paywalled, so excluded under the zero-budget rule.
+
+Additional references:
+- NHLData CRAN package manual: https://cran.r-universe.dev/NHLData/doc/manual.html
+- NHLData source package: https://github.com/cran/NHLData
+- Match score dataset for team ball sports (Elsevier): https://www.sciencedirect.com/science/article/pii/S2352340924005924
+- Volleyball API results and plan availability: https://volleyballapi.com/documentation/results-and-sets
+- Open Tennis Data v3 source/rights registry: https://github.com/ryantjx/tennis-match-data/blob/main/DATA_LICENSE.md
+- Live Tennis API public sample catalogue: https://datasetcatalog.nlm.nih.gov/dataset?q=0003342454
+- BISys source methodology: https://bisyssports.com/en/sources-and-methodology
+- Sportsleader Parquet coverage and schema: https://github.com/WalrusQuant/sportsleader-data
+
