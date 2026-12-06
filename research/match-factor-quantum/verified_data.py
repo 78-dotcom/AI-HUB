@@ -250,6 +250,87 @@ def load_verified_score_history(
 
 
 
+def load_verified_field_lineage(
+    sport: str,
+    record_id: str,
+    feature_values: dict[str, Any],
+    required_paths: list[str],
+    as_of_utc: str,
+) -> dict[str, dict[str, Any]]:
+    """Read and validate per-field evidence for one event-fact observation.
+
+    Participant-history is intentionally not accepted by this RPC until each
+    JSON field has explicit upstream-owner lineage. The service-role key must
+    remain server-side.
+    """
+    import importlib.util
+    from pathlib import Path
+    from uuid import UUID
+
+    normalized_sport = sport.upper().strip()
+    if normalized_sport not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
+    try:
+        observation_id = str(UUID(str(record_id)))
+        cutoff = datetime.fromisoformat(as_of_utc.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("record_id must be a UUID and as_of_utc must be ISO-8601.") from exc
+    if cutoff.tzinfo is None:
+        raise ValueError("as_of_utc must include a timezone.")
+    cutoff = cutoff.astimezone(timezone.utc)
+
+    base_url, key = _credentials()
+    endpoint = f"{base_url}/rest/v1/rpc/mfq_verified_field_lineage"
+    payload = {
+        "p_sport": normalized_sport,
+        "p_record_kind": "event_fact",
+        "p_record_id": observation_id,
+        "p_as_of_utc": cutoff.isoformat(),
+        "p_field_paths": list(dict.fromkeys(str(path) for path in required_paths)),
+    }
+    request = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            rows = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", errors="replace")
+        raise VerifiedDataError(
+            f"Verified field-lineage RPC failed (HTTP {exc.code}). Details: {detail}"
+        ) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise VerifiedDataError("Verified field-lineage RPC is unreachable.") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise VerifiedDataError("Verified field-lineage RPC returned invalid JSON.") from exc
+    if not isinstance(rows, list):
+        raise VerifiedDataError("Verified field-lineage RPC did not return a JSON array.")
+
+    module_path = Path(__file__).resolve().with_name("field_provenance.py")
+    spec = importlib.util.spec_from_file_location("mfq_field_provenance_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise VerifiedDataError("Field-level provenance validator is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.validate_feature_lineage(
+            {"fact_value": feature_values},
+            rows,
+            required_paths=required_paths,
+            as_of_utc=cutoff.isoformat(),
+        )
+    except module.FieldProvenanceError as exc:
+        raise VerifiedDataError(str(exc)) from exc
+
+
 def load_verified_event_facts(
     sport: str,
     canonical_event_key: str,
