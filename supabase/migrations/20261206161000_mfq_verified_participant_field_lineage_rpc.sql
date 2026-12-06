@@ -226,7 +226,8 @@ BEGIN
      OR p_as_of_utc IS NULL
      OR p_field_paths IS NULL
      OR cardinality(p_field_paths) = 0
-     OR cardinality(p_field_paths) > 64 THEN
+     OR cardinality(p_field_paths) > 64
+     OR p_as_of_utc > clock_timestamp() THEN
     RAISE EXCEPTION 'sport, history id, as-of cutoff and 1-64 required field paths are mandatory'
       USING ERRCODE = '22023';
   END IF;
