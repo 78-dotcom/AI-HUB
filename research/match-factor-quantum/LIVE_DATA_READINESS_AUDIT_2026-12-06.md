@@ -74,7 +74,7 @@ The following pending migration families are **not present** in the live Product
 - PR #60: full-UTC-day participant assignment coverage, effective-time fact checks and matching Control observations.
 - PR #61: policy documentation only.
 
-Read-only checks also show that `mfq.source_quality_audits` and `mfq.source_role_assignments` do not exist in Production yet. Do not assign Primary/Control roles or claim the new QC model is active in Production. The Draft PR chain has successful CI runs on the inspected heads, but passing CI is not a Production migration or release approval.
+Read-only checks also show that `mfq.source_quality_audits`, `mfq.source_role_assignments` and `mfq.source_rights_reviews` do not exist in Production yet. Do not assign Primary/Control roles or claim the new QC/rights model is active in Production. The Draft PR chain has successful CI runs on the inspected heads, but passing CI is not a Production migration or release approval.
 
 ### Draft field-level lineage work — PR #65
 
@@ -93,6 +93,21 @@ This work is still Draft and CI-only. It does not change the Production snapshot
 - Candidate records remain discovery leads only. No rights approval or sports-fact ingestion follows from a successful search.
 
 The authenticated discovery endpoint is `POST /api/search/mfq-discover`; the code requires an authenticated application session. The one-shot startup discovery path runs only when `MFQ_TAVILY_DISCOVERY_AUTORUN=1`. The current environment contains the variable name, but its value was not exposed during this audit. No attempt was made to bypass the session requirement.
+
+### Current Tavily ledger update
+
+A fresh read-only count shows 62 candidate rows across 47 distinct domains, with 62 unique URLs and 56 unique titles. **0 of 62 rows have a populated `published_date` field.** The current ledger spans all eight directions overall.
+
+The three latest append windows are:
+- 2026-12-05 15:00 UTC: 38 candidates across all eight directions.
+- 2026-12-06 16:00 UTC: 9 candidates across six directions.
+- 2026-12-06 19:00 UTC: 15 candidates across five directions.
+
+The two latest append windows are partial. The candidate ledger stores only returned candidates, not a row for every attempted direction, so the database alone cannot distinguish an unrequested direction from a successful zero-result search or a failed search. The endpoint response contains per-direction statuses, but those run outcomes are not persisted.
+
+**Draft PR #66** changes the authenticated public endpoint so every request always searches all eight fixed directions; a client cannot narrow the sweep to five or six. Tests assert that even a legacy request containing only `NBA` still triggers all eight. This change is not deployed. A separate per-direction run-audit ledger remains a follow-up so empty/error outcomes are durable.
+
+The OpenLigaDB source registry entry is enabled at tier `C_community`, but `mfq.openligadb_match_staging` contains 0 rows. Its ODbL 1.0 license permits commercial use with attribution, but the API terms warn against using the data where incorrect entries could cause harm. Keep it as fixture discovery/non-decisive cross-check only until independent validation and the point-in-time data path are established.
 
 ### Sportsleader MCP
 
