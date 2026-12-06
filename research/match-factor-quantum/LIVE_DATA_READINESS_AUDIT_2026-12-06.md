@@ -105,26 +105,15 @@ This work is still Draft and CI-only. It does not change the Production snapshot
 
 ### Tavily discovery
 
-- Candidate ledger: 62 rows, 47 distinct domains, 62 unique URLs and 56 unique titles, all eight directions overall.
-- Latest append: 9 candidates across six directions; no new major-football or American-football candidates in that append.
-- Tavily API key name is present in the AI-HUB Render environment; the value was not accessed.
-- Render logs show the 2026-12-06 startup Tavily smoke test passed (one result, response time 1.28s).
+- Candidate ledger: 62 rows, 47 distinct domains, 62 unique URLs and 56 unique titles, spanning all eight directions overall.
+- **0 of 62 rows have a populated `published_date` field.**
+- Append windows: 38 candidates across all eight directions on 2026-12-05 15:00 UTC; 9 across six directions on 2026-12-06 16:00 UTC; 15 across five directions on 2026-12-06 19:00 UTC.
+- The two latest append windows are partial. The candidate ledger stores only returned candidates, not one row per attempted direction, so the database alone cannot distinguish an unrequested direction from a successful zero-result search or a failed search. Per-direction statuses are returned by the endpoint but are not persisted.
+- **Draft PR #66** forces every public discovery request to search all eight fixed directions; a client cannot narrow the sweep. Tests assert that a legacy request containing only `NBA` still triggers all eight. This change is not deployed. A durable per-direction run-audit ledger remains a follow-up.
+- Tavily API key name is present in the AI-HUB Render environment; the value was not accessed. Render logs show the 2026-12-06 startup Tavily smoke test passed (one result, response time 1.28s).
 - Candidate records remain discovery leads only. No rights approval or sports-fact ingestion follows from a successful search.
 
 The authenticated discovery endpoint is `POST /api/search/mfq-discover`; the code requires an authenticated application session. The one-shot startup discovery path runs only when `MFQ_TAVILY_DISCOVERY_AUTORUN=1`. The current environment contains the variable name, but its value was not exposed during this audit. No attempt was made to bypass the session requirement.
-
-### Current Tavily ledger update
-
-A fresh read-only count shows 62 candidate rows across 47 distinct domains, with 62 unique URLs and 56 unique titles. **0 of 62 rows have a populated `published_date` field.** The current ledger spans all eight directions overall.
-
-The three latest append windows are:
-- 2026-12-05 15:00 UTC: 38 candidates across all eight directions.
-- 2026-12-06 16:00 UTC: 9 candidates across six directions.
-- 2026-12-06 19:00 UTC: 15 candidates across five directions.
-
-The two latest append windows are partial. The candidate ledger stores only returned candidates, not a row for every attempted direction, so the database alone cannot distinguish an unrequested direction from a successful zero-result search or a failed search. The endpoint response contains per-direction statuses, but those run outcomes are not persisted.
-
-**Draft PR #66** changes the authenticated public endpoint so every request always searches all eight fixed directions; a client cannot narrow the sweep to five or six. Tests assert that even a legacy request containing only `NBA` still triggers all eight. This change is not deployed. A separate per-direction run-audit ledger remains a follow-up so empty/error outcomes are durable.
 
 The OpenLigaDB source registry entry is enabled at tier `C_community`, but `mfq.openligadb_match_staging` contains 0 rows. Its ODbL 1.0 license permits commercial use with attribution, but the API terms warn against using the data where incorrect entries could cause harm. Keep it as fixture discovery/non-decisive cross-check only until independent validation and the point-in-time data path are established.
 
