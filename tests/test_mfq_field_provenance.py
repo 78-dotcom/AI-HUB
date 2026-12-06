@@ -42,7 +42,7 @@ def valid_record(value, **changes):
 class FieldProvenanceTests(unittest.TestCase):
     def validate(self, values, records, paths=None, cutoff="2026-12-06T12:00:00Z"):
         return adapter.validate_feature_lineage(
-            values, records, required_paths=paths or ([records[0]["field_path"]] if records else list(values)), as_of_utc=cutoff
+            values, records, required_paths=paths or list(values), as_of_utc=cutoff
         )
 
     def test_accepts_one_field_with_complete_lineage(self):
@@ -52,7 +52,7 @@ class FieldProvenanceTests(unittest.TestCase):
 
     def test_resolves_nested_json_pointer(self):
         value = 31
-        result = self.validate({"stats": {"shots_for": value}}, [valid_record(value)])
+        result = self.validate({"stats": {"shots_for": value}}, [valid_record(value)], paths=["/stats/shots_for"])
         self.assertEqual(result["/stats/shots_for"]["metric_key"], "shots_for")
 
     def test_resolves_array_indices_and_escaped_pointer_tokens(self):
@@ -66,7 +66,7 @@ class FieldProvenanceTests(unittest.TestCase):
     def test_qc_for_one_metric_does_not_validate_another_metric(self):
         values = {"stats": {"shots_for": 31, "goalie_save_pct": 0.925}}
         with self.assertRaises(adapter.FieldProvenanceError):
-            self.validate(values, [valid_record(31)])
+            self.validate(values, [valid_record(31)], paths=["/stats/shots_for", "/stats/goalie_save_pct"])
 
     def test_missing_or_duplicate_lineage_fails_closed(self):
         with self.assertRaises(adapter.FieldProvenanceError):
@@ -137,7 +137,7 @@ class FieldProvenanceTests(unittest.TestCase):
 
     def test_missing_nested_value_fails(self):
         with self.assertRaises(adapter.FieldProvenanceError):
-            self.validate({"stats": {"shots_against": 12}}, [valid_record(31)])
+            self.validate({"stats": {"shots_against": 12}}, [valid_record(31)], paths=["/stats/shots_for"])
 
 
 if __name__ == "__main__":
