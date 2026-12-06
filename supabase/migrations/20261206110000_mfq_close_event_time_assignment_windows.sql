@@ -308,7 +308,7 @@ BEGIN
   AND EXISTS (
     SELECT 1
     FROM mfq.research_observations o
-    WHERE o.source_id = f.primary_source_id
+    WHERE o.source_id = f.control_source_id
       AND o.canonical_event_key = f.canonical_event_key
       AND o.canonical_fact_key = f.canonical_fact_key
       AND o.observed_at_utc = f.latest_observed_at_utc
