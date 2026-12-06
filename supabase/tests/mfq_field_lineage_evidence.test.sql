@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT extensions.plan(16);
+SELECT extensions.plan(17);
 
 SELECT extensions.is(
   mfq.jsonb_pointer_value('{"stats":{"shots_for":31}}'::jsonb, '/stats/shots_for'),
@@ -113,6 +113,14 @@ SELECT extensions.ok(
   AND pg_get_functiondef('mfq.validate_field_lineage_evidence()'::regprocedure)
     ILIKE '%v_primary_assignment.upstream_owner_id = v_control_assignment.upstream_owner_id%',
   'validator rejects mismatched values and non-independent upstream owners'
+);
+
+SELECT extensions.ok(
+  pg_get_functiondef('mfq.validate_field_lineage_evidence()'::regprocedure)
+    ILIKE '%newer.primary_source_id = v_audit.primary_source_id%'
+  AND pg_get_functiondef('mfq.validate_field_lineage_evidence()'::regprocedure)
+    NOT ILIKE '%newer.control_source_id = v_audit.control_source_id%',
+  'a newer QC audit supersedes the prior audit even when its Control source changes'
 );
 
 SELECT extensions.ok(
