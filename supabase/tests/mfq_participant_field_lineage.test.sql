@@ -1,6 +1,18 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(22);
+SELECT extensions.plan(24);
+
+SELECT extensions.ok(
+  EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='mfq.source_rights_reviews'::regclass
+    AND tgname='trg_mfq_stamp_source_rights_review_creation' AND NOT tgisinternal),
+  'rights review creation time is database-stamped for point-in-time decisions'
+);
+
+SELECT extensions.ok(
+  EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='mfq.source_qc_quarantine_events'::regclass
+    AND tgname='trg_mfq_stamp_source_qc_quarantine_creation' AND NOT tgisinternal),
+  'QC quarantine event creation time is database-stamped against backdating'
+);
 
 SELECT extensions.ok(
   EXISTS (
