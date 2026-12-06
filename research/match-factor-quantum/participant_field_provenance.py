@@ -127,7 +127,8 @@ def validate_participant_field_lineage(
             "evidence_id", "field_group", "primary_payload_pointer", "control_payload_pointer",
             "primary_batch_id", "control_batch_id",
             "primary_assignment_id", "control_assignment_id", "qc_audit_id",
-            "primary_source_event_id", "control_source_event_id",\n            "primary_source_participant_id", "control_source_participant_id", "qc_policy_version",
+            "primary_source_event_id", "control_source_event_id",
+            "primary_source_participant_id", "control_source_participant_id", "qc_policy_version",
         ):
             if not str(row.get(key) or "").strip():
                 raise ParticipantFieldProvenanceError(f"{path} has an empty {key}.")
