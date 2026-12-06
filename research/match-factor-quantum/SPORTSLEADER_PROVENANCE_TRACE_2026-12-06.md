@@ -58,17 +58,17 @@ The source registry already contains some distinct providers, but the correspond
 
 | Source record | Registry state | Existing history / observations | Assessment |
 |---|---|---:|---|
-| ESPN Sports | enabled; owner unmapped | 0 history / 119 observations | Owner must be identified before use. The 119 observations include 56 probable NHL goalie items, 31 NHL injury items and 29 NBA injury items; these are not verified facts. |
+| ESPN Sports | enabled; owner unmapped | 0 history / 119 observations | Owner must be identified before use. The 119 observations include 56 probable NHL goalie items, 31 NHL injury items and 29 NBA injury items; all 116 injury/probable-goalie observations lack canonical event and fact keys. All 29 NBA injury observations also lack `valid_for_utc`. They cannot pass the verified-fact key/time requirements. |
 | Land of Basketball Player Game Logs | enabled; owner unmapped | 0 history / 0 observations | The 16 cross-check mentions in Sportsleader notes have no separate Control observation rows. No independent QC credit. |
 | MLB Official Stats | enabled; MLB owner mapped | 28 history / 2 observations | Has 14 distinct match IDs in participant history; some notes also mention Baseball-Reference. Potential MLB score Control evidence is narrow and must be checked field-by-field. |
 | NBA.com Stats | disabled; NBA owner mapped | 44 history / 12 observations | Raw legacy records remain present although the source is disabled. They must not be used in betting analysis or as a Control source. |
 | NBA.com Game Recaps | disabled; NBA owner mapped | 0 history / 2 observations | Same gambling-related restriction; not eligible as Primary or Control. |
-| NHL.com Stats | enabled; NHL owner mapped | 8 history / 110 observations | Official NHL owner group. This does not automatically make every generic schedule/lineup observation rights-cleared or a valid match-level Control. |
+| NHL.com Stats | enabled; NHL owner mapped | 8 history / 110 observations | Official NHL owner group. However, all 100 `lineup_snapshot` observations lack canonical event and fact keys; the generic `https://www.nhl.com/stats/` URL is not a match-specific evidence link. They are not verified match-level lineup facts. |
 | NHL EDGE | enabled; same NHL owner group | 0 history / 0 observations | Same owner as NHL.com Stats; never count as a second independent owner. |
 
 **Additional source-attribution defect:** the source record named `ESPN Sports` contains NBA and NFL `final_result` observations whose URLs are CBS Sports, plus an NBA recap URL on `espntoday.pages.dev`. These URLs do not establish ESPN as the publisher. The notes themselves call the CBS entries “CBS/ESPN” or “ESPN/CBS”, which is not a valid single-owner attribution. Split source identity by the actual publisher and preserve the ESPN adapter separately, or leave these observations unqualified until exact upstream lineage is recovered.
 
-The NBA.com Stats participant-history rows have URLs on `nba.com` and notes describing final-score/quarter-score checks. Although the source is currently disabled and the read gates should exclude it, the raw rows remain in Production. This is another reason to keep the historical raw archive distinct from verified model inputs.
+The NBA.com Stats participant-history rows have URLs on `nba.com` and notes describing final-score/quarter-score checks. Although the source is currently disabled and the read gates should exclude it, the raw rows remain in Production. This is another reason to keep the historical raw archive distinct from verified model inputs. Separately, all 29 ESPN NBA injury observations lack `valid_for_utc`, and all 56 ESPN probable-goalie observations lack canonical event/fact keys. NHL.com has 100 lineup snapshots with the same missing-key problem. These observations are not eligible for event-time verification as currently stored.
 
 ## 2. Upstream map from the deployed MCP and data-repository documentation
 
