@@ -22,6 +22,25 @@ Project: `qklegntwetagsgdctrlr` (EU West, PostgreSQL 17).
 | `mfq.verified_score_history` | 588 rows |
 | `mfq.verified_research_facts` | 294 rows |
 
+### Source-owner mapping is incomplete
+
+Of the 93 registered source records, only 29 have an `upstream_owner_id`; 64 have no mapped upstream owner. Of the 93, 56 enabled sources still have no owner mapping. These entries cannot prove independent ownership and must fail closed under the new Primary/Control policy. The 20 rows in `source_owner_registry` do not mean every source is mapped to one of them.
+
+After normalizing the current `sport_scope` tokens, the source registry has records in all eight directions. Counts overlap because many sources cover multiple directions:
+
+| Direction | Registered source records | Enabled | Enabled A-primary tier |
+|---|---:|---:|---:|
+| NHL | 32 | 29 | 2 |
+| NBA | 32 | 26 | **0** |
+| KHL | 17 | 14 | 2 |
+| Major football | 39 | 33 | 1 |
+| Tennis | 32 | 28 | 3 |
+| American football | 14 | 12 | 3 |
+| Volleyball | 8 | 5 | 2 |
+| MLB | 9 | 8 | 2 |
+
+These are registry classifications, not rights approvals or verified independent providers. NBA.com Stats, NBA.com Game Recaps and the NBA Official Injury Report are all disabled in Production pending rights clearance. The enabled BoxScore Lab NBA CSV entry says its data is derived from NBA Stats and has no mapped upstream owner; do not count it as an independent Control.
+
 ### Raw participant-history distribution
 
 | Direction | Rows | Events (distinct match IDs) | Source records |
@@ -86,7 +105,7 @@ This work is still Draft and CI-only. It does not change the Production snapshot
 
 ### Tavily discovery
 
-- Candidate ledger: 47 rows, 37 distinct domains, all eight directions.
+- Candidate ledger: 62 rows, 47 distinct domains, 62 unique URLs and 56 unique titles, all eight directions overall.
 - Latest append: 9 candidates across six directions; no new major-football or American-football candidates in that append.
 - Tavily API key name is present in the AI-HUB Render environment; the value was not accessed.
 - Render logs show the 2026-12-06 startup Tavily smoke test passed (one result, response time 1.28s).
