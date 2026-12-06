@@ -16,7 +16,7 @@ Research-only sample check for the 2024/25 Dutch Eredivisie. It tests the World 
 | Home | PSV |
 | Away | Feyenoord |
 | Full-time score | 3–0 |
-| Half-time score | Not recorded in the sample file inspected |
+| Half-time score | 2–0 |
 | Match identity | PSV–Feyenoord league match; distinguish from the separate 2025-02-05 KNVB Cup fixture |
 
 ## Evidence inspected
