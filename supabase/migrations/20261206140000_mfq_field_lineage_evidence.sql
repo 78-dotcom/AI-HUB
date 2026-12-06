@@ -102,6 +102,9 @@ DECLARE
   v_primary_assignment mfq.source_role_assignments%ROWTYPE;
   v_control_assignment mfq.source_role_assignments%ROWTYPE;
 BEGIN
+  -- Never accept caller-supplied ingestion time for point-in-time reads.
+  NEW.ingested_at_utc := clock_timestamp();
+
   SELECT o.source_id, o.sport, o.competition, o.observed_at_utc,
          jsonb_build_object('fact_value', o.fact_value), o.observed_at_utc
     INTO v_primary_source_id, v_sport, v_competition,
