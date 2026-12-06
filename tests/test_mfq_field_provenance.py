@@ -33,7 +33,9 @@ def valid_record(value, **changes):
         "qc_unresolved_material_discrepancies": 0,
         "observed_at_utc": "2026-12-05T20:00:00Z",
         "ingested_at_utc": "2026-12-05T20:05:00Z",
+        "field_value": value,
         "value_sha256": adapter.canonical_value_sha256(value),
+        "canonicalization_version": "postgres-jsonb-text-v1",
     }
     row.update(changes)
     return row
@@ -91,9 +93,17 @@ class FieldProvenanceTests(unittest.TestCase):
                 valid_record(31, primary_rights_approved=False)
             ])
 
-    def test_value_hash_mismatch_fails(self):
+    def test_database_lineage_snapshot_must_match_feature_value(self):
         with self.assertRaises(adapter.FieldProvenanceError):
             self.validate({"/stats/shots_for": 32}, [valid_record(31)])
+
+    def test_database_digest_format_and_canonicalization_are_enforced(self):
+        for changes in (
+            {"value_sha256": "not-a-sha256"},
+            {"canonicalization_version": "python-json-dumps-v1"},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(adapter.FieldProvenanceError):
+                self.validate({"/stats/shots_for": 31}, [valid_record(31, **changes)])
 
     def test_qc_warning_expiry_and_post_cutoff_data_fail(self):
         for changes in (
