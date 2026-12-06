@@ -167,27 +167,27 @@ SELECT extensions.is(
 );
 
 SELECT extensions.ok(
-  pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true) ILIKE '%source_assignment_valid_at%',
+  pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true) ILIKE '%source_assignment_covers_utc_day%',
   'verified participant-history view applies the event-time assignment gate'
 );
 
 SELECT extensions.ok(
-  pg_get_viewdef('mfq.verified_research_facts'::regclass, true) ILIKE '%source_assignment_valid_at%',
+  pg_get_viewdef('mfq.verified_research_facts'::regclass, true) ILIKE '%observation_assignment_valid_at%',
   'verified event-facts view applies the event-time assignment gate'
 );
 
 SELECT extensions.ok(
-  pg_get_functiondef('public.mfq_verified_history(text,date,timestamptz)'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  pg_get_functiondef('public.mfq_verified_history(text,date,timestamptz)'::regprocedure) ILIKE '%source_assignment_covers_utc_day%',
   'participant-history RPC applies the event-time assignment gate'
 );
 
 SELECT extensions.ok(
-  pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure) ILIKE '%observation_assignment_valid_at%',
   'event-facts RPC applies the event-time assignment gate'
 );
 
 SELECT extensions.ok(
-  pg_get_functiondef('public.mfq_verified_score_history(text,date,timestamptz,text[])'::regprocedure) ILIKE '%source_assignment_valid_at%',
+  pg_get_functiondef('public.mfq_verified_score_history(text,date,timestamptz,text[])'::regprocedure) ILIKE '%source_assignment_covers_utc_day%',
   'score-history RPC applies the event-time assignment gate'
 );
 
