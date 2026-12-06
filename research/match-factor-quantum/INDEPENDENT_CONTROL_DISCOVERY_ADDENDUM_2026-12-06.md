@@ -161,3 +161,31 @@ Additional references:
 - BISys source methodology: https://bisyssports.com/en/sources-and-methodology
 - Sportsleader Parquet coverage and schema: https://github.com/WalrusQuant/sportsleader-data
 
+
+
+## Targeted follow-up: volleyball scorekeeping systems and rights boundary
+
+### Openvolley / DataVolley / eScoresheet
+- Openvolley publishes MIT-licensed software for reading and analysing DataVolley scouting files. The parser documentation exposes rich match metadata and per-set results, including match date/time, competition, match number, venue, referees, teams, intermediate set scores, final set scores and set duration.
+- The software licence applies to the parser code, not automatically to the underlying scouting files, match observations, team/player information or competition records. No broad open commercial licence for third-party DataVolley files was established in this pass.
+- Openvolley eScoresheet is an open-source GPL-3.0-or-later scoring application with a scoresheet database and official PDF score-sheet generation. Its software being open source does not establish that its hosted database is public, exportable, independently sourced, or licensed for betting/commercial reuse.
+- CEV Champions League's official 2021 communication states that CEV retains exclusive rights to distribute and market e-Scoresheet/DataVolley match data for betting purposes, and prohibits non-CEV-approved gathering of data for commercial purposes. This is a strong competition-specific rights blocker; do not treat the public match display or a DataVolley file parser as permission.
+- Decision: Openvolley is a useful *technical parser/format lead* only. CEV match data is **BLOCKED** for independent commercial/betting collection absent CEV approval. No source promotion.
+
+### Volleyball API — clarify free access versus commercial rights
+- Current provider documentation advertises a free key for a narrow allowance (yesterday/today matches and limited calls); it separately says commercial products, including betting, are supported on paid plans.
+- The archive endpoints and full historical/rally/player coverage are not a zero-cost commercial entitlement. Do not use the free tier for commercial/betting model ingestion or assume that a technically callable endpoint grants the paid-plan rights.
+- Decision unchanged: excluded under the strict zero-budget + commercial-rights gate.
+
+### Updated volleyball conclusion
+No zero-cost, commercially cleared, independently sourced volleyball Primary/Control pair has been qualified. Keep Volleyball **BLOCKED**. Openvolley/DataVolley can inform future local file parsing if Match-Factor later obtains files lawfully from a source with explicit reuse rights; CEV's betting-data exclusivity must be respected.
+
+Additional references:
+- Openvolley organisation and parser projects: https://github.com/openvolley
+- DataVolley parser match/set fields: https://datavolley.openvolley.org/reference/dv_read.html
+- Openvolley eScoresheet repository and software licence: https://github.com/Lucanepa/openvolley
+- CEV Champions League 2021 Official Communication, Data Collection & Rights (PDF, p. 13): https://championsleague.cev.eu/media/pjqpqrpo/cev-champions-league-volley-2021-official-communication-web.pdf
+- Volleyball API free access and commercial-plan statement: https://volleyballapi.com/
+- Volleyball API endpoint/plan matrix: https://volleyballapi.com/documentation/results-and-sets
+
+Audit boundary unchanged: documentation only; no API calls, account creation, downloads, ingestion, database writes, source promotions, Render changes, deployments or merges.
