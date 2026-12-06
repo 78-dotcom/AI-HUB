@@ -44,7 +44,8 @@ The deployed service was inspected without changing or redeploying it:
 - Historical Parquet exports cover MLB, NBA, NFL, NHL, NCAA football and men's college basketball from 2021 onward. The live catalogue also includes soccer and tennis.
 - It does not cover KHL or volleyball. Historical exports do not include soccer or tennis.
 - The server's live and historical data are ESPN-derived. The wrapper/repository MIT licence is a code licence, not a licence for upstream ESPN data. Record this as one ESPN source family.
-- Current ChatGPT tool context does not expose this hosted MCP's 54 actions. Render request logs for `/mcp` returned no calls during this inspection. Therefore no data is claimed to have been fetched from the hosted MCP.
+- A private ChatGPT plugin package named `Match-Factor Sports Data` (version 0.1.0) was created with the verified Streamable HTTP endpoint and a workflow skill. It is awaiting the user's connection action; its 54 MCP tools are not yet exposed in this chat.
+- Render request logs for `/mcp` returned no calls during this inspection. Therefore no data is claimed to have been fetched from the hosted MCP.
 - Initial Render build logs reported 10 npm audit vulnerabilities (4 moderate, 4 high, 2 critical). No `npm audit fix`, configuration change, deploy or restart was performed.
 
 The Sportsleader source records in `mfq.research_sources` now explicitly identify ESPN as the upstream family. The MCP record covers the live in-scope directions (NHL, NBA, major football, tennis, American football, MLB); the historical-release record remains limited to its documented export scope.
@@ -73,7 +74,7 @@ Observation totals include earlier research records, not just this schedule capt
 
 ## Next implementation sequence
 
-1. Make the Sportsleader MCP callable from the authorized ChatGPT integration context, or use a supported local/worker client; then test a read-only scoreboard and `get_data_status` call.
+1. User connects the private Match-Factor Sports Data plugin; then verify the read-only scoreboard and `get_data_status` tools.
 2. Validate and pin the first small historical files from the clearly reusable datasets (nflverse exact CC BY 4.0 release; WFD v1.0.0; Retrosheet CSV/event files; HSP; Valuebetennis), preserving source hashes and attribution.
 3. Build a dry-run importer that maps each dataset into the existing observation/history tables with event IDs, dates, source IDs, hashes, timestamps and dependency metadata.
 4. Run dry-run checks and compare counts, duplicates, nulls, team/player ID mappings and date coverage before any larger import.
