@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(16);
+SELECT extensions.plan(18);
 SET LOCAL session_replication_role = replica;
 
 INSERT INTO mfq.source_role_assignments (
@@ -42,6 +42,10 @@ INSERT INTO mfq.source_role_assignment_closures (
  '41000000-0000-0000-0000-000000000008',
  '11000000-0000-0000-0000-000000000008',
  '2026-01-15 12:00:00+00','closure recorded after cutoff','2026-02-02 00:00:00+00'
+),(
+ '41000000-0000-0000-0000-000000000004',
+ '11000000-0000-0000-0000-000000000004',
+ '2026-01-10 11:00:00+00','event closure recorded after cutoff','2026-02-02 00:00:00+00'
 );
 
 SELECT extensions.is(
@@ -110,7 +114,7 @@ INSERT INTO mfq.source_quality_audits (
  '32000000-0000-0000-0000-000000000004',
  4,44,'NHL','NHL','event_facts',
  '2026-01-01 00:00:00+00','2026-01-15 12:00:00+00',
- '2025-12-31 00:00:00+00','2026-02-01 00:00:00+00',
+ '2025-12-31 00:00:00+00','2026-03-01 00:00:00+00',
  'test-v1',10,10,0,0,
  '{"min_sample_size":10,"max_discrepancy_rate":0}'::jsonb,'pass'
 );
@@ -122,6 +126,22 @@ SELECT extensions.is(
  '2026-01-10 10:00:00+00','2026-01-10 10:00:00+00',
  '2026-01-11 00:00:00+00','51000000-0000-0000-0000-000000000001'),
  true,'event observation passes when assignment and QC cover its effective timestamp'
+);
+SELECT extensions.is(
+ mfq.observation_assignment_valid_at(
+ '21000000-0000-0000-0000-000000000004','31000000-0000-0000-0000-000000000004',
+ 'NHL','NHL','event_facts','primary',
+ '2026-01-10 10:00:00+00','2026-01-10 10:00:00+00',
+ '2026-01-11 00:00:00+00','51000000-0000-0000-0000-000000000001'),
+ true,'a closure entered after the cutoff cannot rewrite an earlier event-fact read'
+);
+SELECT extensions.is(
+ mfq.observation_assignment_valid_at(
+ '21000000-0000-0000-0000-000000000004','31000000-0000-0000-0000-000000000004',
+ 'NHL','NHL','event_facts','primary',
+ '2026-01-10 10:00:00+00','2026-01-10 10:00:00+00',
+ '2026-02-03 00:00:00+00','51000000-0000-0000-0000-000000000001'),
+ false,'the same closure blocks the event-fact read after it is recorded'
 );
 SELECT extensions.is(
  mfq.observation_assignment_valid_at(
