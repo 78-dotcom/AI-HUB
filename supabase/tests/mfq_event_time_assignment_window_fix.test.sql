@@ -65,7 +65,7 @@ SELECT extensions.is(
 SELECT extensions.is(
  mfq.source_assignment_covers_utc_day('NHL','NHL','participant_history',
  '21000000-0000-0000-0000-000000000001','31000000-0000-0000-0000-000000000001',
- 'primary','2026-01-15','2025-12-15 00:00:00+00'),
+ 'primary','2026-01-15','2025-11-30 00:00:00+00'),
  false,'date-only history rejects assignments created after the as-of cutoff'
 );
 SELECT extensions.is(
