@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(33);
+SELECT extensions.plan(38);
 
 -- Mixed-owner fixture: one canonical parent row, two separate feature paths,
 -- and four actual publishers. Only the first field receives a valid evidence pair.
@@ -195,6 +195,32 @@ SELECT extensions.throws_ok(
   '42501',
   'required participant field /stats/goalie_save_pct has 0 valid evidence pairs; exactly one is required',
   'requesting a neighboring feature without its own valid pair fails closed'
+);
+
+SELECT extensions.is(
+  (SELECT count(*) FROM public.mfq_verified_participant_history_fields(
+    'NBA',
+    ARRAY['NBA:TEAM:Alpha'],
+    '2026-12-02'::date,
+    clock_timestamp(),
+    ARRAY['/stats/shots_for'],
+    20
+  )),
+  1::bigint,
+  'bulk participant reader returns the history row when every requested field has valid evidence'
+);
+
+SELECT extensions.is(
+  (SELECT count(*) FROM public.mfq_verified_participant_history_fields(
+    'NBA',
+    ARRAY['NBA:TEAM:Alpha'],
+    '2026-12-02'::date,
+    clock_timestamp(),
+    ARRAY['/stats/shots_for','/stats/goalie_save_pct'],
+    20
+  )),
+  0::bigint,
+  'bulk participant reader excludes the entire row when one adjacent required field lacks its own evidence'
 );
 
 RESET ROLE;
@@ -411,6 +437,28 @@ SELECT extensions.ok(
   AND pg_get_functiondef('public.mfq_verified_participant_field_lineage(text,uuid,timestamptz,text[])'::regprocedure)
     NOT ILIKE '%e.control_field_value%',
   'RPC returns Primary feature values and never returns raw Control values'
+);
+
+SELECT extensions.has_function(
+  'public','mfq_verified_participant_history_fields',
+  ARRAY['text','text[]','date','timestamp with time zone','text[]','integer'],
+  'bulk as-of participant field-history RPC exists'
+);
+
+SELECT extensions.ok(
+  (SELECT prosecdef=false FROM pg_proc
+   WHERE oid='public.mfq_verified_participant_history_fields(text,text[],date,timestamptz,text[],integer)'::regprocedure),
+  'bulk participant field-history RPC is SECURITY INVOKER'
+);
+
+SELECT extensions.ok(
+  has_function_privilege('service_role',
+    'public.mfq_verified_participant_history_fields(text,text[],date,timestamptz,text[],integer)','EXECUTE')
+  AND NOT has_function_privilege('anon',
+    'public.mfq_verified_participant_history_fields(text,text[],date,timestamptz,text[],integer)','EXECUTE')
+  AND NOT has_function_privilege('authenticated',
+    'public.mfq_verified_participant_history_fields(text,text[],date,timestamptz,text[],integer)','EXECUTE'),
+  'only service_role can execute bulk participant field-history RPC'
 );
 
 SELECT * FROM extensions.finish();
