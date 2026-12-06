@@ -1,10 +1,11 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
 import web_app
+from web.tavily_search_api import DISCOVERY_DIRECTIONS
 
 
 class _FakeResponse:
@@ -91,6 +92,30 @@ class TavilySearchTests(unittest.TestCase):
         self.assertNotIn("test-tavily-secret", response.text)
         self.assertEqual(_FakeAsyncClient.last_payload["api_key"], "test-tavily-secret")
         self.assertFalse(_FakeAsyncClient.last_payload["include_raw_content"])
+
+    def test_discovery_endpoint_always_runs_all_eight_directions(self):
+        with patch(
+            "web.tavily_search_api.run_match_factor_discovery",
+            new_callable=AsyncMock,
+            return_value={"directions_requested": 8, "directions": []},
+        ) as discovery:
+            response = self.client.post(
+                "/api/search/mfq-discover",
+                json={"directions": ["NBA"], "max_results": 2},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["directions_requested"], 8)
+        discovery.assert_awaited_once_with(list(DISCOVERY_DIRECTIONS), 2, "advanced")
+
+    def test_discovery_endpoint_default_is_a_full_eight_direction_sweep(self):
+        with patch(
+            "web.tavily_search_api.run_match_factor_discovery",
+            new_callable=AsyncMock,
+            return_value={"directions_requested": 8, "directions": []},
+        ) as discovery:
+            response = self.client.post("/api/search/mfq-discover", json={})
+        self.assertEqual(response.status_code, 200)
+        discovery.assert_awaited_once_with(list(DISCOVERY_DIRECTIONS), 5, "advanced")
 
     def test_search_rejects_invalid_query_and_result_limit(self):
         short = self.client.post("/api/search", json={"query": "x"})

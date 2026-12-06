@@ -22,6 +22,40 @@ Project: `qklegntwetagsgdctrlr` (EU West, PostgreSQL 17).
 | `mfq.verified_score_history` | 588 rows |
 | `mfq.verified_research_facts` | 294 rows |
 
+### Source-owner mapping is incomplete
+
+Of the 93 registered source records, only 29 have an `upstream_owner_id`; 64 have no mapped upstream owner. Of the 93, 56 enabled sources still have no owner mapping. These entries cannot prove independent ownership and must fail closed under the new Primary/Control policy. The 20 rows in `source_owner_registry` do not mean every source is mapped to one of them.
+
+After normalizing the current `sport_scope` tokens, the source registry has records in all eight directions. Counts overlap because many sources cover multiple directions:
+
+| Direction | Registered source records | Enabled | Enabled A-primary tier |
+|---|---:|---:|---:|
+| NHL | 32 | 29 | 2 |
+| NBA | 32 | 26 | **0** |
+| KHL | 17 | 14 | 2 |
+| Major football | 39 | 33 | 1 |
+| Tennis | 32 | 28 | 3 |
+| American football | 14 | 12 | 3 |
+| Volleyball | 8 | 5 | 2 |
+| MLB | 9 | 8 | 2 |
+
+These are registry classifications, not rights approvals or verified independent providers. NBA.com Stats, NBA.com Game Recaps and the NBA Official Injury Report are all disabled in Production pending rights clearance. The enabled BoxScore Lab NBA CSV entry says its data is derived from NBA Stats and has no mapped upstream owner; do not count it as an independent Control.
+
+A second read-only grouping by mapped upstream owner shows the actual independent-owner gap:
+
+| Direction | Enabled mapped source records | Distinct enabled owners | Primary-tier owners | Secondary-tier owners |
+|---|---:|---:|---:|---:|
+| NHL | 2 | **1** | 1 | 0 |
+| NBA | **0** | **0** | 0 | 0 |
+| KHL | 2 | **1** | 1 | 0 |
+| Major football | 3 | 3 | 1 | 1 |
+| Tennis | 3 | 3 | 3 | 0 |
+| American football | 5 | 4 | 3 | 2 |
+| Volleyball | 2 | **1** | 1 | 0 |
+| MLB | 3 | 2 | 1 | 1 |
+
+NHL.com and NHL EDGE share one upstream owner; KHL.ru and KHL Webcaster share one owner; FIVB VIS and Volleyball World share one owner. These pairs are not independent Control sources. The registry currently has no mapped, enabled NBA source owner. Even where two or more owners exist, rights approval, exact field assignment and passing QC are still absent in Production.
+
 ### Raw participant-history distribution
 
 | Direction | Rows | Events (distinct match IDs) | Source records |
@@ -74,25 +108,29 @@ The following pending migration families are **not present** in the live Product
 - PR #60: full-UTC-day participant assignment coverage, effective-time fact checks and matching Control observations.
 - PR #61: policy documentation only.
 
-Read-only checks also show that `mfq.source_quality_audits` and `mfq.source_role_assignments` do not exist in Production yet. Do not assign Primary/Control roles or claim the new QC model is active in Production. The Draft PR chain has successful CI runs on the inspected heads, but passing CI is not a Production migration or release approval.
+Read-only checks also show that `mfq.source_quality_audits`, `mfq.source_role_assignments` and `mfq.source_rights_reviews` do not exist in Production yet. Do not assign Primary/Control roles or claim the new QC/rights model is active in Production. The Draft PR chain has successful CI runs on the inspected heads, but passing CI is not a Production migration or release approval.
 
 ### Draft field-level lineage work — PR #65
 
 PR #65 extends the pending migration chain with append-only source-homogeneous participant batch manifests, exact-path Primary/Control field evidence, a single-history as-of RPC and a bounded bulk history RPC. The bulk reader returns up to 20 rows per participant only when every requested field has exactly one valid pair. Python reconstructs model features from Primary field values and independently validates all required paths. Parent-row JSON and SQLite fallback remain excluded from the prediction path.
 
-This work is still Draft and CI-only. It does not change the Production snapshot above, does not create source rights, does not promote any provider, and has not ingested source-specific field batches. Keep the Production prediction gate blocked until the complete migration chain is reviewed, explicitly approved and applied, then qualifying source-specific batches are collected under approved rights.
+This work is still Draft and CI-only. On PR #65 head `8c6119973c7697237f5726fa63f0384f4f404447`, push and pull-request workflows passed, including the complete isolated Supabase migration replay and database behavior tests. It does not change the Production snapshot above, does not create source rights, does not promote any provider, and has not ingested source-specific field batches. Keep the Production prediction gate blocked until the complete migration chain is reviewed, explicitly approved and applied, then qualifying source-specific batches are collected under approved rights.
 
 ## 3. Tavily and Render status
 
 ### Tavily discovery
 
-- Candidate ledger: 47 rows, 37 distinct domains, all eight directions.
-- Latest append: 9 candidates across six directions; no new major-football or American-football candidates in that append.
-- Tavily API key name is present in the AI-HUB Render environment; the value was not accessed.
-- Render logs show the 2026-12-06 startup Tavily smoke test passed (one result, response time 1.28s).
+- Candidate ledger: 62 rows, 47 distinct domains, 62 unique URLs and 56 unique titles, spanning all eight directions overall.
+- **0 of 62 rows have a populated `published_date` field.**
+- Append windows: 38 candidates across all eight directions on 2026-12-05 15:00 UTC; 9 across six directions on 2026-12-06 16:00 UTC; 15 across five directions on 2026-12-06 19:00 UTC.
+- The two latest append windows are partial. The candidate ledger stores only returned candidates, not one row per attempted direction, so the database alone cannot distinguish an unrequested direction from a successful zero-result search or a failed search. Per-direction statuses are returned by the endpoint but are not persisted.
+- **Draft PR #66** (head `353879f06f989247492b414a71d2f020210dfdbb`) forces every public discovery request to search all eight fixed directions; a client cannot narrow the sweep. Query set `open-license-and-rights-v2` prioritizes open-license/commercial-use candidates while retaining official-domain terms checks, including NBA.com. Tests assert that a legacy request containing only `NBA` still triggers all eight. Its pull-request workflow passed. This change is not deployed and adds no Production migration or data write. A durable per-direction run-audit ledger remains a follow-up.
+- Tavily API key name is present in the AI-HUB Render environment; the value was not accessed. Render logs show the 2026-12-06 startup Tavily smoke test passed (one result, response time 1.28s).
 - Candidate records remain discovery leads only. No rights approval or sports-fact ingestion follows from a successful search.
 
 The authenticated discovery endpoint is `POST /api/search/mfq-discover`; the code requires an authenticated application session. The one-shot startup discovery path runs only when `MFQ_TAVILY_DISCOVERY_AUTORUN=1`. The current environment contains the variable name, but its value was not exposed during this audit. No attempt was made to bypass the session requirement.
+
+The OpenLigaDB source registry entry is enabled at tier `C_community`, but `mfq.openligadb_match_staging` contains 0 rows. Its ODbL 1.0 license permits commercial use with attribution, but the API terms warn against using the data where incorrect entries could cause harm. Keep it as fixture discovery/non-decisive cross-check only until independent validation and the point-in-time data path are established.
 
 ### Sportsleader MCP
 
@@ -105,7 +143,7 @@ Render service `match-factor-sports-data` is live on the Free plan from `WalrusQ
 **NCAA football — CollegeFootballData (CFBD).** Its Terms effective 2026-08-12 expressly permit commercial use, private caching/retention, historical analysis, backtesting, feature engineering, model training and commercial derived predictions, while prohibiting raw-data redistribution. The terms do not guarantee completeness, stable identifiers, correction timestamps or any specific endpoint field. Upstream provenance is not fully disclosed. Treat CFBD as a strong conditional Primary candidate for NCAA football only; it is not yet a qualified independent Control.  
 Reference: https://collegefootballdata.com/terms
 
-**MLB — Retrosheet.** Its official CSV archive provides game-level, team, batting, pitching, fielding and play-by-play files for games with compiled data from 1897–2025. Retrosheet expressly permits commercial products when its prominent attribution statement is included. Some play-by-play records are deduced and data may be corrected. This is a high-priority independent historical archive candidate, not a current live feed.  
+**MLB — Retrosheet.** Its official homepage lists the latest release as 2025-11-27, with complete AL/NL play-by-play coverage for 1910–2025 and box-score coverage through 2024 for the AL/NL. CSV daily logs and parsed play-by-play are downloadable. Retrosheet expressly permits commercial products with its prominent attribution statement, but disclaims accuracy guarantees and liability; some play-by-play records are deduced and later corrected. This is a high-priority historical Primary candidate, not a current 2026 feed, and still requires an independent Control.  
 References: https://www.retrosheet.org/downloads/csvdownloads.html ; https://www.retrosheet.org/downloads/csvoverview.html
 
 **Tennis — tennis-api.com.** First-party documentation describes ATP/WTA completed-match results across supported levels, including Challengers and ITF, plus historical odds and point-by-point records with variable match coverage. The provider's upstream owner, applicable commercial/betting rights, correction history and immutable point-in-time semantics still require evidence. Treat as one conditional provider lead, not an approved source.  

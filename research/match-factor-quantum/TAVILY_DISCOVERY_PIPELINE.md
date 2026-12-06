@@ -15,7 +15,7 @@ The collector covers eight project directions:
 
 ## Pipeline
 
-- An authenticated Match-Factor API request runs one Tavily search per selected direction.
+- Every authenticated public Match-Factor discovery request runs one Tavily search for each of the eight fixed directions. The public endpoint does not expose partial direction selection.
 - The collector keeps HTTPS result URLs, title, Tavily snippet, published-date text and relevance score.
 - Results are sent to the private `mfq-tavily-ingest` Supabase Edge Function.
 - The Edge Function authenticates with the existing AI HUB database-bridge token and writes to the append-only `mfq.tavily_discovery_candidates` ledger.
@@ -37,6 +37,6 @@ Every candidate must be resolved to its actual publisher/upstream owner, rights-
 
 Authenticated endpoint: `POST /api/search/mfq-discover`
 
-Body is optional; defaults search all eight directions with five results per direction and Tavily advanced search. The endpoint returns per-direction found/inserted/duplicate/error counts.
+Send a JSON body with optional `max_results` and `search_depth`; defaults are five results per direction and Tavily advanced search. The endpoint always searches all eight directions and returns per-direction found/inserted/duplicate/error counts.
 
-The collector makes at most eight Tavily requests per run, with concurrency limited to two. American football is one direction and its query explicitly searches NFL and NCAA material. No scheduled job is enabled by this change.
+The collector makes exactly eight Tavily search attempts per public run, with concurrency limited to two. American football is one direction and its query explicitly searches NFL and NCAA material. The per-direction outcomes are returned to the caller; the candidate ledger stores only returned candidate rows, so empty/error outcomes are not reconstructable from that ledger alone. Query set version `open-license-and-rights-v2` prioritizes open-license/commercial-use alternatives while retaining official-domain terms checks (including NBA.com). No scheduled job is enabled by this change.
