@@ -26,6 +26,8 @@ class TeamHistoryTests(unittest.TestCase):
             result = history.build_team_history([target], "target")
             self.assertEqual(result["sport"], sport)
             self.assertEqual(result["lookback"], 20)
+            self.assertIs(result["model_eligible"], False)
+            self.assertEqual(result["data_provenance"], "local_sqlite_unverified")
 
     def test_nfl_and_ncaa_are_separate_codes_within_one_direction(self):
         self.assertEqual(history.SPORT_DIRECTION["NFL"], "AMERICAN_FOOTBALL")
