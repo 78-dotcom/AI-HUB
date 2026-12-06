@@ -388,3 +388,100 @@ References:
 8. **MLB** — Retrosheet remains the bounded historical candidate with required attribution; no new independent free Control.
 
 **Conclusion:** HSP is the first materially stronger NHL historical independent-source lead in this discovery sequence, but no complete independent Primary/Control pair is yet qualified across the eight directions. No source is promoted to production. Research/documentation only; no downloads, API calls, account/key creation, ingestion, database writes, Render changes, deployments or merges.
+
+
+---
+
+## Targeted follow-up — zero-cost independent-source search (2026-12-06, second pass)
+
+This pass focused on finding independently collected, commercially reusable same-field records. It did not download datasets or call any sports-data API.
+
+### Major football — martj42 international results: a narrow independent-source lead
+
+- Mon Sport Info's international-results catalogue lists 61,170 men's and women's national-team matches from 1872 onward, with date, teams, score, competition, venue and neutral-ground fields. It identifies the underlying source as `martj42/international_results` and declares CC0-1.0.
+- A separate data-source register at LeagueStats lists `martj42/international_results` and `OpenFootball football.json` as distinct CC0 inputs, while documenting that its own club-league results are imported from OpenFootball and that its international results come from martj42.
+- This is a useful **narrow national-team historical Control lead** against an independently sourced national-team results dataset, but independence is not yet proven merely because repository names differ. Need inspect martj42's collection method and row-level overlap against WFD/OpenFootball; pin exact commit/file/checksum; compare date, teams, competition and score fields; document missing/duplicate/neutral-venue handling and corrections.
+- It does not cover club leagues, live fixtures, lineups, injuries, event data or odds. Do not generalise this lead to all major football.
+- Decision: **UNQUALIFIED, promising limited-scope lead**. No source promotion.
+
+References:
+- https://www.mon-sport-info.com/en/catalogue/football-results-intl
+- https://github.com/martj42/international_results
+- https://leaguestats.online/about/data-sources/
+- https://huggingface.co/datasets/mattcrawford/world-football-match-results
+
+### KHL — historical digitisation is announced, but not an independent open Control
+
+- KHL publicly described a project with the Russian State Library to digitise official match protocols and related newspaper clippings from the first Soviet championship in 1946 onward.
+- A recent discussion quoting KHL leadership reports a separate historical-statistics site is planned for 22 December 2026, with tens of thousands of game sheets and newspaper materials processed. This date and scope are a lead to recheck after launch, not evidence that the site is already available or licensed.
+- The announced archive is a KHL-led digitisation of official historical records. It may become a richer historical reference, but it is not automatically independent from KHL REST/Webcaster or the League's own historical source family. Publication, hosted mirror, commercial and betting rights remain unverified.
+- Decision: **not a Control; monitor only after the announced launch**, then inspect actual terms, field provenance and record-level source labels. No scraping or pre-emptive ingestion.
+
+References:
+- https://www.khl.ru/news/2019/12/17/462853.html
+- https://forums.hfboards.com/threads/digitization-of-individual-teams-statistics-of-all-soviet-russian-leagues-since-1946.2858485/
+
+### Volleyball — historical archive does not grant reuse rights
+
+- Volleyball.org describes a 1994–2010 historical archive containing professional, Olympic, NCAA and other volleyball schedules/results. The archive page states that the preserved content is copyrighted, “All rights reserved,” and that only the main archive snapshot and some assets were preserved.
+- This may help discover historical match references manually, but no open commercial reuse licence or complete machine-readable match-level export was established. It is not a qualified Control.
+- The Mendeley multi-sport score dataset remains Wikipedia-scraped despite its dataset-level CC BY 4.0 declaration; it is not an independently observed scorekeeper source.
+- Decision: **Volleyball remains BLOCKED**. Do not treat archive visibility or dataset compilation licence as rights to underlying match records.
+
+References:
+- https://www.volleyball.org/history
+- https://data.mendeley.com/datasets/2pt4vmyf27/2
+
+### NBA — CC0-labelled downstream tables still do not establish an independent source
+
+- Putting Up Numbers' NBA source page attributes post-1993-94 player lines to ESPN box scores/schedules via hoopR and older rows to Eoin A. Moore's Kaggle archive. It explicitly distinguishes its own CC BY 4.0 calculations from source data governed by the respective upstream terms.
+- Eoin Moore's archive has already been traced downstream to NBA.com-derived box scores. The surfaced page therefore adds no independent source family and does not resolve NBA Terms §9's gambling-related restriction absent express consent.
+- Decision: **NBA remains BLOCKED**; no new candidate promoted.
+
+References:
+- https://puttingupnumbers.com/nba/data/
+- https://www.nba.com/termsofuse
+
+### NFL / NCAA — small corrections dataset and official gamebooks do not close the gap
+
+- Putting Up Numbers' NFL page identifies a small dataset of 13 correction rows as its own CC BY 4.0 contribution, but the broader NFL player/game records on that page come from Pro Football Reference, FiveThirtyEight and nflverse. The 13-row correction table is not a broad game-level independent Control.
+- NFL Game Books remain copyright-restricted to media use absent written permission, as recorded in the previous follow-up. NCAA statistics and SportsDataverse NCAA releases remain NCAA-origin or derivative, not independent.
+- Decision: retain exact nflverse-data CC BY 4.0 release candidates only within their documented source family; **no independent NFL/NCAA Control qualified**.
+
+References:
+- https://puttingupnumbers.com/nfl/data/
+- https://support.nfl.com/hc/en-us/articles/35869678028180-Game-Books
+- https://github.com/sportsdataverse/ncaa-mfb-football-data
+
+### MLB — no new free independent same-field source
+
+- Retrosheet remains the strongest historical game-level candidate with its own commercial-use permission and mandatory prominent notice. The surfaced Penny Records database is sourced from Retrosheet and charges per call, so it is both outside the zero-budget rule and not independent.
+- No separate, zero-cost, commercially reusable game-level score/box-score source with documented independent collection was qualified in this pass.
+- Decision: **MLB remains conditional historical Primary candidate; no independent Control**.
+
+References:
+- https://www.retrosheet.org/
+- https://pennyrecords.com/datasets/baseball
+
+### Tennis — no new commercial-use source
+
+- The surfaced large ATP/WTA/Challenger/ITF point-by-point public sample is explicitly CC BY-NC 4.0; the Sackmann archive mirror preserves CC BY-NC-SA 4.0. Neither is suitable for the commercial betting model.
+- No newly surfaced tennis archive established both independent match-level collection and commercial reuse rights.
+- Decision: **Tennis remains blocked for broad/live model use**; ATP 2015 remains only the previously documented narrow test fixture.
+
+References:
+- https://datasetcatalog.nlm.nih.gov/dataset?q=0003342454
+- https://github.com/micahp/tennis-point-by-point-archive
+
+### Eight-direction disposition after this pass
+
+1. **NHL** — HSP remains a promising historical independent-source candidate for 1917-18–2008-09 with mandatory attribution; still not a qualified same-field Control.
+2. **NBA** — blocked; surfaced sources remain NBA.com/ESPN-derived or otherwise rights-restricted.
+3. **KHL** — blocked; announced KHL historical digitisation is not an independent rights-cleared source and is not yet verified as launched.
+4. **Major football** — WFD remains the bounded historical candidate; martj42 adds a promising but unqualified CC0 national-team historical lead only.
+5. **Tennis** — blocked for broad/live use; reviewed large archives remain non-commercial.
+6. **American football (NFL + NCAA Football)** — exact nflverse releases remain bounded candidates; no independent rights-cleared Control; NCAA rights gap unchanged.
+7. **Volleyball** — blocked; historical archive is all-rights-reserved and Mendeley rows are Wikipedia-derived.
+8. **MLB** — Retrosheet remains the conditional historical candidate with required notice; no independent free Control qualified.
+
+**Global conclusion unchanged:** no complete, commercially/betting-cleared independent Primary/Control pair is qualified for any direction. The only meaningful new leads are HSP for historical NHL and martj42 for a limited national-team football subset; both remain unqualified pending record-level validation. Research only: no paid services, API calls, account/key creation, downloads, ingestion, database writes, source promotions, Render changes, deployments or merges.
