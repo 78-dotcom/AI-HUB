@@ -58,6 +58,10 @@ AS $function$
       AND cb.batch_role = 'control'
       AND pb.history_id = h.history_id
       AND cb.history_id = h.history_id
+      AND pb.canonical_event_key = h.canonical_event_key
+      AND cb.canonical_event_key = h.canonical_event_key
+      AND pb.canonical_entity_key = h.canonical_entity_key
+      AND cb.canonical_entity_key = h.canonical_entity_key
       AND pb.sport = h.sport
       AND cb.sport = h.sport
       AND pb.competition = h.competition
@@ -166,6 +170,8 @@ RETURNS TABLE (
   evidence_id uuid,
   record_kind text,
   record_id uuid,
+  canonical_event_key text,
+  canonical_entity_key text,
   field_path text,
   field_group text,
   primary_payload_pointer text,
@@ -184,6 +190,8 @@ RETURNS TABLE (
   control_source_url text,
   primary_source_event_id text,
   control_source_event_id text,
+  primary_source_participant_id text,
+  control_source_participant_id text,
   primary_source_published_at_utc timestamptz,
   primary_source_updated_at_utc timestamptz,
   control_source_published_at_utc timestamptz,
@@ -270,6 +278,8 @@ BEGIN
     e.evidence_id,
     'participant_history'::text,
     e.history_id,
+    h.canonical_event_key,
+    h.canonical_entity_key,
     e.field_path,
     e.field_group,
     e.primary_payload_pointer,
@@ -288,6 +298,8 @@ BEGIN
     cb.source_url,
     pb.source_event_id,
     cb.source_event_id,
+    pb.source_participant_id,
+    cb.source_participant_id,
     pb.source_published_at_utc,
     pb.source_updated_at_utc,
     cb.source_published_at_utc,
@@ -312,6 +324,7 @@ BEGIN
     e.control_value_sha256,
     e.canonicalization_version
   FROM mfq.participant_history_field_evidence e
+  JOIN mfq.entity_match_history h ON h.history_id = e.history_id
   JOIN mfq.participant_history_ingest_batches pb ON pb.batch_id = e.primary_batch_id
   JOIN mfq.participant_history_ingest_batches cb ON cb.batch_id = e.control_batch_id
   JOIN mfq.source_role_assignments pa ON pa.assignment_id = pb.assignment_id
