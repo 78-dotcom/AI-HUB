@@ -83,7 +83,7 @@ A separate note-group audit of the 9,607-row `Sportsleader Data Releases` batch 
 | NHL goalie game logs (older/alternate note) | 94 | 85 | Starter flag explicitly unverified; must not identify actual starter. |
 | NHL goalie performance lines with note-level official recap cross-check | 6 | 3 | Six rows mention an official NHL recap check; exact per-field URLs/values still need manifest-level validation. |
 
-These are row counts, not unique games. The source notes themselves warn that skater team queries can truncate players. Therefore the dataset cannot support complete last-10 / last-20 player coverage by team without player-specific queries. The goalie starter flag must never be treated as a confirmed pre-match starter; it records historical participation and is not a forecast/announcement. No source owner is assigned to Sportsleader Data Releases, and its GitHub Release URL is a distribution location, not the upstream provider.
+These six note groups cover 9,593 rows; 14 rows remain in other note templates not enumerated above. These are row counts, not unique games. The source notes themselves warn that skater team queries can truncate players. Therefore the dataset cannot support complete last-10 / last-20 player coverage by team without player-specific queries. The goalie starter flag must never be treated as a confirmed pre-match starter; it records historical participation and is not a forecast/announcement. No source owner is assigned to Sportsleader Data Releases, and its GitHub Release URL is a distribution location, not the upstream provider.
 
 ## 2. Upstream map from the deployed MCP and data-repository documentation
 
