@@ -77,6 +77,15 @@ This is a source-screening record, not legal advice. A provider's current writte
 
 ## Additional license-compatible leads
 
+### OpenFootball — major football, historical fixtures/results
+
+- Repository: https://github.com/openfootball/football.json
+- License: https://github.com/openfootball/football.json/blob/master/LICENSE.md (CC0 1.0).
+- The repository README says the latest-season JSON files are regenerated daily from upstream Football.TXT sources; the upstream source files themselves do not receive automatic daily updates. Coverage includes the Premier League, Bundesliga, LaLiga, Serie A, Ligue 1 and other competitions.
+- Production registry state: enabled, tier `B_secondary`, with a distinct upstream owner from OpenLigaDB.
+- The existing import contains 3,603 matches / 7,206 team rows across five top-tier leagues, seasons 2024/25, 2025/26 and partial 2026/27. The current 2026/27 data stops at 2026-09-20. It contains final/half-time scores only—no xG, shots, lineups, player statistics, injuries or odds.
+- **Decision:** rights-compatible historical result source and useful cross-check for match identity/results. It is not a current full-featured prediction feed and does not provide an independent second source by itself. Keep promoted/relegated teams and incomplete last-20 coverage tier-aware.
+
 ### OpenLigaDB — major football, match-level results
 
 - Data license: https://www.openligadb.de/en/license
