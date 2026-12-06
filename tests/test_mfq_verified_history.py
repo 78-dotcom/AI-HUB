@@ -19,7 +19,15 @@ def row(day, key="NBA:TEAM:ALPHA", event=None, **changes):
         "entity_name": "Alpha", "opponent_name": "Beta",
         "result": "W", "score": "110-100", "stats": {}, "lineup_context": {},
         "latest_collected_at_utc": "2026-11-02T10:00:00Z",
-        "independent_owner_count": 2, "corroborating_sources": ["feed-a", "feed-b"],
+        "primary_source_id": "primary-uuid", "primary_upstream_owner_id": "owner-primary",
+        "primary_rights_approved": True, "control_source_id": "control-uuid",
+        "control_upstream_owner_id": "owner-control", "control_rights_approved": True,
+        "qc_audit_id": "audit-uuid", "qc_status": "pass",
+        "qc_checked_at_utc": "2026-11-02T10:00:00Z",
+        "qc_expires_at_utc": "2026-12-31T10:00:00Z", "qc_policy_version": "qc-v1",
+        "qc_threshold_policy": {"min_sample_size": 100, "max_discrepancy_rate": 0.03},
+        "qc_sample_size": 100, "qc_match_count": 98, "qc_discrepancy_count": 2,
+        "qc_unresolved_material_discrepancies": 0,
     }
     value.update(changes)
     return value
@@ -145,14 +153,28 @@ class VerifiedHistoryTests(unittest.TestCase):
         self.assertEqual(participant["age_days"], 229)
         self.assertIn("freshness threshold", participant["data_warning"])
 
-    def test_rejects_post_cutoff_or_unverified_rows(self):
+    def test_rejects_qc_audit_outside_prediction_as_of_window(self):
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
-                [row("2026-12-01")], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+                [row("2026-11-01", qc_checked_at_utc="2026-12-02T10:00:00Z")],
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T00:00:00Z",
             )
         with self.assertRaises(history.VerifiedHistoryError):
             history.build_verified_participant_histories(
-                [row("2026-11-01", independent_owner_count=1)],
+                [row("2026-11-01", qc_expires_at_utc="2026-11-30T10:00:00Z")],
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T00:00:00Z",
+            )
+
+    def test_rejects_post_cutoff_or_unverified_rows(self):
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-12-01")], "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+            )
+        with self.assertRaises(history.VerifiedHistoryError):
+            history.build_verified_participant_histories(
+                [row("2026-11-01", control_upstream_owner_id="owner-primary")],
                 "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
             )
 
@@ -170,8 +192,8 @@ class VerifiedHistoryTests(unittest.TestCase):
         for bad_row in (
             row("2026-11-01", stats=None),
             row("2026-11-01", entity_type="coach"),
-            row("2026-11-01", corroborating_sources=["feed-a", " FEED-A "]),
-            row("2026-11-01", corroborating_sources=["feed-a"]),
+            row("2026-11-01", control_upstream_owner_id="owner-primary"),
+            row("2026-11-01", qc_status="warning"),
         ):
             with self.subTest(bad_row=bad_row):
                 with self.assertRaises(history.VerifiedHistoryError):
@@ -210,9 +232,10 @@ class VerifiedHistoryTests(unittest.TestCase):
             adapter = adapter_loader.return_value
             adapter.load_verified_history.return_value = [sample]
             result = history.load_verified_participant_histories(
-                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"]
+                "NBA", "2026-12-01", ["NBA:TEAM:ALPHA"],
+                as_of_utc="2026-12-01T19:00:00Z",
             )
-        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"])
+        adapter.load_verified_history.assert_called_once_with("NBA", "2026-12-01", entity_keys=["NBA:TEAM:ALPHA"], as_of_utc="2026-12-01T19:00:00Z")
         self.assertEqual(result["participants"]["NBA:TEAM:ALPHA"]["sample_size"], 1)
 
     def test_requires_canonical_entity_keys(self):

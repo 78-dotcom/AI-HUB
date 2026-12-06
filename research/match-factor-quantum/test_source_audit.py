@@ -3,97 +3,92 @@ import unittest
 import source_audit
 
 
-def observation(source, value="2-1"):
+def assignment(name, role, owner, *, start="2026-01-01T00:00:00Z", end=""):
     return {
-        "event_key": "event-1",
-        "fact_key": "final_score",
-        "fact_value": value,
-        "source_name": source,
-        "source_url": f"https://example.test/{source}",
-        "retrieved_at_utc": "2026-12-04T20:00:00Z",
+        "sport": "NBA", "competition": "NBA", "field_group": "participant_history",
+        "source_role": role, "source_name": name,
+        "source_url": f"https://{name.lower().replace(' ', '')}.example/feed",
+        "valid_from_utc": start, "valid_to_utc": end,
     }
 
 
-def approved(*sources, scopes=None):
-    use_scopes = sorted(scopes or source_audit.REQUIRED_PREDICTION_SCOPES)
-    return {
-        source: {
-            "status": "approved",
-            "scopes": use_scopes,
-            "reviewed_at_utc": "2026-12-01T10:00:00Z",
+def rights(*items):
+    out = {}
+    for name, role in items:
+        scopes = source_audit.PRIMARY_SCOPES if role == "primary" else source_audit.CONTROL_SCOPES
+        out[name] = {
+            "status": "approved", "scopes": sorted(scopes),
+            "reviewed_at_utc": "2025-12-01T10:00:00Z",
             "reviewed_by": "independent-reviewer",
             "basis_url": "https://provider.example/terms",
         }
-        for source in sources
-    }
+    return out
 
 
-class TwoSourceAuditTests(unittest.TestCase):
-    def test_default_threshold_is_two(self):
-        self.assertEqual(source_audit.MIN_INDEPENDENT_SOURCES, 2)
+class PrimaryControlAssignmentAuditTests(unittest.TestCase):
+    def test_one_primary_plus_one_control_is_ready(self):
+        rows = [assignment("Primary A", "primary", "owner-a"), assignment("QC B", "control", "owner-b")]
+        owners = {"Primary A": "owner-a", "QC B": "owner-b"}
+        result = source_audit.audit_assignments(rows, owners, rights_registry=rights(("Primary A", "primary"), ("QC B", "control")))
+        self.assertEqual(result[0]["status"], "ready")
+        self.assertEqual(len(result[0]["primary_source"]), 1)
+        self.assertEqual(len(result[0]["control_check"]), 1)
+        self.assertFalse(result[0]["control_is_feature_source"])
+        self.assertFalse(result[0]["third_source_required"])
 
-    def test_two_independent_rights_cleared_owners_verify(self):
-        rows = [observation("source-a"), observation("source-b")]
-        owners = {"source-a": "owner-a", "source-b": "owner-b"}
-        result = source_audit.audit_observations(rows, owners, rights_registry=approved(*owners))
-        self.assertEqual(result[0]["status"], "verified_2plus")
-        self.assertEqual(result[0]["independent_source_count"], 2)
+    def test_control_does_not_need_model_training_or_commercial_rights(self):
+        rows = [assignment("Primary A", "primary", "owner-a"), assignment("QC B", "control", "owner-b")]
+        owners = {"Primary A": "owner-a", "QC B": "owner-b"}
+        result = source_audit.audit_assignments(rows, owners, rights_registry=rights(("Primary A", "primary"), ("QC B", "control")))
+        self.assertEqual(result[0]["status"], "ready")
 
-    def test_same_owner_aliases_count_once(self):
-        rows = [observation("mirror-a"), observation("mirror-b")]
-        owners = {"mirror-a": "owner-a", "mirror-b": "owner-a"}
-        result = source_audit.audit_observations(rows, owners, rights_registry=approved(*owners))
-        self.assertEqual(result[0]["status"], "unverified")
-        self.assertEqual(result[0]["independent_source_count"], 1)
+    def test_missing_control_blocks_scope(self):
+        rows = [assignment("Primary A", "primary", "owner-a")]
+        result = source_audit.audit_assignments(rows, {"Primary A": "owner-a"}, rights_registry=rights(("Primary A", "primary")))
+        self.assertEqual(result[0]["status"], "blocked")
+        self.assertTrue(any("No independent Control" in x for x in result[0]["problems"]))
 
-    def test_conflict_blocks_verification(self):
-        rows = [observation("source-a", "2-1"), observation("source-b", "1-2")]
-        owners = {"source-a": "owner-a", "source-b": "owner-b"}
-        result = source_audit.audit_observations(rows, owners, rights_registry=approved(*owners))
-        self.assertEqual(result[0]["status"], "conflict")
+    def test_missing_primary_blocks_scope(self):
+        rows = [assignment("QC B", "control", "owner-b")]
+        result = source_audit.audit_assignments(rows, {"QC B": "owner-b"}, rights_registry=rights(("QC B", "control")))
+        self.assertEqual(result[0]["status"], "blocked")
+        self.assertTrue(any("No Primary" in x for x in result[0]["problems"]))
 
-    def test_missing_rights_record_fails_closed(self):
-        rows = [observation("source-a"), observation("source-b")]
-        owners = {"source-a": "owner-a", "source-b": "owner-b"}
-        result = source_audit.audit_observations(rows, owners, rights_registry={})
-        self.assertEqual(result[0]["status"], "rights_unverified")
-        self.assertEqual(result[0]["independent_source_count"], 0)
+    def test_same_upstream_owner_is_not_independent(self):
+        rows = [assignment("Primary A", "primary", "same-owner"), assignment("QC mirror", "control", "same-owner")]
+        owners = {"Primary A": "same-owner", "QC mirror": "same-owner"}
+        result = source_audit.audit_assignments(rows, owners, rights_registry=rights(("Primary A", "primary"), ("QC mirror", "control")))
+        self.assertEqual(result[0]["status"], "blocked")
 
-    def test_unknown_rights_scope_is_rejected(self):
-        rights = approved("source-a")
-        rights["source-a"]["scopes"].append("unreviewed_magic_permission")
+    def test_two_primaries_overlapping_same_scope_are_rejected(self):
+        rows = [
+            assignment("Primary A", "primary", "owner-a"),
+            assignment("Primary B", "primary", "owner-b"),
+            assignment("QC C", "control", "owner-c"),
+        ]
+        owners = {"Primary A": "owner-a", "Primary B": "owner-b", "QC C": "owner-c"}
+        result = source_audit.audit_assignments(rows, owners, rights_registry=rights(("Primary A", "primary"), ("Primary B", "primary"), ("QC C", "control")))
+        self.assertEqual(result[0]["status"], "blocked")
+        self.assertTrue(any("Overlapping primary assignments" in x for x in result[0]["problems"]))
+
+    def test_primary_rights_and_control_rights_are_role_specific(self):
+        rows = [assignment("Primary A", "primary", "owner-a"), assignment("QC B", "control", "owner-b")]
+        owners = {"Primary A": "owner-a", "QC B": "owner-b"}
+        bad = rights(("Primary A", "primary"), ("QC B", "control"))
+        bad["QC B"]["scopes"] = ["collection"]
+        result = source_audit.audit_assignments(rows, owners, rights_registry=bad)
+        self.assertEqual(result[0]["status"], "blocked")
+
+    def test_naive_timestamp_is_rejected(self):
+        rows = [assignment("Primary A", "primary", "owner-a"), assignment("QC B", "control", "owner-b")]
+        rows[0]["valid_from_utc"] = "2026-01-01T00:00:00"
         with self.assertRaises(ValueError):
-            source_audit.audit_observations(
-                [observation("source-a")], {"source-a": "owner-a"}, rights_registry=rights
-            )
-
-    def test_missing_required_scope_excludes_source(self):
-        rows = [observation("source-a"), observation("source-b")]
-        owners = {"source-a": "owner-a", "source-b": "owner-b"}
-        scopes = source_audit.REQUIRED_PREDICTION_SCOPES - {"commercial_use"}
-        result = source_audit.audit_observations(rows, owners, rights_registry=approved(*owners, scopes=scopes))
-        self.assertEqual(result[0]["status"], "rights_unverified")
-
-    def test_two_eligible_owners_can_verify_with_blocked_third_source(self):
-        rows = [observation("source-a"), observation("source-b"), observation("blocked")]
-        owners = {"source-a": "owner-a", "source-b": "owner-b", "blocked": "owner-c"}
-        rights = approved("source-a", "source-b")
-        rights["blocked"] = {
-            "status": "restricted", "scopes": [],
-            "reviewed_at_utc": "2026-12-01T10:00:00Z",
-            "reviewed_by": "reviewer", "basis_url": "https://blocked.example/terms",
-        }
-        result = source_audit.audit_observations(rows, owners, rights_registry=rights)
-        self.assertEqual(result[0]["status"], "verified_2plus")
-        self.assertEqual(result[0]["independent_source_count"], 2)
+            source_audit.audit_assignments(rows, {"Primary A": "owner-a", "QC B": "owner-b"}, rights_registry=rights(("Primary A", "primary"), ("QC B", "control")))
 
     def test_unknown_source_is_rejected(self):
+        rows = [assignment("Unknown", "primary", "owner-a")]
         with self.assertRaises(ValueError):
-            source_audit.audit_observations([observation("unknown")], {}, rights_registry={})
-
-    def test_minimum_is_fixed_at_two(self):
-        with self.assertRaises(ValueError):
-            source_audit.audit_observations([], {}, minimum_sources=3)
+            source_audit.audit_assignments(rows, {}, rights_registry={})
 
 
 if __name__ == "__main__":

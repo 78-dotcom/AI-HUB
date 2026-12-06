@@ -1,4 +1,4 @@
-"""Fail-closed readers for two-owner verified participant and score history.
+"""Fail-closed readers for primary-source participant and score history with independent QC.
 
 Participant history uses mfq.verified_entity_match_history through the dedicated
 participant RPC. Score-only history uses mfq.verified_score_history through a
@@ -28,13 +28,31 @@ REQUIRED_FIELDS = {
     "sport", "competition", "season", "match_id", "match_date",
     "entity_type", "entity_name", "opponent_name", "result", "score",
     "stats", "lineup_context", "latest_collected_at_utc",
-    "independent_owner_count", "corroborating_sources",
+    "primary_source_id", "primary_upstream_owner_id", "primary_rights_approved",
+    "control_source_id", "control_upstream_owner_id", "control_rights_approved",
+    "qc_audit_id", "qc_status", "qc_checked_at_utc", "qc_expires_at_utc",
+    "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
     "canonical_event_key", "canonical_entity_key",
 }
 
 
 class VerifiedDataError(RuntimeError):
     """Raised when verified data cannot be retrieved or fails its contract."""
+
+
+def _validate_primary_control(row: dict, *, as_of_utc: str | None = None) -> None:
+    from pathlib import Path
+    import importlib.util
+    module_path = Path(__file__).resolve().with_name("source_quality.py")
+    spec = importlib.util.spec_from_file_location("mfq_source_quality_adapter", module_path)
+    if spec is None or spec.loader is None:
+        raise VerifiedDataError("Primary/control quality validator is unavailable.")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        module.validate_primary_control_provenance(row, as_of_utc=as_of_utc)
+    except module.SourceQualityError as exc:
+        raise VerifiedDataError(str(exc)) from exc
 
 
 def _credentials() -> tuple[str, str]:
@@ -50,7 +68,9 @@ def _credentials() -> tuple[str, str]:
     return url, key
 
 
-def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
+def _validate_row(
+    row: Any, sport: str, before_date: str | None = None, *, as_of_utc: str | None = None
+) -> dict:
     if not isinstance(row, dict):
         raise VerifiedDataError("Verified view returned a non-object row.")
     missing = REQUIRED_FIELDS - set(row)
@@ -60,19 +80,7 @@ def _validate_row(row: Any, sport: str, before_date: str | None = None) -> dict:
         )
     if str(row["sport"]).upper() != sport:
         raise VerifiedDataError("Verified view returned a row for another sport.")
-    try:
-        owner_count = int(row["independent_owner_count"])
-    except (TypeError, ValueError) as exc:
-        raise VerifiedDataError("Invalid independent_owner_count.") from exc
-    if owner_count < 2:
-        raise VerifiedDataError("Row does not have two independent owners.")
-    sources = row["corroborating_sources"]
-    if (
-        not isinstance(sources, list)
-        or any(not isinstance(source, str) or not source.strip() for source in sources)
-        or len({source.strip().casefold() for source in sources}) < 2
-    ):
-        raise VerifiedDataError("Row lacks two distinct corroborating source names.")
+    _validate_primary_control(row, as_of_utc=as_of_utc)
     if not str(row["canonical_event_key"] or "").strip():
         raise VerifiedDataError("Missing canonical_event_key.")
     if not str(row["canonical_entity_key"] or "").strip():
@@ -125,6 +133,7 @@ def _load_rpc_rows(
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
     filter_entity_keys_locally: bool = False,
+    as_of_utc: str | None = None,
 ) -> list[dict]:
     sport = sport.upper().strip()
     if sport not in SUPPORTED_SPORTS:
@@ -133,10 +142,20 @@ def _load_rpc_rows(
     if not 1 <= page_size <= 1000:
         raise ValueError("page_size must be between 1 and 1000")
     selected_keys = _normalize_entity_keys(entity_keys)
+    if rpc_name in {PARTICIPANT_RPC, SCORE_RPC} and as_of_utc is None:
+        raise ValueError("as_of_utc is required for point-in-time participant history.")
 
     base_url, key = _credentials()
     endpoint = f"{base_url}/rest/v1/rpc/{rpc_name}"
     body_payload = {"p_sport": sport, "p_before_date": cutoff}
+    if as_of_utc is not None:
+        try:
+            as_of = datetime.fromisoformat(as_of_utc.replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise ValueError("as_of_utc must be a valid ISO-8601 timestamp.") from exc
+        if as_of.tzinfo is None:
+            raise ValueError("as_of_utc must include a timezone.")
+        body_payload["p_as_of_utc"] = as_of.astimezone(timezone.utc).isoformat()
     if selected_keys is not None and not filter_entity_keys_locally:
         body_payload["p_entity_keys"] = selected_keys
     body = json.dumps(body_payload).encode("utf-8")
@@ -174,7 +193,7 @@ def _load_rpc_rows(
 
         if not isinstance(payload, list):
             raise VerifiedDataError("Verified Supabase view did not return a JSON array.")
-        checked = [_validate_row(row, sport, cutoff) for row in payload]
+        checked = [_validate_row(row, sport, cutoff, as_of_utc=as_of_utc) for row in payload]
         if selected_keys is not None and filter_entity_keys_locally:
             allowed = set(selected_keys)
             checked = [row for row in checked if row["canonical_entity_key"] in allowed]
@@ -192,8 +211,9 @@ def load_verified_history(
     *,
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
+    as_of_utc: str | None = None,
 ) -> list[dict]:
-    """Fetch detailed two-owner participant rows, filtering entity keys locally.
+    """Fetch detailed primary-source participant rows with as-of independent QC, filtering entity keys locally.
 
     This calls the two-argument participant RPC only. It never routes participant
     history through the separate score-only RPC.
@@ -205,6 +225,7 @@ def load_verified_history(
         page_size=page_size,
         entity_keys=entity_keys,
         filter_entity_keys_locally=True,
+        as_of_utc=as_of_utc,
     )
 
 
@@ -214,8 +235,9 @@ def load_verified_score_history(
     *,
     page_size: int = PAGE_SIZE,
     entity_keys: list[str] | None = None,
+    as_of_utc: str | None = None,
 ) -> list[dict]:
-    """Fetch two-owner final-score-only history through its distinct RPC."""
+    """Fetch score-only history through its distinct primary/QC-aware RPC."""
     return _load_rpc_rows(
         SCORE_RPC,
         sport,
@@ -223,6 +245,7 @@ def load_verified_score_history(
         page_size=page_size,
         entity_keys=entity_keys,
         filter_entity_keys_locally=False,
+        as_of_utc=as_of_utc,
     )
 
 
@@ -236,7 +259,7 @@ def load_verified_event_facts(
     fact_types: list[str] | None = None,
     page_size: int = PAGE_SIZE,
 ) -> list[dict]:
-    """Fetch rights-cleared two-owner facts for one canonical event via server-only RPC."""
+    """Fetch rights-cleared primary facts with independent QC for one event."""
     normalized_sport = sport.upper().strip()
     if normalized_sport not in SUPPORTED_SPORTS:
         raise ValueError(f"Unsupported Match-Factor sport: {normalized_sport}")
@@ -313,9 +336,12 @@ def load_verified_event_facts(
                 raise VerifiedDataError("Verified event-facts RPC returned a non-object row.")
             required = {
                 "fact_key", "sport", "competition", "event_name", "subject",
-                "fact_type", "fact_value", "independent_owner_count",
-                "corroborating_sources", "corroborating_source_ids",
-                "latest_observed_at_utc", "canonical_event_key", "canonical_fact_key",
+                "fact_type", "fact_value", "latest_observed_at_utc",
+                "canonical_event_key", "canonical_fact_key",
+                "primary_source_id", "primary_upstream_owner_id", "primary_rights_approved",
+                "control_source_id", "control_upstream_owner_id", "control_rights_approved",
+                "qc_audit_id", "qc_status", "qc_checked_at_utc", "qc_expires_at_utc",
+                "qc_policy_version", "qc_threshold_policy", "qc_sample_size", "qc_match_count", "qc_discrepancy_count",
             }
             missing = required - set(row)
             if missing:
@@ -324,20 +350,7 @@ def load_verified_event_facts(
                 raise VerifiedDataError("Verified event-facts RPC returned another sport.")
             if row["canonical_event_key"] != event_key:
                 raise VerifiedDataError("Verified event-facts RPC returned another event.")
-            try:
-                owner_count = int(row["independent_owner_count"])
-            except (TypeError, ValueError) as exc:
-                raise VerifiedDataError("Invalid event-fact independent_owner_count.") from exc
-            sources = row["corroborating_sources"]
-            source_ids = row["corroborating_source_ids"]
-            if (
-                owner_count < 2
-                or not isinstance(sources, list)
-                or len({str(item).strip().casefold() for item in sources if str(item).strip()}) < 2
-                or not isinstance(source_ids, list)
-                or len({str(item).strip() for item in source_ids if str(item).strip()}) < 2
-            ):
-                raise VerifiedDataError("Event fact lacks two distinct sources and owner groups.")
+            _validate_primary_control(row, as_of_utc=before.isoformat())
             if row["fact_value"] is None or not str(row["fact_type"] or "").strip():
                 raise VerifiedDataError("Verified event fact has no value or fact type.")
             try:

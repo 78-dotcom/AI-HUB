@@ -58,7 +58,7 @@ def _probabilities(value: Any) -> dict[str, float]:
 def _load_verified_settlement(
     sport: str, canonical_event_key: str, kickoff_utc: str
 ) -> dict[str, Any] | None:
-    """Load one two-owner final-result fact from the private Supabase view."""
+    """Load one rights-cleared primary final-result fact with traceable provenance and QC."""
     from pathlib import Path
     import importlib.util
     module_path = Path(__file__).resolve().with_name("verified_data.py")
@@ -180,7 +180,7 @@ def evaluate_verified_walk_forward(
                 "kickoff_utc": kickoff.isoformat(),
                 "sport": fixture["sport"],
                 "market": fixture["market"],
-                "reason": "No unique two-owner final_result fact is available after kickoff.",
+                "reason": "No unique rights-cleared primary final_result fact with valid QC is available after kickoff.",
             })
             continue
 
@@ -216,6 +216,6 @@ def evaluate_verified_walk_forward(
         "accuracy": sum(row["predicted"] == row["actual"] for row in scored) / count if count else None,
         "predictions": scored,
         "blocked": blocked,
-        "protocol": "Chronological kickoff order; 20 fresh two-owner verified participant matches; rights-filtered two-owner target facts observed before kickoff; prediction engine completes before final_result labels are fetched from the same rights-filtered view strictly after kickoff; actual outcome never enters engine execution; blocked fixtures excluded from accuracy and retained in coverage.",
+        "protocol": "Chronological kickoff order; 20 fresh primary-source participant matches with current independent QC; rights-filtered primary target facts observed before kickoff; prediction engine completes before final_result labels are fetched from the same rights-filtered view strictly after kickoff; actual outcome never enters engine execution; blocked fixtures excluded from accuracy and retained in coverage.",
         "limitations": "No ROI, EV or closing-line value is reported because archived bookmaker prices and settlement rules are not part of this verified walk-forward input.",
     }

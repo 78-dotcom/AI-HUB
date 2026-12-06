@@ -1,7 +1,7 @@
 # Match-Factor source-rights clearance
 
 This is a mandatory gate separate from source ownership, source reliability and
-the two-owner corroboration threshold. A source may be technically public,
+the one-Primary plus independent-Control QC policy. A source may be technically public,
 enabled in the registry, or owned by an official league and still be ineligible
 for a particular use.
 
@@ -157,10 +157,10 @@ groups. These mappings are not rights approvals. The first review queue is:
 |---|---|---|
 | Football | OpenFootball; OpenLigaDB | OpenFootball's CC0 declaration needs upstream Football.TXT provenance review; OpenLigaDB needs ODbL attribution/share-alike and API fair-use implementation review. |
 | Tennis | ATP Tour; WTA; ITF | Separate official owners exist, but collection, retention, model use and commercial prediction scopes have not been approved. Match-level coverage also varies. |
-| KHL | KHL.ru and KHL Webcaster | Both map to the same owner group; they are not independent corroboration. No unrestricted bulk-reuse licence is recorded. |
-| NHL | NHL.com Stats and NHL EDGE | Both map to the same owner group; they are not independent corroboration. Automated collection permission remains unresolved. |
-| MLB | MLB Official Stats and Baseball Savant | Both map to the same owner group; they are not independent corroboration. Rights for automated collection and commercial prediction use remain unreviewed. |
-| Volleyball | FIVB VIS and Volleyball World | Both map to the same owner group; they are not independent corroboration. Public-field access and intended use require review. |
+| KHL | KHL.ru and KHL Webcaster | Both map to the same owner group; they cannot form an independent Primary-Control pair for overlapping fields. No unrestricted bulk-reuse licence is recorded. |
+| NHL | NHL.com Stats and NHL EDGE | Both map to the same owner group; they cannot form an independent Primary-Control pair for overlapping fields. Automated collection permission remains unresolved. |
+| MLB | MLB Official Stats and Baseball Savant | Both map to the same owner group; they cannot form an independent Primary-Control pair for overlapping fields. Rights for automated collection and commercial prediction use remain unreviewed. |
+| Volleyball | FIVB VIS and Volleyball World | Both map to the same owner group; they cannot form an independent Primary-Control pair for overlapping fields. Public-field access and intended use require review. |
 | NBA | NBA-owned sources | Disabled for Match-Factor betting analysis; no eligible alternative owner group is currently mapped. |
 | NFL / NCAA | NFL official source; NCAA.com / CFP sources | Different owner groups exist, but coverage is not equivalent: CFP rankings are not a second game-stat/results feed. Source-use rights and second-owner match coverage remain incomplete. |
 
@@ -221,7 +221,7 @@ college football cannot corroborate an NFL event, and vice versa.
 CFBD and nflverse are not a pair for the same event: they cover different
 competitions. SportsDataIO is a possible second provider for either competition,
 but no feed-level provenance or commercial agreement has been established.
-No two-owner pair is approved for NFL or NCAA football. No API key, free trial,
+No rights-cleared Primary + independent Control assignment is approved for NFL or NCAA football. No API key, free trial,
 paid subscription, sales enquiry or import was made. See
 [AMERICAN_FOOTBALL_PAIR_AUDIT_2026-12-05.md](AMERICAN_FOOTBALL_PAIR_AUDIT_2026-12-05.md)
 for the full feed-by-feed audit.
@@ -238,7 +238,7 @@ for the full feed-by-feed audit.
   https://www.retrosheet.org/downloads/csvoverview.html,
   https://www.retrosheet.org/downloads/othercsvs.html.
 - MLB Official Stats and Baseball Savant remain the same MLB upstream-owner
-  group. They cannot corroborate one another as independent owners. MLB.com
+  group. They cannot form an independent Primary-Control pair for overlapping fields. MLB.com
   terms restrict automated collection and commercial reuse absent the
   necessary permission. Source:
   https://www.mlb.com/official-information/terms-of-use.
@@ -255,7 +255,7 @@ for the full feed-by-feed audit.
   permission. It is not cleared for the current commercial pipeline.
   Source: https://www.sports-reference.com/data_use.html.
 
-No two-owner, rights-cleared MLB match-history pair is approved. Retrosheet
+No rights-cleared Primary + independent Control assignment is approved for MLB match history. Retrosheet
 plus SportsDataIO is only a possible pairing pending a commercial agreement,
 feed-level upstream provenance and event/fact reconciliation. Retrosheet's
 historical coverage must not be silently extended into 2026. See
@@ -343,7 +343,7 @@ historical coverage must not be silently extended into 2026. See
   without a licence and prohibit scraping/data mining for betting or model
   training. Sources: https://github.com/ryantjx/tennis-match-data/blob/main/DATA_LICENSE.md
   and https://results.tennisdata.com/en/terms-and-conditions.
-- No two-owner, rights-cleared tennis match-history pair is approved yet.
+- No rights-cleared Primary + independent Control assignment is approved yet for tennis match history.
 
 
 ### Follow-up coverage and source-origin checks (2026-12-05)
@@ -358,10 +358,10 @@ historical coverage must not be silently extended into 2026. See
 
 ### Cross-sport API provider candidates (2026-12-05)
 
-- **DunkAPI / OWSH Unlimited LLC**: its current terms allow storage, derived use, research, backtesting, model training and commercial products on both free and paid plans, but prohibit raw-feed redistribution. The service provides 500 free monthly credits after email verification. Crucially, OWSH states that it combines public sources and archives but does not publish a source list per dataset and grants no league rights. It is therefore a strong rights candidate but **not an independent upstream corroborator until dataset-level provenance is supplied**. OWSH also operates PuckAPI, AcesAPI and FastballAPI; these are one owner group, not four. Sources: https://dunkapi.com/terms and https://dunkapi.com/docs/timing-and-rights.
+- **DunkAPI / OWSH Unlimited LLC**: its current terms allow storage, derived use, research, backtesting, model training and commercial products on both free and paid plans, but prohibit raw-feed redistribution. The service provides 500 free monthly credits after email verification. Crucially, OWSH states that it combines public sources and archives but does not publish a source list per dataset and grants no league rights. It is therefore a strong rights candidate but **not eligible as an independent QC Control until dataset-level upstream provenance is supplied**. OWSH also operates PuckAPI, AcesAPI and FastballAPI; these are one owner group, not four. Sources: https://dunkapi.com/terms and https://dunkapi.com/docs/timing-and-rights.
 - **SportStatsAPI / Modulout LLC**: its terms permit storage and model use, and commercial use on paid plans; its free API plan is explicitly non-commercial. It has broad NHL/KHL/volleyball coverage, but paid access is not assumed for this project. Even on a paid plan, the upstream source/attribution carried by each dataset must be preserved; the API vendor is not automatically a second upstream owner. Sources: https://sportstatsapi.com/legal/terms/ and https://sportstatsapi.com/docs/coverage/hockey/.
 - **Volleyball API**: its Archive plan advertises every match since 2001 and commercial use at USD 39/month; the free tier is limited to current/yesterday matches and is not commercially licensed. Do not bulk-ingest the free tier or silently assume the paid plan. Source: https://volleyballapi.com/.
-- For NHL/NBA/MLB/tennis, OWSH's sports-specific APIs may provide a consistent integration path, but all four are one provider-owner group and the undisclosed upstream sources prevent independent-owner counting. A separate league or licensed provider is still required for corroboration.
+- For NHL/NBA/MLB/tennis, OWSH's sports-specific APIs may provide a consistent integration path, but all four are one provider-owner group and the undisclosed upstream sources prevent independent-owner counting. A separate licensed provider with independent collection and correction lineage is still required for the QC Control role.
 
 **football-data.org v4 adapter — permission-gated, not approved.** The adapter exists, but the provider's published general terms are dated 2018, require visible attribution, bind an API key to a single application and state that after cancellation the customer may no longer reference the acquired football data on its own site/service. The public terms do not clearly grant the full Match-Factor scopes for long-term private retention, model training, public prediction outputs and commercial use. Keep the adapter disabled for persistent Match-Factor use until current written terms or a provider-specific licence confirms all six scopes. Sources: https://www.football-data.org/about and https://www.football-data.org/documentation/api.
 
@@ -510,7 +510,7 @@ not disclosed. AcesAPI also lacks field-level source mapping. Jeff Sackmann
 historical datasets are CC BY-NC-SA 4.0 and are not admitted for commercial use.
 No accounts, trials, subscriptions, enquiries or imports were initiated. Keep
 tennis data excluded from verified research, backtests and predictions pending
-written rights and two independent upstream owner groups for each relevant
+written rights and a rights-cleared Primary and independent Control for each relevant
 circuit and match fact.
 
 
@@ -532,7 +532,7 @@ do not expressly authorize a model-training corpus. Sportradar Global Ice
 Hockey's reviewed public materials do not confirm KHL coverage. No accounts,
 trials, subscriptions, enquiries or imports were initiated. Keep KHL data
 excluded from verified research, backtests and predictions pending written
-rights and two independent upstream owner groups.
+rights for the Primary and independent QC Control.
 
 
 ### NBA audit update (2026-12-05)
@@ -547,7 +547,7 @@ owner. SportsDataIO has commercial licensing options for storage, ML and betting
 analytics, but its NBA field-level upstream provenance remains undisclosed.
 Goalserve aggregates stadium/TV reporting, collection and data exchange without
 an NBA field-level map. No NBA data is admitted to verified research, backtests
-or predictions pending written rights and two independent upstream owner groups.
+or predictions pending written rights for the Primary and independent QC Control.
 
 ### Volleyball audit update (2026-12-05)
 
@@ -564,3 +564,8 @@ Statorium are independent-operator candidates but lack complete public upstream
 provenance and/or full model-use rights. No volleyball data is admitted to
 verified research, backtests or predictions pending written rights and two
 independent upstream owners for the same competition and facts.
+
+
+## Binding source-role clarification — 2026-12-05
+
+The source-role rule is **one Primary data source plus one independent QC Control**, not two feature sources and not a per-record two-owner corroboration threshold. Primary must be rights-cleared for feature ingestion and the model's actual uses. Control must be independently owned and rights-cleared for collection plus quality validation; Control observations remain audit evidence and are never merged into model features. No third source is required. The source-owner comparisons above are used only to establish whether a candidate Control is genuinely independent of its assigned Primary for the overlapping sport, competition and fields.

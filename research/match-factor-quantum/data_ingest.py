@@ -79,7 +79,7 @@ def normalize_football_match(match, captured):
 def save_batch(db_path, source, request_url, payload, normalized, http_status=200, *, rights_registry=None):
     source_names = sorted({str(item.get('source') or source).strip() for item in normalized}) or [source]
     for source_name in source_names:
-        eligible, reason, _ = check_source_rights(source_name, rights_registry)
+        eligible, reason, _ = check_source_rights(source_name, 'primary', rights_registry)
         if not eligible:
             raise PermissionError(f'Persistence blocked for source {source_name}: {reason}')
     captured, payload_text = utc_now(), canonical_json(payload)
@@ -105,7 +105,7 @@ def sync_nhl(day, db_path):
     )
 
 def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL', *, rights_registry=None):
-    eligible, reason, _ = check_source_rights('football-data.org v4', rights_registry)
+    eligible, reason, _ = check_source_rights('football-data.org v4', 'primary', rights_registry)
     if not eligible:
         raise PermissionError(
             'football-data.org ingestion is blocked by the structured source-rights gate: '
@@ -139,7 +139,7 @@ def validate_import_rights(row, rights_registry=None):
     if not source_label:
         raise ValueError('CSV source is required to match an exact rights-review record')
     source_name = row['source'].strip()
-    eligible, reason, _ = check_source_rights(source_name, rights_registry)
+    eligible, reason, _ = check_source_rights(source_name, 'primary', rights_registry)
     if not eligible:
         raise PermissionError(f'Source {source_name} is not rights-cleared: {reason}')
     return True
