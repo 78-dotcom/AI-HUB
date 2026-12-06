@@ -1,6 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT extensions.plan(15);
+SELECT extensions.plan(16);
 SET LOCAL session_replication_role = replica;
 
 INSERT INTO mfq.source_role_assignments (
@@ -163,6 +163,12 @@ SELECT extensions.ok(
 SELECT extensions.ok(
  pg_get_viewdef('mfq.verified_research_facts'::regclass,true) ILIKE '%valid_for_utc%',
  'verified event-facts view uses the effective timestamp'
+);
+
+SELECT extensions.ok(
+ pg_get_functiondef('public.mfq_verified_event_facts(text,text,timestamptz,timestamptz,text[])'::regprocedure)
+   ILIKE '%o.source_id = f.control_source_id%',
+ 'event-facts RPC reads the independent Control observation from the Control source'
 );
 
 SELECT * FROM extensions.finish();
