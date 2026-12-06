@@ -75,6 +75,37 @@ This is a source-screening record, not legal advice. A provider's current writte
   > The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
 - **Decision:** Retrosheet is the strongest current rights-compatible MLB historical Primary candidate. Preserve the required notice. It is not automatically a valid Control source: a separate, genuinely independent source with suitable event-level rights is still required.
 
+## Additional license-compatible leads
+
+### OpenLigaDB — major football, match-level results
+
+- Data license: https://www.openligadb.de/en/license
+- API terms: https://www.openligadb.de/en/terms-of-use
+- The data is licensed under ODbL 1.0, which permits free commercial use with attribution and share-alike if a modified database is redistributed. The license is separate from API access terms.
+- API access is currently free and does not require registration. Fair-use guidance asks clients to cache centrally, use `getlastchangedate`, and limit live polling to roughly one request every 30-60 seconds per league.
+- Data is entered and maintained by registered users, has no editorial review and no guarantee of accuracy, completeness or timeliness. Coverage is selective, and there is no public change history or immutable historical snapshot.
+- **Decision:** rights-compatible candidate for fixtures and match results in supported leagues. It is not a substitute for player statistics, lineups, injuries, advanced metrics or a verified Control source. Preserve ODbL attribution and assess share-alike obligations before redistributing a modified database.
+
+### nflverse — NFL historical play-by-play and player data
+
+- Data repository and license: https://github.com/nflverse/nflverse-data
+- nflverse states that most datasets are licensed CC-BY 4.0; FTN-provided datasets are CC-BY-SA 4.0 and must be treated separately. Its licensing guidance says commercial use is permitted with attribution for CC-BY 4.0 data.
+- The CC license only covers rights the dataset publisher is authorized to grant. Dataset-by-dataset provenance and any underlying third-party restrictions still need review; do not assume the repository license clears every underlying source.
+- **Decision:** promising NFL historical Primary candidate for a controlled pilot after checking the exact release, attribution, source provenance and exclusions. Do not mix FTN data into a closed commercial model unless its share-alike obligations are satisfied. This does not cover NCAA football.
+
+### BALLDONTLIE — multi-sport API candidate
+
+- Terms: https://www.balldontlie.io/terms
+- Its current terms expressly permit lawful commercial use, betting-industry use, redistribution and AI model training for Data obtained through its API. It also says the Data may be aggregated from third-party sources and that its permission does not clear third-party rights.
+- The free tier requires an account and is rate-limited; several useful endpoints (game player stats, injuries, advanced stats) are paid. Coverage and accuracy are best-effort.
+- **Decision:** not a no-registration/free solution for the full model. Keep as a possible Control candidate only after BDL identifies upstream provenance and confirms the third-party rights chain for the exact sports/fields. Do not assume it is independent from another provider just because the API vendor is different.
+
+### MoneyPuck — NHL data, but non-commercial restriction
+
+- Data downloads: https://www.moneypuck.com/data.htm
+- The site provides rich game-by-game skater, goalie and line data, including shot-level/xGoals data, but its notice says the data is free for non-commercial use and journalist ad-hoc use; other purposes require contacting the provider. Unapproved scraping is blocked.
+- **Decision:** technically valuable but not cleared for Match-Factor's public/commercial betting use without explicit approval. Do not ingest it under the current no-paid/no-permission policy.
+
 ## Practical consequences
 
 1. **Do not ingest official league statistics just because Tavily found them.** NBA, NHL, KHL, Premier League, ATP/WTA and NFL terms create material restrictions for the project's betting/commercial use.
