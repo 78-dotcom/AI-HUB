@@ -2,7 +2,7 @@
 
 ## Result
 
-The Production label `Sportsleader MCP — Match-Factor hosted endpoint` is not a defensible upstream-source identity. It is an umbrella label attached to **14,876 participant-history rows across five sports**, but the row-level evidence points mainly to GitHub-hosted Parquet exports and ESPN URLs—not to the hosted MCP endpoint itself.
+The Production label `Sportsleader MCP — Match-Factor hosted endpoint` is not a defensible upstream-source identity. It is an umbrella label attached to **14,876 participant-history rows across five sports**. The row-level URLs point mainly to GitHub-hosted Parquet exports and ESPN pages; several row notes explicitly identify Match-Factor MCP v0.10.1 as the retrieval adapter. That distinction matters: the MCP may have been the transport/query path, but it is not the independent upstream owner of the data it returns.
 
 The hosted MCP service is a transport/normalization layer. Its code and documentation identify ESPN as the principal live-data upstream and `WalrusQuant/sportsleader-data` as its historical Parquet source. The Parquet repository itself says its files are convenience copies of underlying public-source data, chiefly ESPN, and that no licence to the underlying data is granted by the repository's MIT licence.
 
@@ -30,7 +30,7 @@ Breakdown of the 14,876 rows labelled as the hosted MCP endpoint:
 Important observations:
 
 - The source record's `base_url` is the hosted `/mcp` endpoint, but the history rows' `source_url` values resolve to `github.com/WalrusQuant/sportsleader-data` / its Releases and, for a subset of NBA rows, `www.espn.com`.
-- NBA notes explicitly describe player logs as `sportsleader-data/ESPN export`; other notes describe the historical games export through Match-Factor MCP v0.10.1. Those are distribution/adapter labels, not independent upstream provenance.
+- NBA notes explicitly describe player logs as `sportsleader-data/ESPN export`; other notes describe the historical games export through Match-Factor MCP v0.10.1. These identify an adapter/distribution path, not an independent upstream owner.
 - Several notes say records were not independently cross-checked. A note that some scores were matched against MLB.com or Land of Basketball applies only to the named rows and fields; it does not make the entire export an independent second source.
 - Both Sportsleader source records have `upstream_owner_id = NULL`. The current `source_owner_registry` has no ESPN owner record. A source-name label and a GitHub URL are not substitutes for upstream-owner mapping.
 - The row timestamps cluster in a short import window on 2026-12-04. They are collection/import timestamps, not the original event-time publication timestamps and not proof of when a source first published or corrected a value.
@@ -65,7 +65,7 @@ The current `main` branch of `78-dotcom/AI-HUB` was inspected:
 - It contains no Sportsleader MCP client, no Sportsleader API call, and no import routine that writes to Production Supabase.
 - The current ingestion module therefore does not explain the Production history rows labelled with the hosted MCP source record.
 
-This confirms a provenance gap, not necessarily a data-integrity failure in every row. The rows may have been imported by a one-off research script, a separate branch, or a manual workflow. The exact import script/run record has not yet been identified. No attempt was made to infer or fabricate it.
+This confirms a provenance gap, not necessarily a data-integrity failure in every row. Some row notes explicitly name MCP v0.10.1 as a retrieval adapter, but the exact importer that wrote those observations into Supabase is not established. The rows may have been imported by a one-off research script, a separate branch, or a manual workflow. No attempt was made to infer or fabricate it.
 
 ## 4. Safe source-owner and QC treatment
 
@@ -94,13 +94,31 @@ Recover the exact 2026-12-04 import workflow from GitHub Actions history, Render
 
 If the import script/run cannot be recovered, mark that legacy batch as provenance-unresolved. Do not retroactively label it as MCP-collected merely because the source record's display name says so.
 
+## 6. Render and GitHub Actions reconciliation
+
+The Render logs for 2026-12-04 19:45–21:15 UTC show:
+
+- `match-factor-sports-data` started on port 10000 at 19:49:47 UTC.
+- No application or request logs were returned for MCP tool calls in the queried window; the only retained MCP entries were the service startup messages.
+- The AI-HUB web service and the AI-HUB migration-bridge service returned no logs in that window. This does not identify a Supabase importer.
+- The first Production rows under the generic MCP source label were collected at 19:52:38 UTC, shortly after the MCP service boot. This timing is consistent with the MCP being used as a retrieval adapter, but without request logs it does not prove which tool calls or payloads were used.
+
+The historical data repository's GitHub Actions records show:
+
+- The 2026-12-04 10:15:07 UTC `Nightly data update` run completed successfully at 10:17:19 UTC, including the `Update games and current snapshots` step. This matches the 10:16:22 UTC export timestamp written into the NBA player-log notes.
+- The scheduled runs at 18:01:28 UTC and 19:01:29 UTC both completed successfully but skipped the Install and Update steps after the `Decide whether to update` check. They did not rebuild the export during the Supabase import window.
+
+This narrows the likely chain to: data export refreshed around 10:16 UTC; MCP service started around 19:49 UTC; research rows were imported into Supabase from roughly 19:52–21:01 UTC. The exact MCP request sequence and the client/importer that wrote the Supabase rows remain unproven.
+
 ## References inspected
 
 - MCP server repository at deployed commit: https://github.com/WalrusQuant/sports-leader-mcp/tree/2b7b9b3ed63f2c606264892483577b23e595628e
 - MCP server README (live ESPN feeds and historical export description): https://github.com/WalrusQuant/sports-leader-mcp/blob/2b7b9b3ed63f2c606264892483577b23e595628e/README.md
 - Historical data repository README and explicit source/licence disclosure: https://github.com/WalrusQuant/sportsleader-data/blob/main/README.md
 - Match-Factor ingestion module: https://github.com/78-dotcom/AI-HUB/blob/main/research/match-factor-quantum/data_ingest.py
+- Historical data update run, 2026-12-04 10:15 UTC: https://github.com/WalrusQuant/sportsleader-data/actions/runs/47314137696
+- Scheduled run, 2026-12-04 19:01 UTC: https://github.com/WalrusQuant/sportsleader-data/actions/runs/47403901894
 
 ## Audit boundary
 
-All Supabase inspection was read-only. No Production rows, source records, owner mappings, migrations, service settings, deployments, or secrets were changed. No source was promoted.
+All Supabase inspection was read-only. Render logs, GitHub Actions and source repositories were inspected read-only. No Production rows, source records, owner mappings, migrations, service settings, deployments, or secrets were changed. No source was promoted.
