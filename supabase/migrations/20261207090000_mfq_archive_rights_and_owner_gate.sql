@@ -120,6 +120,7 @@ BEGIN
             own.owner_key,
             own.verification_basis,
             s.rights_notes,
+            s.source_type,
             s.sport_scope,
             supplied.captured_at,
             supplied.source_url
