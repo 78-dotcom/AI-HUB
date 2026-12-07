@@ -158,6 +158,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["last_games"][0]["date"], "2026-10-04")
         self.assertEqual(result["last_games"][-1]["date"], "2026-10-23")
         self.assertEqual(result["last_games"][0]["home_away"], "home")
+        self.assertEqual(result["last_games"][0]["corroborating_source_match_ids"], ["OPENFOOTBALL|match-1", "OPENLIGADB|match-1"])
         self.assertEqual(result["verification_rule"], "exactly one primary plus one independent control source")
         self.assertFalse(result["current_form_complete"])
         self.assertFalse(result["prediction_eligible"])
