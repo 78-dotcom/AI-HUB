@@ -280,8 +280,7 @@ Read-only grouping of all 32,778 `mfq.entity_match_history` rows by sport/source
 | KHL | 835 | KHL Webcaster and KHL.ru share the same upstream owner; Silasporta has no owner mapping. All disabled/unlicensed. | Blocked; no independent enabled pair. |
 | MLB | 1,528 | Sportsleader and MLB Official Stats are disabled/unlicensed; Retrosheet is enabled but has no entity-history rows. | Blocked; no enabled independent pair with usable history. |
 | NBA | 9,679 | Sportsleader MCP and NBA.com Stats are both disabled/unlicensed. | Blocked pending written rights review and source-role/QC approval. |
-| NCAA football | 689 | Sportsleader and NCAA.com are disabled/unlicensed. | Blocked pending written rights review and source-role/QC approval. |
-| NFL | 1,501 | Sportsleader and NFL Official Schedule are disabled/unlicensed. | Blocked pending written rights review and source-role/QC approval. |
+| American football (NFL/NCAA) | 2,190 | NFL and NCAA are separate competition scopes; Sportsleader, NFL Official Schedule and NCAA.com are disabled/unlicensed. | Both sub-scopes blocked pending written rights review and source-role/QC approval. |
 | NHL | 11,236 | Sportsleader Data Releases and Sportsleader MCP share the same upstream owner; NHL.com Stats is disabled/unlicensed; PlayerWON has no owner mapping. | Blocked; no enabled independent pair. |
 | Tennis | 10 | TennisExplorer and AcesAPI are disabled and have no owner mapping. | Blocked; no independent pair. |
 | Volleyball | 52 | Volleyball.it is disabled and has no owner mapping. | Blocked; no independent pair. |
