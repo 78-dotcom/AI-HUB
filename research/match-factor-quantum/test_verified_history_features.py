@@ -93,6 +93,54 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIsNotNone(result["data_warning"])
         self.assertFalse(result["prediction_eligible"])
 
+    def test_verified_score_history_builds_last20_only_with_two_owners(self):
+        rows = []
+        for i in range(23):
+            rows.append({
+                "sport": "FOOTBALL",
+                "competition": "Bundesliga (Germany)",
+                "season": "2025/2026",
+                "match_date": (datetime(2026, 10, 1, tzinfo=timezone.utc) + timedelta(days=i)).date().isoformat(),
+                "entity_type": "team",
+                "entity_name": "FC Bayern München",
+                "opponent_name": f"Opponent {i}",
+                "result": "W" if i % 2 == 0 else "L",
+                "score": "3-1" if i % 2 == 0 else "1-2",
+                "independent_owner_count": 2,
+                "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
+                "latest_collected_at_utc": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
+                "canonical_event_key": f"event-{i}",
+                "canonical_entity_key": "bayern",
+                "prediction_eligible": False,
+            })
+        result = build_last20_verified_score_features(
+            rows, "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z"
+        )
+        self.assertEqual(result["sample_size"], 20)
+        self.assertEqual(result["last_games"][0]["date"], "2026-10-04")
+        self.assertEqual(result["last_games"][-1]["date"], "2026-10-23")
+        self.assertEqual(result["verification_rule"], "one primary plus one independent control source")
+        self.assertFalse(result["prediction_eligible"])
+
+    def test_verified_score_history_rejects_single_owner_and_post_cutoff(self):
+        row = {
+            "sport": "FOOTBALL", "competition": "Bundesliga", "season": "2025/2026",
+            "match_date": "2026-11-01", "entity_type": "team",
+            "entity_name": "FC Bayern München", "opponent_name": "Opponent",
+            "result": "W", "score": "2-0", "independent_owner_count": 1,
+            "corroborating_sources": ["OpenFootball"],
+            "latest_collected_at_utc": "2026-11-02T00:00:00Z",
+            "canonical_event_key": "event-1", "canonical_entity_key": "bayern",
+            "prediction_eligible": False,
+        }
+        result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 0)
+        row["independent_owner_count"] = 2
+        row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
+        row["latest_collected_at_utc"] = "2026-12-02T00:00:00Z"
+        result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 0)
+
     def test_rpc_migration_exposes_source_enablement_and_correct_owner_column(self):
         root = Path(__file__).resolve().parents[2]
         migration = root / "supabase/migrations/20261207082000_mfq_read_research_bundle_source_enabled.sql"
