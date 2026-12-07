@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from source_roles import exact_primary_control, source_metadata
+from provenance_contract import ProvenanceContractError, validate_primary_control_qc
 
 RPC_NAME = "mfq_read_research_bundle"
 MAX_PAGE_SIZE = 500
@@ -239,6 +240,17 @@ def load_research_evidence_bundle(
                         or not row.get("score")
                     ):
                         raise ResearchDataError(f"{key} failed its exact-1+1-independent-upstream-owner provenance gate.")
+                    try:
+                        qc_provenance = validate_primary_control_qc(row, cutoff)
+                    except ProvenanceContractError as exc:
+                        raise ResearchDataError(f"{key} failed its current rights/QC gate: {exc}") from exc
+                    if (
+                        qc_provenance["primary_source_id"] != primary_ids[0]
+                        or qc_provenance["control_source_id"] != control_ids[0]
+                        or qc_provenance["primary_upstream_owner_id"] != reviewed[primary_ids[0]]["upstream_owner_id"]
+                        or qc_provenance["control_upstream_owner_id"] != reviewed[control_ids[0]]["upstream_owner_id"]
+                    ):
+                        raise ResearchDataError(f"{key} QC provenance roles do not match the reviewed source-role registry.")
                     row = dict(row)
                     row["independent_owner_count"] = 2
                     row["corroborating_source_ids"] = pair_source_ids
