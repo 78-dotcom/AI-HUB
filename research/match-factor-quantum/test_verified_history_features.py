@@ -192,6 +192,20 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         history_migration = root / "supabase/migrations/20261207082300_mfq_verified_entity_match_history_3source.sql"
         history_sql = history_migration.read_text(encoding="utf-8")
         self.assertIn("HAVING count(distinct s.upstream_owner_id) >= 3", history_sql)
+        archive_gate = root / "supabase/migrations/20261207082750_mfq_archive_three_owner_gate.sql"
+        gate_sql = archive_gate.read_text(encoding="utf-8")
+        self.assertIn("p_min_distinct_owners NOT IN (1, 3)", gate_sql)
+        self.assertIn("count(DISTINCT upstream_owner_id)", gate_sql)
+        self.assertIn("'upstream_owner_id', upstream_owner_id", gate_sql)
+        archive_rpc = root / "supabase/migrations/20261207082600_mfq_archive_validate_sources_action.sql"
+        archive_sql = archive_rpc.read_text(encoding="utf-8")
+        self.assertIn("v_prediction_time, 3,", archive_sql)
+        self.assertIn("v_settled, 3,", archive_sql)
+        self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
+        self.assertIn("source->>'upstream_owner_id'", archive_sql)
+        edge_function = root / "supabase/functions/mfq-archive/index.ts"
+        edge_sql = edge_function.read_text(encoding="utf-8")
+        self.assertEqual(edge_sql.count("sourceEvidence(payload.data_sources, 3,"), 3)
 
     def test_naive_timestamps_fail_closed(self):
         rows = self.three_owner_rows(0)
