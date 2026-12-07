@@ -164,7 +164,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ), patch.object(
             client, "get_game_preview", return_value={"probables": {"home": {"player": "Sample Goalie"}, "away": {"player": "Other Goalie"}}}
         ), patch.object(
-            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 20}
+            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [{"date": f"2026-11-{day:02d}", "status": "Final", "score": "1-0"} for day in range(1, 21)]}
         ), patch.object(
             client, "get_official_nhl_roster", return_value={"samplegoalie"}
         ), patch.object(client.time, "sleep"):
@@ -242,7 +242,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ), patch.object(
             client, "get_game_preview", return_value={"injuries": {}}
         ), patch.object(
-            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
+            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [{"date": f"2026-11-{day:02d}", "status": "Final", "score": "1-0"} for day in range(1, 21)]}
         ), patch.object(
             client, "get_team_roster", return_value=roster
         ), patch.object(
