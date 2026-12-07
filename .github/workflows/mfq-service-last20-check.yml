@@ -34,6 +34,9 @@ jobs:
       - name: Test eight-direction sports data client
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_sports_leader_mcp
+      - name: Test fail-closed official NHL and NBA routes
+        working-directory: research/match-factor-quantum
+        run: PYTHONPATH=../.. python -m unittest -v test_service_routes
       - name: Test feature engineering
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_features
