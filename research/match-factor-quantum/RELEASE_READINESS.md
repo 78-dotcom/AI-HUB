@@ -29,7 +29,7 @@ only after source permissions are resolved.
 | Portfolio risk | EV gate and flat 1% per-pick cap; QUBO pairwise risk prototype | Bankroll allocation, market settlement, correlation estimation from data, exposure caps, drawdown and stress tests |
 | Product integration | Research module in separate branch | API/UI integration, user-facing provenance and readiness status, audit log and operator controls |
 | Operations | Unit tests and GitHub Actions | Production secrets, data retention, scheduled ingestion, alerting, backups, failure recovery and security review |
-| Release | Draft PR #12 | Review, merge approval, deployment checks, paper-trading sign-off and rollback plan |
+| Release | Draft PR #76 | Review, merge approval, deployment checks, paper-trading sign-off and rollback plan |
 
 ## Non-negotiable safeguards
 
@@ -56,7 +56,7 @@ only after source permissions are resolved.
 - Rights clearance documented for every sport, provider, data field and use.
 - Complete and timestamped data ingestion with source provenance and quality
   checks; no silent substitutions or guessed values.
-- All five sports have independently calibrated models and sport-specific
+- All eight directions have rights-cleared, independently validated models and direction-specific
   validation sets.
 - Genuine chronological walk-forward backtests and prospective paper trading
   across a sufficiently large, predeclared sample; compare against market
