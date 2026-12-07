@@ -15,14 +15,14 @@ A provider's API terms do not automatically grant rights to third-party logos, i
 
 ## Production registry state
 
-- Total source records: 107.
+- Total source records: 108.
 - Enabled records: 4.
 - Enabled records without documented rights clearance: 0.
 - The four enabled records represent only three distinct upstream owners:
   - OpenFootball Project (two records, one owner).
   - OpenLigaDB Project (one owner).
   - Retrosheet, Inc. (one owner).
-- All other sources are disabled pending documented rights clearance.
+- 104 source records are disabled pending documented rights clearance or credentials/lineage review.
 - Raw records previously collected from disabled sources are retained for audit only. The read-only research RPC filters them out; they are not eligible for model features or verification.
 
 ## Enabled sources
