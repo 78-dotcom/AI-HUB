@@ -3,6 +3,8 @@
 -- The team-perspective row is selected only from the OpenFootball member of that pair.
 -- This projection is score-only research evidence, NOT QC-verified model history.
 -- No synthetic OpenLigaDB match ID is created; provider-specific IDs remain source-specific.
+-- Keep this view isolated from mfq.verified_score_history and all last-20 prediction features.
+-- Promotion requires a separate point-in-time QC review of the complete feature set; score pairing alone is insufficient.
 
 create or replace view mfq.research_score_history_1plus1 as
 with
