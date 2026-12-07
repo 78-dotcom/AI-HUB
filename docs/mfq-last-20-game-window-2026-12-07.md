@@ -19,7 +19,7 @@ The cutoff is the scheduled event date. Rows on or after the cutoff date, rows n
 | Tennis | 10 raw player rows; no entity has 20 scored matches. Valuebetennis is a result-data candidate with field-level rights limitations; no independent pair is integrated. | No verified 20 |
 | American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. There are 0 eligible NFL 1+1 event groups after restricted ESPN/NFL/NCAA feeds were disabled; nflverse shares the NFL upstream owner. | No verified 20 |
 | Volleyball | 52 entity-history rows; separate 4,846 match-result observations and 332 season aggregates are from one 2019 UW-Madison dataset with unmapped per-match provenance. FIVB VIS is disabled pending rights. | No verified 20 |
-| MLB | 1,528 raw rows; 30 teams have 20+ raw scored events, but all lack canonical event keys. Retrosheet is licensed for commercial use with attribution but is not yet ingested. | No verified 20 |
+| MLB | 1,528 raw rows; 30 teams have 20+ raw scored events, but all lack canonical event keys. MLB Official Stats and Statcast/Baseball Savant are disabled pending written rights; Retrosheet is licensed for commercial use with attribution but is not yet ingested. | No verified 20 |
 
 The 588 verified football score rows are not a current-season sample: the latest match date is in May 2026. They must not be described as the latest 20 for a December 2026 fixture.
 
