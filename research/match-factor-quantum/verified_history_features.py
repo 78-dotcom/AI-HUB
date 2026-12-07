@@ -118,7 +118,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
         source_ids = {str(r.get("source_id") or "").strip() for r in candidates if str(r.get("source_id") or "").strip()}
-        if len(candidates) < 3 or len(upstream_owners) < 3 or len(owner_keys) < 3 or len(source_ids) < 3 or len(signatures) != 1:
+        if len(candidates) != 2 or len(upstream_owners) != 2 or len(owner_keys) != 2 or len(source_ids) != 2 or len(signatures) != 1:
             continue
         # The newest copy is used only after all required fields agree.
         selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
