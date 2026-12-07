@@ -203,7 +203,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_final_three_source_migration_and_archive_thresholds(self):
         root = Path(__file__).resolve().parents[2]
-        migration_sql = (root / "supabase/migrations/20261207093816_mfq_final_three_owner_enforcement_20261207.sql").read_text(encoding="utf-8").lower()
+        migration_sql = (root / "supabase/migrations/20261207101556_mfq_archive_three_owner_policy_reconcile_20261207.sql").read_text(encoding="utf-8").lower()
         self.assertIn("having count(distinct s.upstream_owner_id) >= 3", migration_sql)
         self.assertIn("p_min_distinct_owners not in (1, 3)", migration_sql)
         self.assertIn("jsonb_array_length(p_sources) < p_min_distinct_owners", migration_sql)
@@ -230,7 +230,14 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertNotIn("sourceEvidence(payload.data_sources, 2,", edge_sql)
         self.assertIn("odds snapshots require exactly one bookmaker quote source", edge_sql)
         self.assertIn("factual evidence requires at least three independent sources", edge_sql)
+        self.assertIn("value.length > 20", edge_sql)
         self.assertNotIn("1+1", edge_sql)
+        historical_1plus1 = (root / "supabase/migrations/20261207100047_mfq_global_exact_1plus1_source_policy.sql").read_text(encoding="utf-8")
+        historical_drop = (root / "supabase/migrations/20261207100459_mfq_drop_legacy_three_source_alias.sql").read_text(encoding="utf-8")
+        self.assertIn("no-op history marker only", historical_1plus1)
+        self.assertIn("no-op history marker only", historical_drop)
+        self.assertNotIn("CREATE OR REPLACE FUNCTION", historical_1plus1)
+        self.assertNotIn("DROP VIEW", historical_drop)
 
     def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
         root = Path(__file__).resolve().parents[2]
