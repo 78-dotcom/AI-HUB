@@ -12,7 +12,12 @@ history, training or backtesting. The `cross-checked` labels and source counts
 in this earlier diagnostic are legacy labels, not proof of three-source
 verification. A current database check found 294 score-fact groups with exactly
 two upstream owners and zero with three; all 588 associated team-perspective
-rows are therefore excluded from verified training/backtest samples.
+rows are therefore excluded from verified training/backtest samples. A direct
+comparison found 236/588 rows (118 events) in the current Production
+`verified_score_history` view disagree with the raw team-oriented score/result;
+the view must not be used. The pending three-source rewrite uses team-oriented
+result/score and validates it against the fact value without guessing
+home/away from canonical-key order.
 
 ## 1. Read-only Supabase snapshot
 
