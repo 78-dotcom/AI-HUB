@@ -4,7 +4,19 @@
 -- No synthetic OpenLigaDB match ID is created; provider-specific IDs remain source-specific.
 
 create or replace view mfq.verified_score_history as
-with existing_history as (
+with
+-- Versioned, sport-scoped allowlist matching research/match-factor-quantum/source_roles.py.
+-- Only this reviewed Primary + Control pair is admissible for this football bridge.
+approved_source_roles as (
+    select *
+    from (values
+        ('FOOTBALL'::text, 'beeabad2-f90b-4507-ab6a-53a9ff801f3e'::uuid, 'primary'::text,
+         '374cea6d-db35-42c3-9e93-af7ca5da1b1a'::uuid, 'openfootball_project'::text, 'OpenFootball'::text),
+        ('FOOTBALL'::text, '3e3d66d5-4889-4202-86ed-5f12d73356d9'::uuid, 'control'::text,
+         'bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3'::uuid, 'openligadb_project'::text, 'OpenLigaDB'::text)
+    ) as r(sport, source_id, role, upstream_owner_id, owner_key, source_name)
+),
+existing_history as (
     select
         sport,
         competition,
@@ -48,6 +60,15 @@ with existing_history as (
       and entity_type = 'team'
       and prediction_eligible is false
       and score ~ '^[0-9]+-[0-9]+$'
+      and cardinality(corroborating_source_ids) = 2
+      and cardinality(corroborating_upstream_owner_ids) = 2
+      and cardinality(corroborating_owner_keys) = 2
+      and corroborating_source_ids @> array['beeabad2-f90b-4507-ab6a-53a9ff801f3e','3e3d66d5-4889-4202-86ed-5f12d73356d9']::text[]
+      and corroborating_source_ids <@ array['beeabad2-f90b-4507-ab6a-53a9ff801f3e','3e3d66d5-4889-4202-86ed-5f12d73356d9']::text[]
+      and corroborating_upstream_owner_ids @> array['374cea6d-db35-42c3-9e93-af7ca5da1b1a','bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3']::text[]
+      and corroborating_upstream_owner_ids <@ array['374cea6d-db35-42c3-9e93-af7ca5da1b1a','bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3']::text[]
+      and corroborating_owner_keys @> array['openfootball_project','openligadb_project']::text[]
+      and corroborating_owner_keys <@ array['openfootball_project','openligadb_project']::text[]
       and upper(result) =
           case
               when split_part(score, '-', 1)::integer > split_part(score, '-', 2)::integer then 'W'
@@ -64,6 +85,7 @@ paired_facts as (
         array_agg(distinct s.upstream_owner_id::text order by s.upstream_owner_id::text) as owner_ids,
         array_agg(distinct own.owner_key order by own.owner_key) as owner_keys,
         array_agg(distinct s.source_name order by s.source_name) as source_names,
+        array_agg(distinct ar.role order by ar.role) as source_roles,
         max(o.observed_at_utc) as latest_observed_at_utc
     from mfq.verified_research_facts f
     join mfq.research_observations o
@@ -77,6 +99,10 @@ paired_facts as (
      and s.rights_reviewed_at_utc is not null
      and nullif(btrim(s.rights_notes), '') is not null
      and s.upstream_owner_id is not null
+    join approved_source_roles ar
+      on ar.sport = f.sport
+     and ar.source_id = s.source_id
+     and ar.upstream_owner_id = s.upstream_owner_id
     join mfq.source_owner_registry own
       on own.upstream_owner_id = s.upstream_owner_id
      and nullif(btrim(own.owner_key), '') is not null
@@ -88,6 +114,9 @@ paired_facts as (
        and count(distinct o.source_id) = 2
        and count(distinct s.upstream_owner_id) = 2
        and count(distinct own.owner_key) = 2
+       and count(distinct ar.role) = 2
+       and count(*) filter (where ar.role = 'primary') = 1
+       and count(*) filter (where ar.role = 'control') = 1
 ),
 oriented_team_rows as (
     select
@@ -154,6 +183,8 @@ oriented_team_rows as (
     join mfq.source_owner_registry history_owner
       on history_owner.upstream_owner_id = history_source.upstream_owner_id
      and history_owner.owner_key = 'openfootball_project'
+     and history_source.source_id = 'beeabad2-f90b-4507-ab6a-53a9ff801f3e'::uuid
+     and history_source.upstream_owner_id = '374cea6d-db35-42c3-9e93-af7ca5da1b1a'::uuid
      and nullif(btrim(history_owner.verification_basis), '') is not null
     where h.sport = 'FOOTBALL'
       and h.entity_type = 'team'
@@ -161,6 +192,8 @@ oriented_team_rows as (
       and history_source.upstream_owner_id::text = any(p.owner_ids)
       and history_owner.owner_key = any(p.owner_keys)
       and 'openligadb_project' = any(p.owner_keys)
+      and cardinality(p.source_roles) = 2
+      and p.source_roles @> array['primary','control']::text[]
       and h.lineup_context->>'home_away' in ('home', 'away')
       and h.match_date is not null
       and nullif(btrim(h.canonical_entity_key), '') is not null
