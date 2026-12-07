@@ -25,6 +25,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
             "canonical_event_key": f"event-{i}",
             "canonical_entity_key": f"entity-{i}",
             "owner_key": owner,
+            "source_role": "primary" if owner == "primary" else "control" if owner == "control" else "unknown",
             "upstream_owner_id": f"upstream-{owner}",
             "verification_basis": f"Verified upstream owner for {owner}",
             "source_enabled": True,
@@ -138,8 +139,9 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
                 "independent_owner_count": 2,
                 "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
                 "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
-                "corroborating_owner_keys": ["openfootball", "openligadb"],
-                "corroborating_source_ids": ["source-openfootball", "source-openligadb"],
+                "corroborating_owner_keys": ["openfootball_project", "openligadb_project"],
+                "corroborating_source_ids": ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"],
+                "corroborating_source_roles": ["primary", "control"],
                 "lineup_context": {"home_away": "home", "lineups_verified": False},
                 "latest_collected_at_utc": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
                 "canonical_event_key": f"event-{i}",
@@ -173,22 +175,25 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         row["independent_owner_count"] = 2
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
-        row["corroborating_owner_keys"] = ["openfootball", "openligadb"]
-        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb"]
+        row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project"]
+        row["corroborating_source_ids"] = ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"]
+        row["corroborating_source_roles"] = ["primary", "control"]
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 1)
         row["independent_owner_count"] = 3
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Independent Control"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb", "owner-third"]
-        row["corroborating_owner_keys"] = ["openfootball", "openligadb", "third"]
-        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb", "source-third"]
+        row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project", "third"]
+        row["corroborating_source_ids"] = ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9", "third-source"]
+        row["corroborating_source_roles"] = ["primary", "control", "unknown"]
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)
         row["independent_owner_count"] = 2
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
-        row["corroborating_owner_keys"] = ["openfootball", "openligadb"]
-        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb"]
+        row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project"]
+        row["corroborating_source_ids"] = ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"]
+        row["corroborating_source_roles"] = ["primary", "control"]
         row["latest_collected_at_utc"] = "2026-12-02T00:00:00Z"
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)
