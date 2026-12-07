@@ -7,6 +7,7 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import os
 from threading import BoundedSemaphore
 from typing import Any
 
@@ -23,6 +24,48 @@ from quantum_optimizer import (
 )
 
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+
+# Calibration approval is a server-side release control, never client supplied.
+# Empty by default: no declared metadata can make a candidate eligible until a
+# reviewed artifact is added here and the deployment switch is explicitly enabled.
+CALIBRATION_DEPLOYMENT_ENABLED = os.getenv(
+    "MFQ_CALIBRATION_DEPLOYMENT_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes"}
+APPROVED_CALIBRATIONS: dict[tuple[str, str, str], dict[str, Any]] = {}
+
+_CALIBRATION_MATCH_FIELDS = (
+    "source",
+    "model_version",
+    "calibration_method",
+    "calibration_sample_size",
+    "validation_market",
+    "calibration_artifact_sha256",
+    "validation_brier_score",
+    "validation_log_loss",
+    "validation_window_start_utc",
+    "validation_window_end_utc",
+    "calibrated_at_utc",
+)
+
+
+def _calibration_approval(row: dict[str, Any]) -> tuple[bool, str]:
+    provenance = row.get("probability_provenance")
+    if not provenance:
+        return False, "Missing calibration artifact metadata."
+    if not CALIBRATION_DEPLOYMENT_ENABLED:
+        return False, "Server calibration deployment switch is disabled."
+    sport = str(row.get("sport") or "").upper()
+    market = str(row.get("market") or "").strip().lower()
+    model_version = str(provenance.get("model_version") or "").strip()
+    approval = APPROVED_CALIBRATIONS.get((sport, market, model_version))
+    if approval is None:
+        return False, "No server-approved calibration artifact exists for this sport/market/model."
+    if provenance.get("validation_market") != market:
+        return False, "Calibration validation market does not match the candidate market."
+    for field in _CALIBRATION_MATCH_FIELDS:
+        if provenance.get(field) != approval.get(field):
+            return False, f"Calibration metadata field {field} does not match the server-approved artifact."
+    return True, "Matches the server-approved calibration artifact and enabled deployment switch."
 
 
 class ProbabilityProvenance(BaseModel):
@@ -122,16 +165,13 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 evidence_refs=row.get("evidence_refs") or {},
             ))
         classical_ready = bool(classical and classical["evidence_complete"])
-        probability_ready = row.get("probability_provenance") is not None
+        probability_ready, probability_reason = _calibration_approval(row)
         evaluated.append({
             **row,
             "classical_assessment": classical,
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
             "probability_gate": "READY" if probability_ready else "INCOMPLETE",
-            "probability_gate_reason": (
-                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
-                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
-            ),
+            "probability_gate_reason": probability_reason,
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
@@ -305,9 +345,9 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "trials": cardinality_trials,
             "chosen_cardinality": selected_count,
         },
-        "classical_probability_source": "operator-supplied probability with declared calibration artifact metadata; independent artifact verification is not performed by this service; unchanged by QAOA",
+        "classical_probability_source": "server-approved calibration artifact only; probabilities are unchanged by QAOA",
         "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
-        "classical_value_gate": "complete six-factor evidence AND declared calibration artifact metadata/metrics AND positive conservative EV required; independent artifact audit remains a release gate",
+        "classical_value_gate": "complete six-factor evidence AND exact server-approved calibration registry match with deployment switch enabled AND positive conservative EV required",
         "portfolio": selected_rows,
         "solver_comparison": {
             "exact_classical": exact,
