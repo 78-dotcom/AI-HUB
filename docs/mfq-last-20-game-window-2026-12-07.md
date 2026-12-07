@@ -1,46 +1,50 @@
-# MFQ last-20 game context window
-
-Effective on the MFQ research adapter branch from 2026-12-07.
+# Match-Factor last-20 history audit — 2026-12-07
 
 ## Rule
 
-For every upcoming event, request and retain up to the **20 most recent completed games** for each participating team. For tennis, request and retain up to the **20 most recent completed matches** for each participating athlete.
+The historical window is the latest **20 completed matches** for each team or tennis player, strictly before the prediction cutoff. A row is eligible for verified history only when three genuinely independent upstream owners agree on the canonical event, entity, opponent, date, result and score; all sources must be enabled and rights-cleared. Two owners are insufficient. Mirrors and multiple aliases for one upstream owner count once.
 
-The cutoff is the scheduled event date. Rows on or after the cutoff date, rows not marked completed, and rows without a parseable event date are excluded. Results are sorted newest-first before taking the 20-row window. If fewer than 20 valid rows are returned, retain the actual count; do not pad or silently treat the sample as complete.
+The last-20 API is research-only. It returns `prediction_eligible=false` even when a full sample is available, until model calibration and market-specific backtests are independently approved.
 
-## Current history coverage
+## Current rights-filtered coverage
 
-| MFQ direction | Available evidence | Verified 20-game status |
-|---|---|---|
-| NHL | 11,236 raw rows; 64 teams have 20+ raw scored events. Sportsleader/ESPN, NHL.com Stats, NHL EDGE and MoneyPuck are disabled pending rights. | No verified 20 |
-| NBA | 9,679 raw rows; 30 teams have 20+ raw scored events. Sportsleader/ESPN and NBA.com feeds are blocked pending rights. | No verified 20 |
-| KHL | 835 raw rows; 22 teams have 20+ raw scored events. KHL.ru and KHL Webcaster are disabled; they are one upstream owner. | No verified 20 |
-| Association football | 7,248 raw rows; 110 teams have 20+ raw scored events. OpenFootball + OpenLigaDB produce 588 two-source corroborated team-perspective score rows across 294 events and 18 Bundesliga teams (29–34 matches per team) in 2025/2026. This is a historical 1+1 fact-level pair, not a current-season sample. Team-perspective score history remains ineligible until two independent sources provide matching entity-level score/result rows; event-level home/away scores must not be used to infer team orientation. | Historical 20+ exists for 18 teams, but no verified 2026/2027 current-form window |
-| Tennis | 10 raw player rows; no entity has 20 scored matches. Valuebetennis is a result-data candidate with field-level rights limitations; no independent pair is integrated. | No verified 20 |
-| American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. There are 0 eligible NFL 1+1 event groups after restricted ESPN/NFL/NCAA feeds were disabled; nflverse shares the NFL upstream owner. | No verified 20 |
-| Volleyball | 52 entity-history rows; separate 4,846 match-result observations and 332 season aggregates are from one 2019 UW-Madison dataset with unmapped per-match provenance. FIVB VIS is disabled pending rights. | No verified 20 |
-| MLB | 1,528 raw rows; 30 teams have 20+ raw scored events, but all lack canonical event keys. MLB Official Stats and Statcast/Baseball Savant are disabled pending written rights; Retrosheet is licensed for commercial use with attribution but is not yet ingested. | No verified 20 |
+| Direction | Rights-cleared observations | Rights-cleared entity-history rows | Distinct active owners | Verified last-20 sample |
+|---|---:|---:|---:|---|
+| NHL | 0 | 0 | 0 | 0 |
+| NBA | 0 | 0 | 0 | 0 |
+| KHL | 0 | 0 | 0 | 0 |
+| Major football | 1,091 | 7,206 | 1 in entity history; 2 across observations | 0 |
+| Tennis | 0 | 0 | 0 | 0 |
+| NFL/NCAA | 0 | 0 | 0 | 0 |
+| Volleyball | 0 | 0 | 0 | 0 |
+| MLB | 1 | 0 | 1 | 0 |
 
-The 588 legacy two-source football rows are not sufficient for verified team-perspective history: the independent control must match each team entity's score and result, not only the event-level home/away score. The latest match date is in May 2026, so these rows are not a current-season sample or the latest 20 for a December 2026 fixture.
+Football entity history spans 2024-08-15 through 2026-09-20, but all 7,206 rows come from one upstream owner. Football observations include three source IDs but only two independent owners. Neither can satisfy the three-owner rule. MLB has one observation and no match-history sample.
 
-## Collection and integration status
+The full database contains 32,778 raw entity-history rows and 7,223 raw research observations, but most are from sources now disabled pending rights clearance. Disabled-source rows remain stored for audit and are excluded from the protected research RPC and all verification views.
 
-The provider collector can request up to 20 completed games where the API supports it, but restricted feeds are blocked until written rights clearance. The Sportsleader/ESPN provider must not be called merely to list tools or inspect data before clearance. KHL Webcaster and FIVB VIS adapters also have in-code rights gates.
+## Legacy data explicitly excluded
 
-PR #76 adds a read-only /api/research/last20 endpoint that:
-- validates strict pre-event cutoffs;
-- requires exactly two distinct upstream-owner IDs (one primary plus one independent control) and exact field agreement for verified rows;
-- reads the pre-verified football score view under the same archive-key RLS gate;
-- chooses the freshest verified sample rather than preferring a larger stale sample;
-- labels 2025/2026 Bundesliga history as historical baseline only;
-- keeps prediction_eligible=false.
+- The former 294 football fact groups and 588 team-perspective score rows were corroborated by only two owners (OpenFootball and OpenLigaDB).
+- They are not verified under the current three-owner rule and no longer appear in `mfq.verified_research_facts` or `mfq.verified_score_history`.
+- The old Bundesliga 2025/26 sample is historical, not a current-season form window. It must not be used as a substitute for the latest 20 matches.
 
-This code and its migrations are not deployed to the live Render service. No current-season all-eight-direction last-20 collection is active.
+## Endpoint and feature behavior
 
-## Detail and eligibility
+- Render exposes the protected `GET /api/research/last20` endpoint.
+- It combines `mfq.entity_match_history` only after Python rechecks source rights, owner mapping, registered source host, point-in-time cutoff, exact event/entity identity and three-owner field agreement.
+- It compares the freshest verified entity-history window with the verified football score-history window; neither path may bypass the three-owner check.
+- It reports the actual sample size and does not impute missing matches.
+- Current output features include W/D/L form, win rate, simple score averages where score format is unambiguous, opponent, competition, venue/surface and source-owner provenance.
+- Opponent-strength adjustment, player/team advanced metrics, shots/chances/xG, special teams, lineup/injury context, confirmed NHL goalies, tennis serve/return and workload/schedule context are not yet verified end-to-end. They must not be invented or treated as present.
 
-- Team game-stat requests now ask the provider for 20 rows (the provider's public historical-data query supports a larger limit than 20).
-- Association-football schedules retain up to 20 rows per team. To control provider request volume, detailed historical game summaries are currently attached to the two newest unique completed fixtures; the other 18 remain schedule/result context until deeper match-stat enrichment is added.
-- The collector records actual row counts and keeps all collected material research-only. Completion filtering is fail-closed: a score or opponent field without an explicit final/completed status is not enough to enter the 20-game sample.
-- Every slate, preview, history bundle and QC record remains `prediction_eligible=false`. A 20-game window is not proof of source independence or sufficient evidence for a calibrated betting prediction.
-- The shared Sportsleader/ESPN data feed is disabled by default across NHL, NBA, football, tennis, American football and MLB pending express rights. KHL and FIVB VIS adapters are present as technical code only and have separate rights gates. None of the eight directions currently has an authorized live last-20 collection path in this branch. The feature-window and filtering code is implemented and tested, but that does not make the restricted source data eligible.
+## Why no picks are produced
+
+No sport currently has a complete 20-match verified sample. The probability models are not yet connected to a calibrated, rights-cleared, three-source feature pipeline. Every bundle remains `prediction_eligible=false`; the system must return NO BET rather than lower the evidence threshold.
+
+## Source and archive status
+
+- Source registry: 108 records; 4 enabled and rights-cleared; 104 disabled pending rights, credentials or provenance review.
+- Active owners: OpenFootball and OpenLigaDB for football; Retrosheet for MLB. No sport has three active owners.
+- Factual verification and settlement archive actions require three owners. Odds snapshots require one quote source. Prediction archival remains disabled pending independent calibration approval.
+- Detailed rights matrix: `docs/mfq-source-rights-and-provenance-audit-2026-12-07.md`.
