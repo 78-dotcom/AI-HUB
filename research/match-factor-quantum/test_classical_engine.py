@@ -32,12 +32,12 @@ class ClassicalScoringTests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 3,
             },
             evidence_refs={
-                "statistics_form": "last-10",
-                "lineups_injuries": "official",
-                "tactics_opponent": "scout-report",
-                "motivation_psychology": "verified",
-                "fatigue_schedule": "schedule",
-                "odds_movement": "snapshot",
+                "statistics_form": ["https://primary.example/stats", "https://control.example/stats"],
+                "lineups_injuries": ["https://primary.example/lineups", "https://control.example/lineups"],
+                "tactics_opponent": ["https://primary.example/tactics", "https://control.example/tactics"],
+                "motivation_psychology": ["https://primary.example/motivation", "https://control.example/motivation"],
+                "fatigue_schedule": ["https://primary.example/schedule", "https://control.example/schedule"],
+                "odds_movement": ["https://primary.example/odds", "https://control.example/odds"],
             },
         )
 
