@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import time
+import re
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.request
@@ -213,9 +215,54 @@ def get_team_game_stats(league: str, team: str, limit: int = 10) -> Any:
         "league": league,
         "team": team,
         "limit": min(max(int(limit), 1), 10),
-        "sort": "game_date",
         "order": "desc",
     })
+
+
+def get_team_roster(sport: str, league: str, team_id: str) -> Any:
+    return call_tool("get_team", {
+        "sport": sport,
+        "league": league,
+        "teamId": str(team_id),
+        "view": "roster",
+    })
+
+
+def get_teams(sport: str, league: str) -> Any:
+    return call_tool("get_teams", {"sport": sport, "league": league})
+
+
+def _normalize_person_name(value: str) -> str:
+    ascii_name = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]", "", ascii_name.lower())
+
+
+def _collect_names(value: Any) -> set[str]:
+    names: set[str] = set()
+    if isinstance(value, dict):
+        name = value.get("name")
+        if isinstance(name, str) and name.strip():
+            names.add(_normalize_person_name(name))
+        for child in value.values():
+            names.update(_collect_names(child))
+    elif isinstance(value, list):
+        for child in value:
+            names.update(_collect_names(child))
+    return names
+
+
+def _collect_team_ids(value: Any) -> set[str]:
+    ids: set[str] = set()
+    if isinstance(value, dict):
+        team_id = value.get("id")
+        if team_id is not None:
+            ids.add(str(team_id))
+        for child in value.values():
+            ids.update(_collect_team_ids(child))
+    elif isinstance(value, list):
+        for child in value:
+            ids.update(_collect_team_ids(child))
+    return ids
 
 
 EIGHT_DIRECTION_SLATE_PLAN = {
