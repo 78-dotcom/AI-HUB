@@ -460,7 +460,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
 
     roster_tasks: dict[tuple[str, str, str], None] = {}
     league_catalog_tasks: dict[tuple[str, str], None] = {}
-    for game, direction, sport, league, event_id in preview_tasks.values() if include_identity_checks else []:
+    for game, direction, sport, league, event_id in (preview_tasks.values() if include_identity_checks else []):
         if direction in {"NHL", "NBA", "AMERICAN_FOOTBALL"}:
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
