@@ -1,0 +1,53 @@
+-- Verified entity match history across all eight sports.
+-- A row is admitted only when two or more distinct, enabled upstream owners
+-- independently report the same canonical event/entity and agree on the
+-- essential historical fields. Raw history is never promoted by its label.
+
+create or replace view mfq.verified_entity_match_history_1plus1 as
+select
+  h.sport,
+  min(h.competition) as competition,
+  min(h.season) as season,
+  min(h.match_date) as match_date,
+  min(h.entity_type) as entity_type,
+  min(h.entity_name) as entity_name,
+  min(h.opponent_name) as opponent_name,
+  min(h.venue_or_surface) as venue_or_surface,
+  min(h.result) as result,
+  min(h.score) as score,
+  h.canonical_event_key,
+  h.canonical_entity_key,
+  count(distinct s.upstream_owner_id)::integer as independent_owner_count,
+  array_agg(distinct own.owner_key order by own.owner_key) as corroborating_owner_keys,
+  array_agg(distinct s.source_name order by s.source_name) as corroborating_sources,
+  array_agg(distinct h.source_url order by h.source_url) as source_urls,
+  max(h.collected_at_utc) as latest_collected_at_utc,
+  false as prediction_eligible
+from mfq.entity_match_history h
+join mfq.research_sources s
+  on s.source_id = h.source_id
+ and s.enabled is true
+ and s.upstream_owner_id is not null
+join mfq.source_owner_registry own
+  on own.upstream_owner_id = s.upstream_owner_id
+where nullif(btrim(h.canonical_event_key), '') is not null
+  and nullif(btrim(h.canonical_entity_key), '') is not null
+  and h.match_date is not null
+  and nullif(btrim(h.entity_name), '') is not null
+  and nullif(btrim(h.opponent_name), '') is not null
+  and nullif(btrim(h.result), '') is not null
+  and nullif(btrim(h.score), '') is not null
+group by h.sport, h.canonical_event_key, h.canonical_entity_key
+having count(distinct s.upstream_owner_id) >= 2
+   and count(distinct h.season) <= 1
+   and count(distinct h.match_date) = 1
+   and count(distinct h.competition) = 1
+   and count(distinct h.entity_type) = 1
+   and count(distinct h.entity_name) = 1
+   and count(distinct h.opponent_name) = 1
+   and count(distinct h.result) = 1
+   and count(distinct h.score) = 1
+   and count(distinct h.venue_or_surface) <= 1;
+
+comment on view mfq.verified_entity_match_history_1plus1 is
+'Historical entity results verified by at least two independent enabled upstream owners with exact agreement on canonical identity, date, competition, entity/opponent, result and score. Not prediction-eligible until the feature pipeline validates its point-in-time window.';
