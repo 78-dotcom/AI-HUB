@@ -188,10 +188,13 @@ def load_research_evidence_bundle(
                         if isinstance(owner_ids, list) else set()
                     )
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
+                    source_names = row.get("corroborating_sources")
+                    unique_source_names = {str(x).strip() for x in source_names if str(x).strip()} if isinstance(source_names, list) else set()
                     if (
                         owner_count != 2
                         or len(unique_owner_ids) != 2
                         or len(unique_owner_ids) != owner_count
+                        or len(unique_source_names) != 2
                         or len({str(x).strip() for x in row.get("corroborating_sources", []) if str(x).strip()}) != 2
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
@@ -240,5 +243,5 @@ def load_research_evidence_bundle(
         "counts": totals,
         "prediction_eligible": False,
         "status": "research_only",
-        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the three-independent-upstream-owner and documented-rights gate. Raw research is rights-cleared and owner-mapped but remains unverified until 1+1 agreement. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
+        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the exactly-two-independent-upstream-owner and documented-rights gate. Raw research is rights-cleared and owner-mapped but remains unverified until 1+1 agreement. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
     }
