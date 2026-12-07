@@ -680,6 +680,54 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             continue
                         game["mfq_athlete_log_error"] = str(exc)[:240]
 
+    soccer_summary_tasks: dict[tuple[str, str, str], None] = {}
+    for game, direction, sport, league, event_id in preview_tasks.values():
+        if direction != "FOOTBALL":
+            continue
+        for side in ("home", "away"):
+            team_obj = game.get(side) or {}
+            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                if not isinstance(row, dict):
+                    continue
+                historical_event_id = str(row.get("id") or row.get("eventId") or "").strip()
+                if historical_event_id:
+                    soccer_summary_tasks[("soccer", league, historical_event_id)] = None
+
+    enrichment["soccer_game_summaries_requested"] = len(soccer_summary_tasks)
+    enrichment["soccer_game_summaries_ok"] = 0
+    if soccer_summary_tasks:
+        # Keep historical game-summary calls in their own provider rate window.
+        time.sleep(65)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            summary_futures = {
+                pool.submit(get_game_summary, sport, league, historical_event_id):
+                    (sport, league, historical_event_id)
+                for sport, league, historical_event_id in soccer_summary_tasks
+            }
+            for future in as_completed(summary_futures):
+                sport, league, historical_event_id = summary_futures[future]
+                try:
+                    summary = future.result()
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "FOOTBALL" or game_league != league:
+                            continue
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                                if str(row.get("id") or row.get("eventId") or "") == historical_event_id:
+                                    row["mfq_game_summary"] = summary
+                                    row["mfq_game_summary_prediction_eligible"] = False
+                    enrichment["soccer_game_summaries_ok"] += 1
+                except (SportsLeaderMCPError, ValueError) as exc:
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "FOOTBALL" or game_league != league:
+                            continue
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                                if str(row.get("id") or row.get("eventId") or "") == historical_event_id:
+                                    row["mfq_game_summary_error"] = str(exc)[:240]
+
     roster_tasks: dict[tuple[str, str, str], None] = {}
     nhl_roster_tasks: dict[str, None] = {}
     league_catalog_tasks: dict[tuple[str, str], None] = {}
