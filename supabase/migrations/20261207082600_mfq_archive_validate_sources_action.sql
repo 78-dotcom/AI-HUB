@@ -54,11 +54,11 @@ BEGIN
         v_verified_sources := mfq.verify_archive_sources(
             v_sources,
             v_prediction_time,
-            2,
+            3,
             v_sport,
             ARRAY['official_league','statistics','analytics','news','odds','community']
         );
-        SELECT count(DISTINCT source->>'owner_key')::integer
+        SELECT count(DISTINCT source->>'upstream_owner_id')::integer
           INTO v_source_count
           FROM jsonb_array_elements(v_verified_sources) AS item(source);
         RETURN jsonb_build_object(
@@ -104,7 +104,7 @@ BEGIN
         IF v_bad > 0 OR abs(v_total - 1) > 0.000001 THEN
             RAISE EXCEPTION 'probabilities must be in [0,1] and sum to 1' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport, ARRAY['official_league','statistics','analytics','news','odds','community']);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 3, v_sport, ARRAY['official_league','statistics','analytics','news','odds','community']);
         IF p_payload ? 'feature_snapshot_sha256'
            AND p_payload->>'feature_snapshot_sha256' IS NOT NULL
            AND p_payload->>'feature_snapshot_sha256' !~ '^[0-9a-fA-F]{64}$' THEN
@@ -199,7 +199,7 @@ BEGIN
         IF NOT (v_probabilities ? v_actual) THEN
             RAISE EXCEPTION 'actual outcome is not in archived market outcomes' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_settled, 2, v_sport, ARRAY['official_league','statistics','community']);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_settled, 3, v_sport, ARRAY['official_league','statistics','community']);
         v_source := v_verified_sources->0;
         INSERT INTO mfq.settlements (
             prediction_id,actual,settlement_rule,settled_at_utc,source_name,source_url,data_sources,notes
