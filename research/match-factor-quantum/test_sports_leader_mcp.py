@@ -152,7 +152,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.get_slate("basketball", "nba", "2026-12-07")
 
-    def test_eight_direction_slate_enriches_nhl_preview_and_last_ten(self):
+    def test_eight_direction_slate_enriches_nhl_preview_and_last_twenty(self):
         game = {
             "eventId": "nhl-event-1",
             "home": {"id": "2", "abbrev": "NYI"},
@@ -164,7 +164,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ), patch.object(
             client, "get_game_preview", return_value={"probables": {"home": {"player": "Sample Goalie"}, "away": {"player": "Other Goalie"}}}
         ), patch.object(
-            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
+            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 20}
         ), patch.object(
             client, "get_official_nhl_roster", return_value={"samplegoalie"}
         ), patch.object(client.time, "sleep"):
@@ -172,7 +172,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
 
         nhl = result["sports_directions"]["NHL"]["leagues"][0]["data"]["games"][0]
         self.assertIn("mfq_provider_preview", nhl)
-        self.assertEqual(len(nhl["home"]["mfq_last10_team_games"]["games"]), 10)
+        self.assertEqual(len(nhl["home"]["mfq_last20_team_games"]["games"]), 20)
         self.assertEqual(len(nhl["away"]["mfq_last10_team_games"]["games"]), 10)
         self.assertEqual(result["enrichment"]["previews_ok"], 1)
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
@@ -277,8 +277,23 @@ class SportsLeaderMCPTests(unittest.TestCase):
             {"date": "2026-12-08T00:00:00Z", "status": {"type": {"state": "post", "completed": True}}, "score": "2-0"},
             {"date": "2026-12-03T00:00:00Z", "status": "Final", "score": "1-0"},
         ]
-        recent = client._last10_completed_rows({"events": rows}, "20261207")
+        recent = client._last20_completed_rows({"events": rows}, "20261207")
         self.assertEqual([row["date"][:10] for row in recent], ["2026-12-05", "2026-12-03"])
+
+    def test_last20_rows_caps_at_twenty_and_team_stats_requests_twenty(self):
+        rows = [
+            {"date": f"2026-12-{day:02d}T00:00:00Z", "status": "Final", "score": "1-0"}
+            for day in range(1, 21)
+        ]
+        recent = client._last20_completed_rows({"events": rows}, "20261221")
+        self.assertEqual(len(recent), 20)
+        self.assertEqual(recent[0]["date"][:10], "2026-12-20")
+        self.assertEqual(recent[-1]["date"][:10], "2026-12-01")
+
+    def test_team_game_stats_requests_twenty_rows(self):
+        with patch.object(client, "call_tool", return_value={"games": []}) as call:
+            client.get_team_game_stats("nhl", "NYI", 20)
+        self.assertEqual(call.call_args.args[1]["limit"], 20)
 
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
