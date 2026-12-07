@@ -272,6 +272,20 @@ BEGIN
             ''url'', p_payload->>''source_url''
         ));',
     'v_sources := p_payload->''data_sources'';');
+  -- For odds, select the source that supplied the bookmaker quote. For
+  -- settlement, select a representative member of the verified pair.
+  v_definition := replace(v_definition,
+    'WHERE (item.source->>''source_id'')::uuid = v_source_id
+        LIMIT 1;',
+    'WHERE (p_action = ''settlement'' OR (item.source->>''source_id'')::uuid = v_source_id)
+        ORDER BY CASE WHEN (item.source->>''source_id'')::uuid = v_source_id THEN 0 ELSE 1 END
+        LIMIT 1;');
+  v_definition := replace(v_definition,
+    'v_source_owner_key := v_source->>''owner_key'';',
+    'IF v_source IS NULL THEN
+            RAISE EXCEPTION ''bookmaker source must be a member of the verified 1+1 pair'' USING ERRCODE = ''22023'';
+        END IF;
+        v_source_owner_key := v_source->>''owner_key'';');
   v_definition := replace(v_definition,
     'mfq.verify_archive_sources(
             v_sources,
