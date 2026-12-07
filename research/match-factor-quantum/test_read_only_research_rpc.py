@@ -134,6 +134,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "result": "W", "score": "110-100", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b"],
             "corroborating_sources": ["Provider A", "Provider B"],
+            "corroborating_source_ids": ["source-a", "source-b"],
+            "corroborating_owner_keys": ["owner-key-a", "owner-key-b"],
             "canonical_event_key": "nba-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
         }
