@@ -22,6 +22,14 @@ class SportsLeaderMCPError(RuntimeError):
     """Raised when the sports-leader MCP provider cannot return usable data."""
 
 
+def sportsleader_rights_authorized() -> bool:
+    """True only when provider use is explicitly enabled and written rights are cleared."""
+    return (
+        os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
+        and os.environ.get("MFQ_ESPN_RIGHTS_CLEARED", "").strip().lower() == "true"
+    )
+
+
 def _endpoint() -> str:
     value = os.environ.get("SPORTS_LEADER_MCP_URL", DEFAULT_MCP_URL).strip()
     if not value.startswith("https://") or not value.endswith("/mcp"):
@@ -53,6 +61,10 @@ def _decode_response(raw: bytes, content_type: str) -> dict[str, Any]:
 
 
 def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not sportsleader_rights_authorized():
+        raise SportsLeaderMCPError(
+            "Sportsleader/ESPN provider calls are blocked until written rights clearance and explicit enablement are both configured."
+        )
     request_params = dict(params or {})
     request_params["_meta"] = {
         "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
@@ -229,13 +241,13 @@ def get_athlete_gamelog(sport: str, league: str, athlete_id: str) -> Any:
     })
 
 
-def get_team_game_stats(league: str, team: str, limit: int = 10) -> Any:
+def get_team_game_stats(league: str, team: str, limit: int = 20) -> Any:
     if league not in {"mlb", "nba", "nfl", "nhl", "cfb", "cbb"}:
         raise ValueError(f"Team game stats are not supported for {league}.")
     return call_tool("get_team_game_stats", {
         "league": league,
         "team": team,
-        "limit": min(max(int(limit), 1), 10),
+        "limit": min(max(int(limit), 1), 20),
         "order": "desc",
     })
 
@@ -378,31 +390,45 @@ def _row_date_key(row: dict[str, Any]) -> str:
 
 
 def _row_is_completed(row: dict[str, Any]) -> bool:
+    # Fail closed: a score/opponent field alone is not proof that an event is final.
+    for key in ("isCompleted", "is_completed", "completed"):
+        if row.get(key) is True:
+            return True
+        if row.get(key) is False:
+            return False
+
     status = row.get("status")
     if isinstance(status, dict):
         status_type = status.get("type") or {}
         completed = status_type.get("completed")
-        state = str(status_type.get("state") or status.get("state") or "").lower()
-        if completed is True or state in {"post", "final", "completed"}:
+        if completed is None:
+            completed = status.get("completed")
+        if completed is True:
             return True
-        if completed is False or state in {"pre", "in", "scheduled"}:
+        if completed is False:
             return False
+        state = str(
+            status_type.get("state")
+            or status.get("state")
+            or status.get("name")
+            or status.get("detail")
+            or ""
+        ).strip().lower()
+        return state in {"post", "final", "finished", "complete", "completed", "ft", "aet", "after extra time"}
+
     if isinstance(status, str):
-        value = status.lower()
-        if "final" in value or "complete" in value or value == "post":
-            return True
-        if "scheduled" in value or value == "pre":
-            return False
-    return any(row.get(key) is not None for key in ("result", "score", "opponent", "opponentName"))
+        value = status.strip().lower()
+        return value in {"post", "final", "finished", "complete", "completed", "ft", "aet", "after extra time"}
+    return False
 
 
-def _last10_completed_rows(value: Any, cutoff_date: str) -> list[dict[str, Any]]:
+def _last20_completed_rows(value: Any, cutoff_date: str) -> list[dict[str, Any]]:
     rows = [
         row for row in _extract_rows(value)
         if _row_date_key(row) and _row_date_key(row) < cutoff_date and _row_is_completed(row)
     ]
     rows.sort(key=_row_date_key, reverse=True)
-    return rows[:10]
+    return rows[:20]
 
 
 def _collect_team_ids(value: Any) -> set[str]:
@@ -474,8 +500,12 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
     if len(date) != 8 or not date.isdigit():
         raise ValueError("date must be YYYYMMDD")
 
-    catalog = list_sports_and_leagues()
-    league_rows = catalog.get("leagues", []) if isinstance(catalog, dict) else []
+    sportsleader_enabled = sportsleader_rights_authorized()
+    if sportsleader_enabled:
+        catalog = list_sports_and_leagues()
+        league_rows = catalog.get("leagues", []) if isinstance(catalog, dict) else []
+    else:
+        league_rows = []
     available = {
         (str(row.get("sport", "")).lower(), str(row.get("league", "")).lower())
         for row in league_rows if isinstance(row, dict)
@@ -484,10 +514,20 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
     tasks: dict[Any, tuple[str, str, str]] = {}
     output: dict[str, dict[str, Any]] = {}
     for direction, pairs in EIGHT_DIRECTION_SLATE_PLAN.items():
-        if not pairs:
+        if direction in {"KHL", "VOLLEYBALL"}:
             output[direction] = {
-                "status": "not_supported_by_provider",
+                "status": "pending_custom_feed",
                 "leagues": [],
+                "prediction_eligible": False,
+            }
+            continue
+        if not sportsleader_enabled:
+            output[direction] = {
+                "status": "blocked_pending_rights_review",
+                "source": "Sportsleader MCP / ESPN-origin data (not queried)",
+                "scope_note": "Blocked pending express permission for automated collection, model training and commercial betting use.",
+                "leagues": [],
+                "last20_history_status": "not_collected",
                 "prediction_eligible": False,
             }
             continue
@@ -557,12 +597,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                     for side in ("home", "away"):
                         team_obj = game.get(side) or {}
                         team = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
+                        team_obj["mfq_last20_history_status"] = "pending" if team else "missing_team_identifier"
                         if team:
                             team_history_tasks[(history_league, team)] = None
                 if direction == "FOOTBALL":
                     for side in ("home", "away"):
                         team_obj = game.get(side) or {}
                         team_id = str(team_obj.get("id") or "").strip()
+                        team_obj["mfq_last20_history_status"] = "pending" if team_id else "missing_team_identifier"
                         if team_id:
                             team_schedule_tasks[(sport, league, team_id)] = None
                 if direction == "TENNIS":
@@ -578,10 +620,12 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             or competitor.get("id")
                             or ""
                         ).strip()
+                        competitor["mfq_last20_history_status"] = "pending" if athlete_id else "missing_athlete_identifier"
                         if athlete_id:
                             athlete_log_tasks[(sport, league, athlete_id)] = None
 
     enrichment: dict[str, Any] = {
+        "sportsleader_espn_status": "enabled_by_explicit_configuration" if sportsleader_enabled else "disabled_pending_rights_review",
         "previews_requested": len(preview_tasks),
         "previews_ok": 0,
         "team_histories_requested": len(team_history_tasks),
@@ -600,7 +644,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             for (sport, league, event_id), (game, direction, sport, league, event_id) in preview_tasks.items()
         }
         futures.update({
-            pool.submit(get_team_game_stats, league, team, 10): ("history", (league, team))
+            pool.submit(get_team_game_stats, league, team, 20): ("history", (league, team))
             for league, team in team_history_tasks
         })
         futures.update({
@@ -629,26 +673,35 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
-                                team_obj["mfq_last10_team_games"] = result_data
-                                team_obj["mfq_last10_prediction_eligible"] = False
+                                recent_games = _last20_completed_rows(result_data, date)
+                                team_obj["mfq_last20_team_games"] = {
+                                    **result_data,
+                                    "games": recent_games,
+                                } if isinstance(result_data, dict) else {"games": recent_games}
+                                team_obj["mfq_last20_team_game_count"] = len(recent_games)
+                                team_obj["mfq_last20_history_status"] = "complete_20" if len(recent_games) == 20 else "insufficient_history"
+                                team_obj["mfq_last20_history_complete"] = len(recent_games) == 20
+                                team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
                 elif kind == "team_schedule":
                     sport, league, team_id = key
-                    last10 = _last10_completed_rows(result_data, date)
+                    last20 = _last20_completed_rows(result_data, date)
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
                         if direction != "FOOTBALL" or (game_sport, game_league) != (sport, league):
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") == team_id:
-                                team_obj["mfq_last10_team_games"] = last10
-                                team_obj["mfq_last10_team_schedule_source"] = "sports-leader-mcp get_team schedule"
-                                team_obj["mfq_last10_team_schedule_rows"] = len(last10)
-                                team_obj["mfq_last10_prediction_eligible"] = False
+                                team_obj["mfq_last20_team_games"] = last20
+                                team_obj["mfq_last20_team_schedule_source"] = "sports-leader-mcp get_team schedule"
+                                team_obj["mfq_last20_team_schedule_rows"] = len(last20)
+                                team_obj["mfq_last20_history_status"] = "complete_20" if len(last20) == 20 else "insufficient_history"
+                                team_obj["mfq_last20_history_complete"] = len(last20) == 20
+                                team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["soccer_team_schedules_ok"] += 1
                 else:
                     sport, league, athlete_id = key
-                    last10 = _last10_completed_rows(result_data, date)
+                    last20 = _last20_completed_rows(result_data, date)
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
                         if direction != "TENNIS" or (game_sport, game_league) != (sport, league):
                             continue
@@ -665,9 +718,11 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                 or ""
                             ).strip()
                             if candidate == athlete_id:
-                                competitor["mfq_last10_player_games"] = last10
-                                competitor["mfq_last10_player_log_rows"] = len(last10)
-                                competitor["mfq_last10_prediction_eligible"] = False
+                                competitor["mfq_last20_player_games"] = last20
+                                competitor["mfq_last20_player_log_rows"] = len(last20)
+                                competitor["mfq_last20_history_status"] = "complete_20" if len(last20) == 20 else "insufficient_history"
+                                competitor["mfq_last20_history_complete"] = len(last20) == 20
+                                competitor["mfq_last20_prediction_eligible"] = False
                     enrichment["tennis_player_logs_ok"] += 1
             except (SportsLeaderMCPError, ValueError) as exc:
                 if kind == "preview":
@@ -682,7 +737,8 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
-                                team_obj["mfq_last10_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_history_status"] = "provider_error"
                 elif kind == "team_schedule":
                     sport, league, team_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
@@ -691,23 +747,27 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") == team_id:
-                                team_obj["mfq_last10_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_history_status"] = "provider_error"
                 else:
                     sport, league, athlete_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
                         if direction != "TENNIS" or (game_sport, game_league) != (sport, league):
                             continue
                         game["mfq_athlete_log_error"] = str(exc)[:240]
+                        for competitor in game.get("competitors", []) or [game.get("home") or {}, game.get("away") or {}]:
+                            if isinstance(competitor, dict) and str(competitor.get("athleteId") or competitor.get("playerId") or competitor.get("id") or "") == athlete_id:
+                                competitor["mfq_last20_history_status"] = "provider_error"
 
     soccer_summary_tasks: dict[tuple[str, str, str], None] = {}
-    # Two newest completed match summaries per team; all ten schedule rows remain
+    # Two newest completed match summaries per team; all twenty schedule rows remain
     # attached for form/context, while detailed summaries stay within provider budget.
     for game, direction, sport, league, event_id in preview_tasks.values():
         if direction != "FOOTBALL":
             continue
         for side in ("home", "away"):
             team_obj = game.get(side) or {}
-            for row in (team_obj.get("mfq_last10_team_games", []) or [])[:2]:
+            for row in (team_obj.get("mfq_last20_team_games", []) or [])[:2]:
                 if not isinstance(row, dict):
                     continue
                 historical_event_id = str(row.get("id") or row.get("eventId") or "").strip()
@@ -734,7 +794,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
-                            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                            for row in team_obj.get("mfq_last20_team_games", []) or []:
                                 if str(row.get("id") or row.get("eventId") or "") == historical_event_id:
                                     row["mfq_game_summary"] = summary
                                     row["mfq_game_summary_prediction_eligible"] = False
@@ -745,7 +805,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
-                            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                            for row in team_obj.get("mfq_last20_team_games", []) or []:
                                 if str(row.get("id") or row.get("eventId") or "") == historical_event_id:
                                     row["mfq_game_summary_error"] = str(exc)[:240]
 
@@ -757,8 +817,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
                 team_abbrev = str(team_obj.get("abbrev") or "").strip().upper()
-                if team_abbrev:
+                if team_abbrev and os.environ.get("MFQ_NHL_RIGHTS_CLEARED", "").strip().lower() == "true":
                     nhl_roster_tasks[team_abbrev] = None
+                elif team_abbrev:
+                    game["mfq_nhl_official_roster_validation"] = {
+                        "status": "blocked_pending_rights_review",
+                        "source": "NHL.com",
+                        "prediction_eligible": False,
+                    }
         elif direction == "NBA":
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
@@ -786,7 +852,16 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         for game, direction, sport, league, event_id in preview_tasks.values()
         if direction == "NBA"
     ]
-    if nba_games:
+    nba_rights_cleared = os.environ.get("MFQ_NBA_RIGHTS_CLEARED", "").strip().lower() == "true"
+    if nba_games and not nba_rights_cleared:
+        nba_scoreboard_status = "blocked_pending_rights_review"
+        for game, direction, sport, league, event_id in nba_games:
+            game["mfq_nba_official_scoreboard_validation"] = {
+                "status": "blocked_pending_rights_review",
+                "source": "NBA.com",
+                "prediction_eligible": False,
+            }
+    elif nba_games:
         try:
             scoreboard = get_nba_official_scoreboard(date)
             official_games = scoreboard["games"]
@@ -903,17 +978,26 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             if str(team_obj.get("abbrev") or "").strip().upper() != team_abbrev:
                                 continue
                             probable = (preview.get("probables") or {}).get(side) or {}
-                            goalie_name = str(probable.get("player") or "").strip()
-                            goalie_status = "not_applicable"
+                            goalie_name = str(probable.get("player") or probable.get("name") or "").strip()
+                            explicit_status = str(probable.get("status") or probable.get("designation") or "").strip().lower()
+                            confirmed = (
+                                probable.get("confirmed") is True
+                                or probable.get("isConfirmed") is True
+                                or explicit_status in {"confirmed", "starting", "starter_confirmed", "confirmed_starter"}
+                            )
+                            goalie_status = "not_listed"
                             flags = []
                             if goalie_name:
-                                goalie_status = (
-                                    "on_official_roster"
-                                    if _normalize_person_name(goalie_name) in names
-                                    else "not_found_on_official_roster"
-                                )
-                                if goalie_status == "not_found_on_official_roster":
+                                on_roster = _normalize_person_name(goalie_name) in names
+                                if not on_roster:
+                                    goalie_status = "not_found_on_official_roster"
                                     flags.append("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER")
+                                elif confirmed:
+                                    goalie_status = "confirmed_on_official_roster"
+                                else:
+                                    goalie_status = "probable_only_not_confirmed"
+                            if goalie_status != "confirmed_on_official_roster":
+                                flags.append("NHL_STARTER_NOT_CONFIRMED")
                             injuries = list(team_obj.get("keyInjuries") or [])
                             preview_injuries = (preview.get("injuries") or {}).get(side) or []
                             if isinstance(preview_injuries, list):
@@ -937,7 +1021,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj["mfq_identity_validation"] = {
                                 "roster_source": "NHL official API",
                                 "roster_status": "verified",
-                                "probable_goalie": {"name": goalie_name, "status": goalie_status},
+                                "starting_goalie": {"name": goalie_name, "status": goalie_status, "confirmed": confirmed if goalie_name else False},
                                 "injury_players": injury_checks,
                                 "flags": sorted(set(flags)),
                                 "prediction_eligible": False,
@@ -991,72 +1075,111 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         if (game_sport, game_league) == (sport, league):
                             game["mfq_league_membership_error"] = str(exc)[:240]
 
-    try:
-        khl_result = fetch_khl_matches(date)
-        khl_matches = khl_result["matches"]
+    # KHL Webcaster and FIVB VIS adapters are gated until commercial-use rights
+    # and hosted-processing permission are documented. Do not fetch by default.
+    khl_enabled = os.environ.get("MFQ_ENABLE_KHL_WEBCASTER", "").strip().lower() == "true"
+    fivb_enabled = os.environ.get("MFQ_ENABLE_FIVB_VIS", "").strip().lower() == "true"
+
+    if khl_enabled:
+        try:
+            khl_result = fetch_khl_matches(date)
+            khl_matches = khl_result["matches"]
+            output["KHL"] = {
+                "status": "research_only_not_prediction_eligible" if khl_matches else "no_games_in_scope",
+                "source": khl_result["source"],
+                "source_url": khl_result["source_url"],
+                "scope_note": khl_result["scope"],
+                "season": khl_result["season"],
+                "stage_id": khl_result["stage_id"],
+                "tournament_id": khl_result["tournament_id"],
+                "leagues": [{
+                    "sport": "hockey",
+                    "league": "KHL",
+                    "status": "research_only" if khl_matches else "no_games",
+                    "data": {"gameCount": len(khl_matches), "games": khl_matches},
+                }],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["khl_webcaster_status"] = output["KHL"]["status"]
+            enrichment["khl_webcaster_matches"] = len(khl_matches)
+        except KHLWebcasterError as exc:
+            output["KHL"] = {
+                "status": "source_unavailable",
+                "source": "KHL Webcaster official",
+                "source_url": "https://khl.api.webcaster.pro/api/khl_mobile/events_v2.json",
+                "scope_note": "KHL regular-season Webcaster schedule; internal research only",
+                "error": str(exc)[:240],
+                "leagues": [],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["khl_webcaster_status"] = "source_unavailable"
+            enrichment["khl_webcaster_matches"] = 0
+    else:
         output["KHL"] = {
-            "status": "ok" if khl_matches else "no_games_in_scope",
-            "source": khl_result["source"],
-            "source_url": khl_result["source_url"],
-            "scope_note": khl_result["scope"],
-            "season": khl_result["season"],
-            "stage_id": khl_result["stage_id"],
-            "tournament_id": khl_result["tournament_id"],
-            "leagues": [{
-                "sport": "hockey",
-                "league": "KHL",
-                "status": "ok" if khl_matches else "no_games",
-                "data": {"gameCount": len(khl_matches), "games": khl_matches},
-            }],
-        }
-        enrichment["khl_webcaster_status"] = output["KHL"]["status"]
-        enrichment["khl_webcaster_matches"] = len(khl_matches)
-    except KHLWebcasterError as exc:
-        output["KHL"] = {
-            "status": "source_unavailable",
-            "source": "KHL Webcaster official",
+            "status": "blocked_pending_rights_review",
+            "source": "KHL Webcaster official (not queried)",
             "source_url": "https://khl.api.webcaster.pro/api/khl_mobile/events_v2.json",
-            "scope_note": "KHL regular-season Webcaster schedule; internal research only",
-            "error": str(exc)[:240],
+            "scope_note": "No hosted fetch or model ingestion until owner-rights and sanctions review is documented.",
             "leagues": [],
+            "last20_history_status": "not_implemented",
+            "prediction_eligible": False,
         }
-        enrichment["khl_webcaster_status"] = "source_unavailable"
+        enrichment["khl_webcaster_status"] = "blocked_pending_rights_review"
         enrichment["khl_webcaster_matches"] = 0
 
-    try:
-        fivb_result = fetch_fivb_matches(date)
-        fivb_matches = fivb_result["matches"]
+    if fivb_enabled:
+        try:
+            fivb_result = fetch_fivb_matches(date)
+            fivb_matches = fivb_result["matches"]
+            output["VOLLEYBALL"] = {
+                "status": "research_only_not_prediction_eligible" if fivb_matches else "no_matches_in_fivb_scope",
+                "source": fivb_result["source"],
+                "source_url": fivb_result["source_url"],
+                "scope_note": fivb_result["scope"],
+                "leagues": [{
+                    "sport": "volleyball",
+                    "league": "FIVB VIS",
+                    "status": "research_only" if fivb_matches else "no_matches",
+                    "data": {"gameCount": len(fivb_matches), "games": fivb_matches},
+                }],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["fivb_volleyball_status"] = output["VOLLEYBALL"]["status"]
+            enrichment["fivb_volleyball_matches"] = len(fivb_matches)
+        except FIVBVisError as exc:
+            output["VOLLEYBALL"] = {
+                "status": "source_unavailable",
+                "source": "FIVB VIS official",
+                "source_url": "https://www.fivb.org/VisSDK/VisWebService/Requests.html",
+                "scope_note": "FIVB-organized competitions; not exhaustive for domestic leagues",
+                "error": str(exc)[:240],
+                "leagues": [],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["fivb_volleyball_status"] = "source_unavailable"
+            enrichment["fivb_volleyball_matches"] = 0
+    else:
         output["VOLLEYBALL"] = {
-            "status": "ok" if fivb_matches else "no_matches_in_fivb_scope",
-            "source": fivb_result["source"],
-            "source_url": fivb_result["source_url"],
-            "scope_note": fivb_result["scope"],
-            "leagues": [{
-                "sport": "volleyball",
-                "league": "FIVB VIS",
-                "status": "ok" if fivb_matches else "no_matches",
-                "data": {"gameCount": len(fivb_matches), "games": fivb_matches},
-            }],
-        }
-        enrichment["fivb_volleyball_status"] = output["VOLLEYBALL"]["status"]
-        enrichment["fivb_volleyball_matches"] = len(fivb_matches)
-    except FIVBVisError as exc:
-        output["VOLLEYBALL"] = {
-            "status": "source_unavailable",
-            "source": "FIVB VIS official",
+            "status": "blocked_pending_rights_review",
+            "source": "FIVB VIS official (not queried)",
             "source_url": "https://www.fivb.org/VisSDK/VisWebService/Requests.html",
-            "scope_note": "FIVB-organized competitions; not exhaustive for domestic leagues",
-            "error": str(exc)[:240],
+            "scope_note": "No hosted fetch or model ingestion until commercial-use rights are documented.",
             "leagues": [],
+            "last20_history_status": "not_implemented",
+            "prediction_eligible": False,
         }
-        enrichment["fivb_volleyball_status"] = "source_unavailable"
+        enrichment["fivb_volleyball_status"] = "blocked_pending_rights_review"
         enrichment["fivb_volleyball_matches"] = 0
 
     for direction, result in output.items():
         leagues = result.get("leagues", [])
         if result.get("source") in {"FIVB VIS official", "KHL Webcaster official"}:
             continue
-        if result["status"] == "not_supported_by_provider":
+        if result["status"] in {"not_supported_by_provider", "blocked_pending_rights_review"}:
             continue
         if leagues and all(item["status"] == "ok" for item in leagues):
             result["status"] = "ok"
