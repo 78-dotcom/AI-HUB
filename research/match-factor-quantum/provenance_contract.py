@@ -118,5 +118,5 @@ def validate_primary_control_qc(
         "corroborating_upstream_owner_ids": sorted((primary_owner_id, control_owner_id)),
         "qc_audit_id": audit_id,
         "qc_policy_version": policy_version,
-        "verification_rule": "exactly one primary plus one independent control with current rights and passing QC",
+        "verification_rule": "exactly one primary plus one independent control with distinct dependency lineage, current rights and passing QC",
     }
