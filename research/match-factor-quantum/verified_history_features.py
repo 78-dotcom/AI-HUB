@@ -99,7 +99,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         required_fields = AGREEMENT_FIELDS[:-1]
         if any(not str(row.get(field) or "").strip() for field in required_fields):
             continue
-        # Venue is optional for team sports when all two independent owners agree it is absent;
+        # Venue is optional for team sports when both independent owners agree it is absent;
         # tennis surface is a material condition and must always be known.
         if sport_key == "TENNIS" and not str(row.get("venue_or_surface") or "").strip():
             continue
