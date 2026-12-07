@@ -183,6 +183,22 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found_on_official_roster")
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
 
+    def test_official_nhl_roster_parses_first_and_last_names(self):
+        payload = {
+            "forwards": [],
+            "defensemen": [],
+            "goalies": [{
+                "firstName": {"default": "Ilya"},
+                "lastName": {"default": "Sorokin"},
+            }],
+        }
+        with patch.object(
+            client.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(json.dumps(payload).encode()),
+        ):
+            names = client.get_official_nhl_roster("NYI")
+        self.assertIn("ilyasorokin", names)
+
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
         self.assertEqual(client._event_count({"gameCount": 4}), 4)
