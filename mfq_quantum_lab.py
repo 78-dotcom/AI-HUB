@@ -55,9 +55,18 @@ from verified_history_features import (  # noqa: E402
 from sports_leader_mcp import (  # noqa: E402
     SportsLeaderMCPError, get_eight_direction_slates, get_game_odds, get_game_summary, get_slate,
     list_sports_and_leagues, list_tools as list_sports_data_tools,
+    sportsleader_rights_authorized,
 )
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
+
+
+def _require_sports_provider_rights() -> None:
+    if not sportsleader_rights_authorized():
+        raise HTTPException(
+            status_code=403,
+            detail="Sportsleader/ESPN provider access is blocked pending written rights clearance.",
+        )
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -287,6 +296,7 @@ def sports_provider_catalog(
         expected, x_mfq_research_access
     ):
         raise HTTPException(status_code=401, detail="Sports provider access denied")
+    _require_sports_provider_rights()
     try:
         tools = list_sports_data_tools()
         catalog = list_sports_and_leagues()
@@ -340,6 +350,7 @@ def sports_provider_slate(
         raise HTTPException(status_code=422, detail="sport and league must be valid slugs")
     if not re.fullmatch(r"\d{8}", date):
         raise HTTPException(status_code=422, detail="date must be YYYYMMDD")
+    _require_sports_provider_rights()
     try:
         data = get_slate(sport, league, date)
         return {
@@ -373,6 +384,7 @@ def sports_provider_game(
         raise HTTPException(status_code=422, detail="sport and league must be valid slugs")
     if not event_id.strip():
         raise HTTPException(status_code=422, detail="event_id is required")
+    _require_sports_provider_rights()
     try:
         summary = get_game_summary(sport, league, event_id)
         odds = get_game_odds(sport, league, event_id, provider_id)
@@ -403,7 +415,7 @@ def status() -> dict[str, Any]:
         "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
         "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
         "hybrid_engine": "six-factor evidence gate + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
-        "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
+        "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
         "limits": {
             "max_candidates": 30,
             "exact_solver_candidates": 18,
