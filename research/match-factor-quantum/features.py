@@ -36,10 +36,13 @@ def build_team_features(events, target_event_id, n=20):
     if kickoff is None: raise ValueError("Target event has no kickoff time")
     home, away = target["home_name"], target["away_name"]
     if not home or not away: raise ValueError("Target event is missing team names")
+    competition = target.get("competition")
+    if not competition: raise ValueError("Target event is missing competition; refusing cross-league history mixing")
     history = []
     for e in events:
         dt = parse_dt(e.get("start_time_utc"))
         if dt is None or dt >= kickoff or e["event_id"] == target_event_id: continue
+        if e.get("competition") != competition: continue
         if e.get("status", "").upper() not in {"FINISHED", "FINAL", "OFF", "COMPLETED"}: continue
         if e.get("home_score") is None or e.get("away_score") is None: continue
         history.append((dt, e))
@@ -86,7 +89,7 @@ def build_team_features(events, target_event_id, n=20):
             "last_games": games,
             "data_warning": "Small or incomplete history; missing games are not imputed." if count < n else None,
         }
-    return {"event_id": target_event_id, "sport": target["sport"],
+    return {"event_id": target_event_id, "sport": target["sport"], "competition": competition,
             "target_kickoff_utc": kickoff.isoformat(), "lookback": n, "teams": output,
             "leakage_guard": "Only completed events strictly earlier than target kickoff were used."}
 
