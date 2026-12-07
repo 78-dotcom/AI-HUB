@@ -518,6 +518,8 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
     }
     preview_tasks: dict[tuple[str, str, str], tuple[dict[str, Any], str, str, str, str]] = {}
     team_history_tasks: dict[tuple[str, str], None] = {}
+    team_schedule_tasks: dict[tuple[str, str, str], None] = {}
+    athlete_log_tasks: dict[tuple[str, str, str], None] = {}
     for direction, result in output.items():
         for league_result in result.get("leagues", []):
             if league_result.get("status") != "ok":
@@ -538,12 +540,37 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         team = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                         if team:
                             team_history_tasks[(history_league, team)] = None
+                if direction == "FOOTBALL":
+                    for side in ("home", "away"):
+                        team_obj = game.get(side) or {}
+                        team_id = str(team_obj.get("id") or "").strip()
+                        if team_id:
+                            team_schedule_tasks[(sport, league, team_id)] = None
+                if direction == "TENNIS":
+                    competitors = game.get("competitors") or [
+                        game.get("home") or {}, game.get("away") or {}
+                    ]
+                    for competitor in competitors:
+                        if not isinstance(competitor, dict):
+                            continue
+                        athlete_id = str(
+                            competitor.get("athleteId")
+                            or competitor.get("playerId")
+                            or competitor.get("id")
+                            or ""
+                        ).strip()
+                        if athlete_id:
+                            athlete_log_tasks[(sport, league, athlete_id)] = None
 
     enrichment: dict[str, Any] = {
         "previews_requested": len(preview_tasks),
         "previews_ok": 0,
         "team_histories_requested": len(team_history_tasks),
         "team_histories_ok": 0,
+        "soccer_team_schedules_requested": len(team_schedule_tasks),
+        "soccer_team_schedules_ok": 0,
+        "tennis_player_logs_requested": len(athlete_log_tasks),
+        "tennis_player_logs_ok": 0,
     }
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
@@ -557,6 +584,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             pool.submit(get_team_game_stats, league, team, 10): ("history", (league, team))
             for league, team in team_history_tasks
         })
+        futures.update({
+            pool.submit(get_team_schedule, sport, league, team_id): ("team_schedule", (sport, league, team_id))
+            for sport, league, team_id in team_schedule_tasks
+        })
+        futures.update({
+            pool.submit(get_athlete_gamelog, sport, league, athlete_id): ("athlete_log", (sport, league, athlete_id))
+            for sport, league, athlete_id in athlete_log_tasks
+        })
         for future in as_completed(futures):
             kind, key = futures[future]
             try:
@@ -566,7 +601,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                     game["mfq_provider_preview"] = result_data
                     game["mfq_preview_prediction_eligible"] = False
                     enrichment["previews_ok"] += 1
-                else:
+                elif kind == "history":
                     history_league, team = key
                     for game, direction, sport, league, event_id in preview_tasks.values():
                         if history_league_map.get((direction, league)) != history_league:
@@ -578,11 +613,48 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                 team_obj["mfq_last10_team_games"] = result_data
                                 team_obj["mfq_last10_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
+                elif kind == "team_schedule":
+                    sport, league, team_id = key
+                    last10 = _last10_completed_rows(result_data, date)
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "FOOTBALL" or (game_sport, game_league) != (sport, league):
+                            continue
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            if str(team_obj.get("id") or "") == team_id:
+                                team_obj["mfq_last10_team_games"] = last10
+                                team_obj["mfq_last10_team_schedule_source"] = "sports-leader-mcp get_team schedule"
+                                team_obj["mfq_last10_team_schedule_rows"] = len(last10)
+                                team_obj["mfq_last10_prediction_eligible"] = False
+                    enrichment["soccer_team_schedules_ok"] += 1
+                else:
+                    sport, league, athlete_id = key
+                    last10 = _last10_completed_rows(result_data, date)
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "TENNIS" or (game_sport, game_league) != (sport, league):
+                            continue
+                        competitors = game.get("competitors") or [
+                            game.get("home") or {}, game.get("away") or {}
+                        ]
+                        for competitor in competitors:
+                            if not isinstance(competitor, dict):
+                                continue
+                            candidate = str(
+                                competitor.get("athleteId")
+                                or competitor.get("playerId")
+                                or competitor.get("id")
+                                or ""
+                            ).strip()
+                            if candidate == athlete_id:
+                                competitor["mfq_last10_player_games"] = last10
+                                competitor["mfq_last10_player_log_rows"] = len(last10)
+                                competitor["mfq_last10_prediction_eligible"] = False
+                    enrichment["tennis_player_logs_ok"] += 1
             except (SportsLeaderMCPError, ValueError) as exc:
                 if kind == "preview":
                     game = preview_tasks[key][0]
                     game["mfq_provider_preview_error"] = str(exc)[:240]
-                else:
+                elif kind == "history":
                     history_league, team = key
                     for game, direction, sport, league, event_id in preview_tasks.values():
                         if history_league_map.get((direction, league)) != history_league:
@@ -592,6 +664,21 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
                                 team_obj["mfq_last10_error"] = str(exc)[:240]
+                elif kind == "team_schedule":
+                    sport, league, team_id = key
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "FOOTBALL" or (game_sport, game_league) != (sport, league):
+                            continue
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            if str(team_obj.get("id") or "") == team_id:
+                                team_obj["mfq_last10_error"] = str(exc)[:240]
+                else:
+                    sport, league, athlete_id = key
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "TENNIS" or (game_sport, game_league) != (sport, league):
+                            continue
+                        game["mfq_athlete_log_error"] = str(exc)[:240]
 
     roster_tasks: dict[tuple[str, str, str], None] = {}
     nhl_roster_tasks: dict[str, None] = {}
