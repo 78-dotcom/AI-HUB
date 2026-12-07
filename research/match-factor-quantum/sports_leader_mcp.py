@@ -194,6 +194,9 @@ def _event_count(value: Any) -> int | None:
         return len(value)
     if not isinstance(value, dict):
         return None
+    game_count = value.get("gameCount")
+    if isinstance(game_count, int) and not isinstance(game_count, bool):
+        return game_count
     for key in ("events", "games", "fixtures", "matches"):
         rows = value.get(key)
         if isinstance(rows, list):
