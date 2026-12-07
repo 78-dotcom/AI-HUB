@@ -151,3 +151,42 @@ The eight applied migration files listed above remain unrecovered. Do not fabric
 - Explicit primary/control role enforcement in the proposed bridge: **BLOCKED** pending correction.
 - Production verified last-20 and prediction eligibility: **BLOCKED**.
 - Production migration/deployment: **FROZEN**.
+
+
+## Addendum — live migration ledger and RPC/schema reconciliation (2026-12-07, verified)
+
+### Supabase migration ledger
+
+A read-only Supabase migration inventory returned **81 applied versions**. It confirms that all eight versions previously described as missing from the reviewed Git history are present in the live ledger:
+- `20261204233106` `mfq_verified_score_history_rpc`
+- `20261204234407` `mfq_reassert_three_owner_verified_views`
+- `20261204234826` `mfq_restore_two_independent_owner_gate`
+- `20261204234918` `mfq_register_wikipedia_bundesliga_candidate`
+- `20261204235032` `mfq_enable_wikipedia_bmg_three_owner_pilot`
+- `20261205153950` `mfq_tavily_discovery_staging`
+- `20261205155933` `mfq_align_verified_views_two_owner_threshold`
+- `20261206212330` `add_single_source_confidence_for_dependency_tolerant_mfq`
+
+Six of these eight migration files were recovered verbatim from PR #85's branch: 233106, 234407, 234826, 234918, 235032 and 05153950. The 155933 and 06212330 files remain unrecovered in the reviewed branches. Recovery of six files is not yet a reproducible baseline: their complete ordered sequence, dependencies and live object effects must still be checked. Do not synthesize the remaining two from their names.
+
+The live ledger also shows multiple threshold reversals (three-owner enforcement, two-owner restoration, later one-primary-plus-one-control policy). Treat the live database as the current-state reference, not as proof that any one branch's migration chain can safely recreate it.
+
+### Live schema and read-path findings
+
+Read-only catalog inspection confirmed:
+- `mfq.verified_entity_match_history` currently enforces exactly two rows, two source IDs and two upstream owners, and returns owner keys; it does not return explicit Primary/Control assignments or QC audit fields.
+- `mfq.verified_entity_match_history_1plus1` returns the two source IDs and two owner IDs, but has no Primary/Control role fields and no current QC audit fields.
+- `mfq.verified_score_history` currently projects from that legacy 1+1 view and likewise lacks role/QC fields.
+- `public.mfq_read_research_bundle` still serializes the legacy views. `public.mfq_verified_history` still returns the legacy service-role result shape; neither function provides the role/dependency/QC contract expected by the Python reader.
+- The Python reader correctly calls `validate_primary_control_qc` and fails closed when these fields are missing. Thus the current mismatch blocks verified-history ingestion rather than silently promoting legacy rows. Do not weaken the Python contract to make legacy data pass.
+
+### Required next implementation
+
+1. Recover the remaining two migration files from an authoritative source (deployment artifacts, original commits, or exact migration SQL); otherwise reconstruct their effects from live catalog definitions and record them as a new baseline, never by pretending to recover original SQL.
+2. Add a sport-scoped, explicit source-role registry and a QC audit relation with no default role assignments. Empty/unreviewed registry means zero verified rows.
+3. Build role-aware verified views that require exactly one enabled, rights-cleared Primary and exactly one independent enabled, rights-cleared Control, distinct source IDs, upstream owner IDs and dependency lineage, plus a current passing QC audit with zero unresolved material discrepancies.
+4. Add a dedicated server-only RPC returning the exact fields consumed by `provenance_contract.py`; keep the existing legacy RPC research-only and do not silently change its return contract.
+5. Update the Python adapter to call the role-aware RPC only after it exists in the migration baseline. Missing RPC, missing role/QC fields, empty verified history or any mismatch must remain a hard NO_BET / research-only state.
+6. Reconcile and replay the full migration sequence on an isolated clean database and a schema clone before any production change.
+
+Production remains frozen. No migration or deployment was applied as part of this inspection.
