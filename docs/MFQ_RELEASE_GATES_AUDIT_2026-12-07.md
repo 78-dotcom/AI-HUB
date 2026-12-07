@@ -287,3 +287,13 @@ Read-only grouping of all 32,778 `mfq.entity_match_history` rows by sport/source
 | Volleyball | 52 | Volleyball.it is disabled and has no owner mapping. | Blocked; no independent pair. |
 
 The row totals sum to 32,778. Source count or apparent domain count is not independence: KHL Webcaster/KHL.ru and the two NHL Sportsleader feeds share owner IDs and cannot be counted as separate owners. NBA.com remains in the source inventory but is not eligible for collection until rights are cleared. No source was enabled or reclassified during this audit.
+
+
+### Supabase advisor review (2026-12-07)
+
+- Security advisor: 17 `rls_enabled_no_policy` INFO findings; no ERROR/WARN findings were returned. The MFQ tables in this set (`archive_ingest_keys`, `bet_journal`, `model_policies`, `odds_snapshots`, `openligadb_match_staging`, `predictions`, `settlements`, `tavily_discovery_candidates`) have RLS enabled, no anon/authenticated table privileges, and service-role-only grants where required. This is intentional deny-by-default behavior; do not add permissive policies just to silence the INFO lints.
+- The same no-policy pattern exists on AI-HUB's private service-role tables. No anon/authenticated access was found in the ACL check. Migration-internal tables with no service-role grants remain owner-only.
+- Performance advisor: six unused-index INFO findings. They are not a correctness issue and should not be dropped without workload evidence.
+- Health advisor: no lints returned.
+
+No database permissions, policies, indexes or schema were changed during this advisor review.
