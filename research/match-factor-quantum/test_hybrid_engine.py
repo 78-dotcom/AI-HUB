@@ -57,12 +57,12 @@ class HybridEngineTests(unittest.TestCase):
                     "favorite_not_scoring_first_risk": 3,
                 },
                 "evidence_refs": {
-                    "statistics_form": "last-10 verified",
-                    "lineups_injuries": "official lineup report",
-                    "tactics_opponent": "matchup analysis",
-                    "motivation_psychology": "verified schedule context",
-                    "fatigue_schedule": "rest/travel schedule",
-                    "odds_movement": "timestamped odds snapshot",
+                    "statistics_form": ["https://primary.example/stats", "https://control.example/stats"],
+                    "lineups_injuries": ["https://primary.example/lineups", "https://control.example/lineups"],
+                    "tactics_opponent": ["https://primary.example/tactics", "https://control.example/tactics"],
+                    "motivation_psychology": ["https://primary.example/motivation", "https://control.example/motivation"],
+                    "fatigue_schedule": ["https://primary.example/schedule", "https://control.example/schedule"],
+                    "odds_movement": ["https://primary.example/odds", "https://control.example/odds"],
                 },
             })
         return HybridAnalyzeRequest(
