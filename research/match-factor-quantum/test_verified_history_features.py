@@ -148,8 +148,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(len(verified_history_rows([tennis], "TENNIS", CUTOFF)), 1)
 
     def test_freshest_verified_history_wins(self):
-        entity = {"sample_size": 20, "most_recent_verified_match_date": "2026-01-20"}
-        score = {"sample_size": 20, "most_recent_verified_match_date": "2026-01-25"}
+        entity = {"sample_size": 20, "last_games": [{"date": "2026-01-20"}]}
+        score = {"sample_size": 20, "last_games": [{"date": "2026-01-25"}]}
         result = choose_freshest_verified_history(entity, score)
         self.assertEqual(result["history_source"], "verified_score_history")
 
