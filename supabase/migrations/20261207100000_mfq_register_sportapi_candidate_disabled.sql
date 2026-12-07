@@ -22,7 +22,7 @@ BEGIN
     ) VALUES (
       'SportAPI.ai Read-only Sports API',
       ARRAY['NHL','NBA','FOOTBALL']::text[],
-      'sports_api',
+      'statistics',
       'https://sportapi.ai/api',
       'registration',
       'D_unverified',
