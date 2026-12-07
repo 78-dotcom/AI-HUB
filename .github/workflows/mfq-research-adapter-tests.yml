@@ -1,0 +1,20 @@
+name: Match-Factor read-only research adapter
+
+on:
+  push:
+    branches:
+      - mfq/read-only-research-adapter-2026-12-07
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test read-only Supabase research adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_read_only_research_adapter
+      - name: Compile adapter and tests
+        run: python -m py_compile research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/test_read_only_research_adapter.py
