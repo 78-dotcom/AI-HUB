@@ -28,7 +28,7 @@ def load_events(db_path, sport):
             "SELECT * FROM events WHERE sport=? AND start_time_utc IS NOT NULL ORDER BY start_time_utc, event_id",
             (sport.upper(),))]
 
-def build_team_features(events, target_event_id, n=10):
+def build_team_features(events, target_event_id, n=20):
     if n < 1: raise ValueError("n must be >= 1")
     target = next((e for e in events if e["event_id"] == target_event_id), None)
     if target is None: raise KeyError(f"Unknown event_id: {target_event_id}")
@@ -93,7 +93,7 @@ def build_team_features(events, target_event_id, n=10):
 def main():
     p=argparse.ArgumentParser(description="Build pre-match last-N team features")
     p.add_argument("--db", default="data/match_factor.sqlite"); p.add_argument("--sport", required=True)
-    p.add_argument("--event-id", required=True); p.add_argument("--last", type=int, default=10)
+    p.add_argument("--event-id", required=True); p.add_argument("--last", type=int, default=20)
     a=p.parse_args(); events=load_events(a.db,a.sport)
     print(json.dumps(build_team_features(events,a.event_id,a.last),ensure_ascii=False,indent=2))
 if __name__=="__main__": main()
