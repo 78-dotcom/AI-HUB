@@ -1,5 +1,6 @@
 import sys
 import unittest
+from unittest.mock import patch
 from pydantic import ValidationError
 from pathlib import Path
 
@@ -10,6 +11,21 @@ from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid
 
 
 class HybridEngineTests(unittest.TestCase):
+    def approved_registry(self, request):
+        approvals = {}
+        for candidate in request.candidates:
+            provenance = candidate.probability_provenance.model_dump()
+            key = (candidate.sport, candidate.market, provenance["model_version"])
+            approvals[key] = provenance
+        return approvals
+
+    def analyze_with_server_approved_calibrations(self, request):
+        approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ):
+            return analyze_hybrid(request)
+
     def make_request(self):
         sports = ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"]
         candidates = []
@@ -75,7 +91,7 @@ class HybridEngineTests(unittest.TestCase):
         )
 
     def test_all_five_sports_flow_through_one_hybrid_portfolio(self):
-        result = analyze_hybrid(self.make_request())
+        result = self.analyze_with_server_approved_calibrations(self.make_request())
         self.assertEqual(result["status"], "ANALYZED")
         self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"})
         self.assertTrue(all(result["coverage"][sport]["submitted"] == 1 for sport in result["coverage"]))
@@ -93,7 +109,7 @@ class HybridEngineTests(unittest.TestCase):
         rows = [item.model_dump() for item in request.candidates]
         for row in rows:
             row["odds"] = 1.1
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
             candidates=rows, max_picks=2,
         ))
         self.assertEqual(result["status"], "NO_BET")
@@ -108,7 +124,7 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 0.01 if index == 0 else 0.5
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
             candidates=rows, max_picks=3, risk_aversion=1.0,
             reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
         ))
@@ -128,7 +144,7 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 1.0
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
             candidates=rows, max_picks=3, risk_aversion=1.0,
             reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
         ))
@@ -185,6 +201,40 @@ class HybridEngineTests(unittest.TestCase):
         rows[0]["probability_provenance"]["calibration_sample_size"] = 99
         with self.assertRaises(ValidationError):
             HybridAnalyzeRequest(candidates=rows, max_picks=1)
+
+    def test_client_declared_metadata_without_server_approval_forces_no_bet(self):
+        request = self.make_request()
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", {}, clear=True
+        ):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(row["probability_gate"] == "INCOMPLETE" for row in result["candidates"]))
+        self.assertTrue(all("No server-approved" in row["probability_gate_reason"] for row in result["candidates"]))
+
+    def test_disabled_server_switch_forces_no_bet_even_with_matching_registry(self):
+        request = self.make_request()
+        approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", False), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all("switch is disabled" in row["probability_gate_reason"] for row in result["candidates"]))
+
+    def test_mismatched_server_approved_artifact_metadata_forces_no_bet(self):
+        request = self.make_request()
+        approvals = self.approved_registry(request)
+        first_key = next(iter(approvals))
+        approvals[first_key]["calibration_artifact_sha256"] = "b" * 64
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
 
 
 if __name__ == "__main__":
