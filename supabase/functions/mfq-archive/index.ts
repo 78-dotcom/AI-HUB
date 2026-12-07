@@ -127,7 +127,7 @@ async function authorize(req: Request): Promise<boolean> {
 async function archivePrediction(payload: Record<string, unknown>) {
   const eventId = requiredString(payload.event_id, "event_id", 240);
   const sport = requiredString(payload.sport, "sport", 20).toUpperCase();
-  if (!SPORTS.has(sport)) throw new Error("sport must be one of NHL, NBA, KHL, FOOTBALL, TENNIS");
+  if (!SPORTS.has(sport)) throw new Error("sport must be one of NHL, NBA, KHL, FOOTBALL, TENNIS, AMERICAN_FOOTBALL, VOLLEYBALL, MLB");
   const market = requiredString(payload.market, "market", 120);
   const modelName = requiredString(payload.model_name, "model_name", 120);
   const modelVersion = requiredString(payload.model_version, "model_version", 80);
