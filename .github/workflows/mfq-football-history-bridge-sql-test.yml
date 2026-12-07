@@ -5,13 +5,7 @@ on:
     paths:
       - "supabase/migrations/20261207190000_mfq_bridge_verified_football_facts_to_team_history.sql"
       - "research/match-factor-quantum/sql/test_football_history_bridge_fixture.sql"
-      - ".github/workflows/mfq-football-history-bridge-sql-test.yml"
-  push:
-    branches:
-      - mfq/football-team-history-bridge-2026-12-07
-    paths:
-      - "supabase/migrations/20261207190000_mfq_bridge_verified_football_facts_to_team_history.sql"
-      - "research/match-factor-quantum/sql/test_football_history_bridge_fixture.sql"
+      - "research/match-factor-quantum/sql/test_football_history_bridge_role_registry_sync.py"
       - ".github/workflows/mfq-football-history-bridge-sql-test.yml"
 
 permissions:
@@ -37,6 +31,11 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mfq_test
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify SQL allowlist matches reviewed Python source-role registry
+        run: python research/match-factor-quantum/sql/test_football_history_bridge_role_registry_sync.py
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
