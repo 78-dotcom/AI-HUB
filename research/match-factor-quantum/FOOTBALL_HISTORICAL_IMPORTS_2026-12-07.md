@@ -1,3 +1,5 @@
+> **Historical snapshot — superseded by the live audit.** Counts, table names and coverage status in this document describe an earlier import stage and must not be used as current production figures or active source policy. The current production inventory and exact 1+1 evidence contract are documented in `docs/mfq-research-data-qc-2026-12-07.md`. The active rule is exactly one primary source plus one independent control source per fact across all eight directions.
+
 # Match-Factor — football historical imports (2026-12-07)
 
 ## Supabase historical results now stored
