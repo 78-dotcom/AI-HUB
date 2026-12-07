@@ -18,7 +18,15 @@ services:
         value: "[]"
       - key: HUB_ACCESS_PASSWORD
         sync: false
-      - key: DATABASE_URL
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: AI_HUB_DB_BRIDGE_TOKEN
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: MFQ_TAVILY_DISCOVERY_AUTORUN
         sync: false
       - key: HUB_SIGNUP_CODE
         sync: false
