@@ -66,7 +66,6 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "result": "W", "score": "6-4 6-4", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b"],
             "corroborating_sources": ["Provider A", "Provider B"],
-            "corroborating_sources": ["Provider A", "Provider B"],
             "canonical_event_key": "tennis-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
         }
@@ -83,7 +82,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "sport": "NBA", "competition": "NBA", "match_date": "2026-11-20",
             "entity_type": "athlete", "entity_name": "Player A", "opponent_name": "Player B",
             "result": "W", "score": "110-100", "independent_owner_count": 2,
-            "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
+            "corroborating_upstream_owner_ids": ["owner-a", "owner-b"],
+            "corroborating_sources": ["Provider A", "Provider B"],
             "canonical_event_key": "nba-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
         }
