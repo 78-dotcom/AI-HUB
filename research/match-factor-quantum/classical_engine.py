@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
@@ -48,7 +49,7 @@ class ClassicalCandidate(BaseModel):
     captured_at_utc: datetime
     factors: FactorScores
     upset_scenario: UpsetScenario
-    evidence_refs: dict[str, str] = Field(default_factory=dict)
+    evidence_refs: dict[str, list[str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_prematch_snapshot(self):
@@ -57,6 +58,21 @@ class ClassicalCandidate(BaseModel):
         if self.captured_at_utc >= self.event_start_utc:
             raise ValueError("snapshot must be captured strictly before event start")
         return self
+
+
+def _valid_evidence_pair(value: Any) -> bool:
+    if not isinstance(value, list) or len(value) != 2:
+        return False
+    hosts = []
+    for reference in value:
+        try:
+            parsed = urlsplit(str(reference).strip())
+            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                return False
+            hosts.append(parsed.hostname.lower().removeprefix("www."))
+        except ValueError:
+            return False
+    return len(set(hosts)) == 2
 
 
 def score_candidate(candidate: ClassicalCandidate) -> dict[str, Any]:
@@ -76,7 +92,7 @@ def score_candidate(candidate: ClassicalCandidate) -> dict[str, Any]:
     upset_risk = sum(risk_components.values()) / len(risk_components) * 10.0
     missing_evidence = sorted(
         name for name in FACTOR_WEIGHTS
-        if not str(candidate.evidence_refs.get(name, "")).strip()
+        if not _valid_evidence_pair(candidate.evidence_refs.get(name))
     )
     return {
         "id": candidate.id,
