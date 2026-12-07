@@ -112,18 +112,34 @@ def _archive_connection_smoke_check() -> None:
                     sport, datetime.now(timezone.utc).isoformat(),
                     page_size=1, max_rows_per_table=1,
                 )
+                counts = bundle.get("counts", {})
+                verified_score_rows = int(counts.get("verified_score_history", 0))
+                verified_entity_rows = int(counts.get("verified_entity_match_history", 0))
                 research_smoke[sport] = {
-                    "ok": True,
-                    "counts": bundle.get("counts", {}),
-                    "prediction_eligible": bundle.get("prediction_eligible"),
+                    "rpc_available": True,
+                    "bundle_validation_passed": True,
+                    "sample_size_per_table": 1,
+                    "verified_score_history_rows": verified_score_rows,
+                    "verified_entity_history_rows": verified_entity_rows,
+                    "verified_history_available": verified_entity_rows > 0,
+                    "last20_ready": False,
+                    "prediction_eligible": False,
+                    "status": "RESEARCH_ONLY" if (verified_score_rows or verified_entity_rows) else "NO_VERIFIED_HISTORY",
                 }
                 break
-            except ResearchDataError as exc:
+            except Exception as exc:
                 if attempt == 0:
                     time.sleep(0.25)
                     continue
-                research_smoke[sport] = {"ok": False, "error": str(exc)[:180]}
-    print("[research] Protected RPC eight-sport smoke:", research_smoke)
+                research_smoke[sport] = {
+                    "rpc_available": None,
+                    "bundle_validation_passed": False,
+                    "last20_ready": False,
+                    "prediction_eligible": False,
+                    "error_type": type(exc).__name__,
+                    "error": str(exc)[:180],
+                }
+    print("[research] Protected RPC eight-sport connectivity/data-readiness probe:", research_smoke)
 
 
 class CandidateInput(BaseModel):
