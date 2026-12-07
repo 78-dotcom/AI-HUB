@@ -65,9 +65,31 @@ class SportsLeaderMCPTests(unittest.TestCase):
 
         self.assertEqual(len(tools), 2)
         self.assertEqual(seen["body"]["method"], "tools/list")
-        self.assertEqual(seen["body"]["_meta"], {})
+        self.assertEqual(seen["body"]["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"], "2026-07-28")
+        self.assertEqual(seen["headers"]["mcp-method"], "tools/list")
         self.assertEqual(seen["headers"]["mcp-protocol-version"], "2026-07-28")
         self.assertIn("application/json", seen["headers"]["accept"])
+
+    def test_tool_call_sends_mcp_name_header_and_request_metadata(self):
+        seen = {}
+
+        def fake_open(request, timeout):
+            seen["headers"] = {k.lower(): v for k, v in request.header_items()}
+            seen["body"] = json.loads(request.data.decode())
+            return FakeResponse(json.dumps({
+                "jsonrpc": "2.0", "id": 1,
+                "result": {"content": [{"type": "text", "text": "{\\"events\\":[]}"}]},
+            }).encode())
+
+        with patch.object(client.urllib.request, "urlopen", fake_open):
+            client.call_tool("get_slate", {"sport": "basketball", "league": "nba", "date": "20261207"})
+
+        self.assertEqual(seen["headers"]["mcp-method"], "tools/call")
+        self.assertEqual(seen["headers"]["mcp-name"], "get_slate")
+        self.assertEqual(
+            seen["body"]["params"]["_meta"]["io.modelcontextprotocol/clientInfo"]["name"],
+            "match-factor-mfq",
+        )
 
     def test_call_tool_parses_json_text_content(self):
         result = {
