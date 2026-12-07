@@ -10,6 +10,21 @@ sys.path.insert(0, str(ROOT))
 import mfq_quantum_lab
 
 
+def evidence_pair(name):
+    return [
+        {
+            "source_id": "11111111-1111-4111-8111-111111111111",
+            "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "url": f"https://primary.example/{name}",
+        },
+        {
+            "source_id": "22222222-2222-4222-8222-222222222222",
+            "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "url": f"https://control.example/{name}",
+        },
+    ]
+
+
 class BusySlot:
     def acquire(self, blocking=False):
         return False
@@ -238,12 +253,12 @@ class QuantumLabAPITests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 3,
             },
             "evidence_refs": {
-                "statistics_form": ["https://primary.example/stats", "https://control.example/stats"],
-                "lineups_injuries": ["https://primary.example/lineups", "https://control.example/lineups"],
-                "tactics_opponent": ["https://primary.example/tactics", "https://control.example/tactics"],
-                "motivation_psychology": ["https://primary.example/motivation", "https://control.example/motivation"],
-                "fatigue_schedule": ["https://primary.example/schedule", "https://control.example/schedule"],
-                "odds_movement": ["https://primary.example/odds", "https://control.example/odds"],
+                "statistics_form": evidence_pair("stats"),
+                "lineups_injuries": evidence_pair("lineups"),
+                "tactics_opponent": evidence_pair("tactics"),
+                "motivation_psychology": evidence_pair("motivation"),
+                "fatigue_schedule": evidence_pair("schedule"),
+                "odds_movement": evidence_pair("odds"),
             },
         }]})
         self.assertEqual(response.status_code, 200, response.text)
@@ -286,12 +301,12 @@ class QuantumLabAPITests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 3,
             },
             "evidence_refs": {
-                "statistics_form": ["https://primary.example/stats", "https://control.example/stats"],
-                "lineups_injuries": ["https://primary.example/lineups", "https://control.example/lineups"],
-                "tactics_opponent": ["https://primary.example/tactics", "https://control.example/tactics"],
-                "motivation_psychology": ["https://primary.example/motivation", "https://control.example/motivation"],
-                "fatigue_schedule": ["https://primary.example/schedule", "https://control.example/schedule"],
-                "odds_movement": ["https://primary.example/odds", "https://control.example/odds"],
+                "statistics_form": evidence_pair("stats"),
+                "lineups_injuries": evidence_pair("lineups"),
+                "tactics_opponent": evidence_pair("tactics"),
+                "motivation_psychology": evidence_pair("motivation"),
+                "fatigue_schedule": evidence_pair("schedule"),
+                "odds_movement": evidence_pair("odds"),
             },
         }
         with patch.dict("os.environ", {
