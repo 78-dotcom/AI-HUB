@@ -62,8 +62,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_naive_timestamps_fail_closed(self):
         row = self.row(0, "primary", collected_at_utc="2026-11-03T00:00:00")
-        with self.assertRaises(ValueError):
-            verified_history_rows([row], "NHL", "2026-12-01T00:00:00Z")
+        self.assertEqual(verified_history_rows([row], "NHL", "2026-12-01T00:00:00Z"), [])
 
 
 if __name__ == "__main__":
