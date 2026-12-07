@@ -138,33 +138,17 @@ WHERE h.sport = 'FOOTBALL'
 COMMENT ON VIEW mfq.verified_score_history IS
 'Football team-perspective score history only: exactly two independent entity-level records must agree on team, opponent, result and score, and the score must agree with the reported result. No event-level home/away inference.';
 
--- The source gate also verifies distinct registry owner keys, not only UUIDs.
+-- The archive verifier already enforces two distinct owner IDs and owner keys.
 DO $migration$
 DECLARE
   v_definition text;
 BEGIN
   v_definition := pg_get_functiondef('mfq.verify_archive_sources(jsonb,timestamptz,integer,text,text[])'::regprocedure);
-  v_definition := replace(v_definition,
-    'v_distinct_owners integer;',
-    'v_distinct_owners integer;
-    v_distinct_owner_keys integer;');
-  v_definition := replace(v_definition,
-    'count(DISTINCT upstream_owner_id)::integer,',
-    'count(DISTINCT upstream_owner_id)::integer,
-        count(DISTINCT owner_key)::integer,');
-  v_definition := replace(v_definition,
-    'INTO v_source_count, v_distinct_source_ids, v_distinct_owners, v_verified',
-    'INTO v_source_count, v_distinct_source_ids, v_distinct_owners, v_distinct_owner_keys, v_verified');
-  v_definition := replace(v_definition,
-    'OR v_distinct_owners <> 2 THEN',
-    'OR v_distinct_owners <> 2
-       OR v_distinct_owner_keys <> 2 THEN');
-  IF position('v_distinct_owner_keys integer' in v_definition) = 0
+  IF position('v_distinct_owner_keys' in v_definition) = 0
      OR position('count(DISTINCT owner_key)::integer' in v_definition) = 0
      OR position('v_distinct_owner_keys <> 2' in v_definition) = 0 THEN
-    RAISE EXCEPTION 'Could not safely enforce distinct owner registry keys in archive source gate';
+    RAISE EXCEPTION 'Archive source verifier must require exactly two distinct owner registry keys';
   END IF;
-  EXECUTE v_definition;
 END
 $migration$;
 
