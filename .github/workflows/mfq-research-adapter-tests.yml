@@ -26,6 +26,7 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          from datetime import datetime, timezone
           from sports_leader_mcp import get_nba_official_scoreboard, list_sports_and_leagues, list_tools
           names = {item.get("name") for item in list_tools()}
           required = {"list_sports_and_leagues", "get_slate", "get_game_odds", "get_game_summary", "get_player_report"}
@@ -40,8 +41,9 @@ jobs:
           catalog = list_sports_and_leagues()
           print("sports and leagues catalog:", json.dumps(catalog, default=str)[:12000])
           try:
-              nba_games = get_nba_official_scoreboard()
-              print("NBA.com official scoreboard games:", len(nba_games))
+              nba_scoreboard = get_nba_official_scoreboard(datetime.now(timezone.utc).strftime("%Y%m%d"))
+              print("NBA.com official scoreboard source:", nba_scoreboard["source"])
+              print("NBA.com official scoreboard games:", len(nba_scoreboard["games"]))
           except Exception as exc:
               print("NBA.com official scoreboard check unavailable:", str(exc)[:240])
           if missing:
