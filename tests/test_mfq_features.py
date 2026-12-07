@@ -23,6 +23,18 @@ class FeatureTests(unittest.TestCase):
   a=result["teams"]["A"]
   self.assertEqual((a["wins"],a["draws"],a["losses"]),(1,1,0))
   self.assertEqual(a["goals_for_per_game"],1.5)
+ def test_default_lookback_is_twenty(self):
+  result=features.build_team_features(self.events,"target")
+  self.assertEqual(result["lookback"],20)
+  self.assertEqual(result["teams"]["A"]["sample_size"],2)
+  self.assertIsNotNone(result["teams"]["A"]["data_warning"])
+
+ def test_goal_features_reject_other_sports(self):
+  events=[dict(e) for e in self.events]
+  events[2]["sport"]="NBA"
+  with self.assertRaisesRegex(ValueError,"sport-specific feature engine"):
+   features.build_team_features(events,"target")
+
  def test_missing_target_fails(self):
   with self.assertRaises(KeyError): features.build_team_features(self.events,"missing")
 if __name__=="__main__": unittest.main()
