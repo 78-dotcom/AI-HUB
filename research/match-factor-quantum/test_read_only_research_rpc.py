@@ -60,6 +60,17 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             )
 
     @patch("read_only_research_rpc._rpc")
+    def test_rejects_cross_sport_reuse_of_football_source_roles(self, rpc):
+        row = self.row()
+        row["sport"] = "NHL"
+        payload = self.bundle([row], sport="NHL")
+        rpc.return_value = payload
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "NHL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
+            )
+
+    @patch("read_only_research_rpc._rpc")
     def test_rejects_verified_score_row_with_one_owner(self, rpc):
         row = self.row()
         row["independent_owner_count"] = 1
