@@ -47,6 +47,14 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         missing_owner_id = self.row(0, "control", upstream_owner_id="")
         self.assertEqual(verified_history_rows([primary, missing_owner_id], "NHL", "2026-12-01T00:00:00Z"), [])
 
+    def test_venue_is_optional_for_team_sports_but_tennis_surface_is_required(self):
+        primary = self.row(0, "primary", sport="NFL", venue_or_surface="")
+        control = self.row(0, "control", sport="NFL", venue_or_surface="")
+        self.assertEqual(len(verified_history_rows([primary, control], "NFL", "2026-12-01T00:00:00Z")), 1)
+        tennis_primary = self.row(0, "primary", sport="TENNIS", venue_or_surface="")
+        tennis_control = self.row(0, "control", sport="TENNIS", venue_or_surface="")
+        self.assertEqual(verified_history_rows([tennis_primary, tennis_control], "TENNIS", "2026-12-01T00:00:00Z"), [])
+
     def test_two_urls_from_one_owner_do_not_count_as_two_sources(self):
         primary_a = self.row(0, "primary", source_id="source-a", source_url="https://a.example/game/0")
         primary_b = self.row(0, "primary", source_id="source-b", source_url="https://b.example/game/0")
