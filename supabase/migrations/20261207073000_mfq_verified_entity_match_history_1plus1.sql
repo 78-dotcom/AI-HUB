@@ -18,7 +18,7 @@ select
   h.canonical_event_key,
   h.canonical_entity_key,
   count(distinct s.upstream_owner_id)::integer as independent_owner_count,
-  array_agg(distinct s.owner_key order by s.owner_key) as corroborating_owner_keys,
+  array_agg(distinct own.owner_key order by own.owner_key) as corroborating_owner_keys,
   array_agg(distinct s.source_name order by s.source_name) as corroborating_sources,
   array_agg(distinct h.source_url order by h.source_url) as source_urls,
   max(h.collected_at_utc) as latest_collected_at_utc,
