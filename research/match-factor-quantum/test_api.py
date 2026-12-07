@@ -328,11 +328,12 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertFalse(payload["hardware_qpu"])
 
         candidate["evidence_refs"].pop("lineups_injuries")
-        incomplete = self.client.post("/api/hybrid/analyze", json={
-            "candidates": [candidate], "max_picks": 1,
-            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
-            "qaoa_shots": 128, "seed": 17,
-        })
+        with patch("hybrid_engine.validate_registered_evidence"):
+            incomplete = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
         self.assertEqual(incomplete.status_code, 200, incomplete.text)
         self.assertEqual(incomplete.json()["status"], "NO_BET")
 
