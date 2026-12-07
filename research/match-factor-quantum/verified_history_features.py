@@ -249,7 +249,7 @@ def build_last20_verified_score_features(
             "sport_specific_metrics_where_applicable",
         ],
         "verification_rule": "exactly one primary plus one independent control with distinct dependency lineage, current rights and passing QC",
-        "history_source": "server-verified primary/control QC history",
+        "history_source": "server-verified primary/control dependency-lineage QC history",
         "most_recent_verified_match_date": str(games[-1][0]["match_date"]) if games else None,
         "current_form_complete": False,
         "scope_warning": (
