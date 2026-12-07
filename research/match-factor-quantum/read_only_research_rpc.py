@@ -193,7 +193,7 @@ def load_research_evidence_bundle(
                     source_ids = row.get("corroborating_source_ids")
                     unique_source_ids = {str(x).strip() for x in source_ids if str(x).strip()} if isinstance(source_ids, list) else set()
                     owner_keys = row.get("corroborating_owner_keys")
-                    unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()}
+                    unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()} if isinstance(owner_keys, list) else set()
                     if (
                         owner_count != 2
                         or len(unique_owner_ids) != 2
