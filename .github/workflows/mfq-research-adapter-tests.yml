@@ -19,11 +19,14 @@ jobs:
       - name: Test stateless sports-leader MCP client
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_sports_leader_mcp
+      - name: Test last-20 leakage-aware feature builder
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_features
       - name: Test official FIVB VIS volleyball adapter
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_fivb_vis
       - name: Compile adapter, MCP client, service and tests
-        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/test_read_only_research_adapter.py research/match-factor-quantum/test_sports_leader_mcp.py research/match-factor-quantum/test_fivb_vis.py research/match-factor-quantum/khl_webcaster.py research/match-factor-quantum/test_khl_webcaster.py
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/test_read_only_research_adapter.py research/match-factor-quantum/test_sports_leader_mcp.py research/match-factor-quantum/test_fivb_vis.py research/match-factor-quantum/features.py research/match-factor-quantum/test_features.py research/match-factor-quantum/khl_webcaster.py research/match-factor-quantum/test_khl_webcaster.py
 
       - name: Verify protected research RPC denies missing archive credential
         env:
