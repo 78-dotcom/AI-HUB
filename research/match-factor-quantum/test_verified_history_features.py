@@ -192,7 +192,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         history_migration = root / "supabase/migrations/20261207082300_mfq_verified_entity_match_history_3source.sql"
         history_sql = history_migration.read_text(encoding="utf-8")
         self.assertIn("HAVING count(distinct s.upstream_owner_id) >= 3", history_sql)
-        archive_gate = root / "supabase/migrations/20261207082750_mfq_archive_three_owner_gate.sql"
+        archive_gate = root / "supabase/migrations/20261207082550_mfq_archive_three_owner_gate.sql"
         gate_sql = archive_gate.read_text(encoding="utf-8")
         self.assertIn("p_min_distinct_owners NOT IN (1, 3)", gate_sql)
         self.assertIn("count(DISTINCT upstream_owner_id)", gate_sql)
