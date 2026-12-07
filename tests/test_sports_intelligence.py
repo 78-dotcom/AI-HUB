@@ -213,6 +213,10 @@ class SportsIntelligenceTests(unittest.TestCase):
             }
             for kind, references in candidate_model.evidence_refs.items()
         ]
+        with patch("evidence_registry.archive_configured", return_value=False):
+            with self.assertRaisesRegex(ArchiveClientError, "unavailable"):
+                validate_registered_evidence(candidate_model)
+
         with patch("evidence_registry.archive_configured", return_value=True), patch(
             "evidence_registry.archive_call",
             return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": verified_evidence},
