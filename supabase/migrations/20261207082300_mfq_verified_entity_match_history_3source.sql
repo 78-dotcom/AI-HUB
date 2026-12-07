@@ -29,6 +29,8 @@ join mfq.research_sources s
   on s.source_id = h.source_id
  and s.enabled is true
  and s.rights_cleared is true
+ and s.rights_reviewed_at_utc is not null
+ and nullif(btrim(s.rights_notes), '') is not null
  and s.upstream_owner_id is not null
 join mfq.source_owner_registry own
   on own.upstream_owner_id = s.upstream_owner_id
