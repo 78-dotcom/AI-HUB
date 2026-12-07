@@ -54,8 +54,8 @@ SELECT
   array_agg(DISTINCT s.source_name ORDER BY s.source_name) AS corroborating_sources,
   array_agg(DISTINCT h.source_url ORDER BY h.source_url) AS source_urls,
   max(h.collected_at_utc) AS latest_collected_at_utc,
-  CASE WHEN count(DISTINCT h.stats::text) = 1 THEN min(h.stats::text)::jsonb ELSE NULL END AS stats,
-  CASE WHEN count(DISTINCT h.lineup_context::text) = 1 THEN min(h.lineup_context::text)::jsonb ELSE NULL END AS lineup_context,
+  CASE WHEN count(h.stats) = 2 AND count(DISTINCT h.stats::text) = 1 THEN min(h.stats::text)::jsonb ELSE NULL END AS stats,
+  CASE WHEN count(h.lineup_context) = 2 AND count(DISTINCT h.lineup_context::text) = 1 THEN min(h.lineup_context::text)::jsonb ELSE NULL END AS lineup_context,
   false AS prediction_eligible
 FROM mfq.entity_match_history h
 JOIN mfq.research_sources s
@@ -90,6 +90,8 @@ WHERE NULLIF(btrim(own.owner_key), '') IS NOT NULL
   AND NULLIF(btrim(h.score), '') IS NOT NULL
 GROUP BY h.sport, h.canonical_event_key, h.canonical_entity_key
 HAVING count(DISTINCT s.upstream_owner_id) = 2
+   AND count(DISTINCT h.source_id) = 2
+   AND count(*) = 2
    AND count(DISTINCT h.season) <= 1
    AND count(DISTINCT h.match_date) = 1
    AND count(DISTINCT h.competition) = 1
@@ -132,6 +134,11 @@ BEGIN
     v_definition,
     'count(DISTINCT s.upstream_owner_id) >= 3',
     'count(DISTINCT s.upstream_owner_id) = 2'
+  );
+  v_definition := replace(
+    v_definition,
+    'count(DISTINCT s.upstream_owner_id) = 2',
+    'count(DISTINCT s.upstream_owner_id) = 2 AND count(DISTINCT s.source_id) = 2 AND count(*) = 2'
   );
   EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_research_facts WITH (security_invoker = true) AS ' || v_definition;
 END
@@ -198,6 +205,11 @@ BEGIN
     v_definition,
     'count(DISTINCT s.upstream_owner_id) >= 2',
     'count(DISTINCT s.upstream_owner_id) = 2'
+  );
+  v_definition := replace(
+    v_definition,
+    'count(DISTINCT s.upstream_owner_id) = 2',
+    'count(DISTINCT s.upstream_owner_id) = 2 AND count(DISTINCT s.source_id) = 2 AND count(*) = 2'
   );
   EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_entity_match_history WITH (security_invoker = true) AS ' || v_definition;
 END
