@@ -43,7 +43,7 @@ class LastTwentyFeatureTests(unittest.TestCase):
         self.assertEqual(result["teams"]["Team B"]["sample_size"], 20)
         self.assertEqual(len(result["teams"]["Team A"]["last_games"]), 20)
         self.assertEqual(len(result["teams"]["Team B"]["last_games"]), 20)
-        self.assertNotIn("A-0", [g["opponent"] for g in result["teams"]["Team A"]["last_games"]])
+        self.assertNotIn("Opponent A0", [g["opponent"] for g in result["teams"]["Team A"]["last_games"]])
         self.assertIsNone(result["teams"]["Team A"]["data_warning"])
 
     def test_future_and_unfinished_rows_do_not_enter_history(self):
