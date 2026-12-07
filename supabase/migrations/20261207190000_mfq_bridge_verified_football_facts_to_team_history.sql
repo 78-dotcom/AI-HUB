@@ -211,3 +211,30 @@ bridged_history as (
 select * from existing_history
 union all
 select * from bridged_history;
+
+-- Fail the migration if the resulting projection ever violates the exact 1+1 contract
+-- or emits duplicate team/event rows. This checks structure, not prediction readiness.
+do $$
+begin
+    if exists (
+        select 1
+        from mfq.verified_score_history
+        where independent_owner_count <> 2
+           or cardinality(corroborating_source_ids) <> 2
+           or cardinality(corroborating_upstream_owner_ids) <> 2
+           or cardinality(corroborating_owner_keys) <> 2
+           or cardinality(corroborating_sources) <> 2
+    ) then
+        raise exception 'verified_score_history contains a row outside the exact 1+1 evidence contract';
+    end if;
+
+    if exists (
+        select canonical_event_key, canonical_entity_key
+        from mfq.verified_score_history
+        group by canonical_event_key, canonical_entity_key
+        having count(*) > 1
+    ) then
+        raise exception 'verified_score_history contains duplicate canonical event/entity rows';
+    end if;
+end;
+$$;
