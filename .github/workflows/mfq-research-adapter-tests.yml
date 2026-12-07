@@ -31,6 +31,8 @@ jobs:
           missing = sorted(required - names)
           print("sports-leader MCP tools discovered:", len(names))
           print("required tools:", sorted(required & names))
+          catalog = list_sports_and_leagues()
+          print("sports and leagues catalog:", json.dumps(catalog, default=str)[:12000])
           if missing:
               raise SystemExit(f"Missing required sports data tools: {missing}")
           PY
