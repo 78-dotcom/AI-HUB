@@ -39,7 +39,7 @@ class KHLWebcasterTests(unittest.TestCase):
                 },
             ]
         }
-        with patch.object(khl_webcaster, "_get_json", side_effect=[stages, events]) as fetch:
+        with patch.dict("os.environ", {"MFQ_KHL_RIGHTS_CLEARED": "true"}, clear=True), patch.object(khl_webcaster, "_get_json", side_effect=[stages, events]) as fetch:
             result = khl_webcaster.fetch_khl_matches("20261207")
 
         self.assertEqual(fetch.call_count, 2)
@@ -50,6 +50,14 @@ class KHLWebcasterTests(unittest.TestCase):
         self.assertEqual(result["matches"][0]["teamA"]["name"], "Home Club")
         self.assertEqual(result["matches"][0]["teamB"]["name"], "Away Club")
         self.assertFalse(result["matches"][0]["prediction_eligible"])
+
+    def test_feed_is_blocked_without_rights_clearance(self):
+        with patch.dict("os.environ", {"MFQ_KHL_RIGHTS_CLEARED": "false"}, clear=True), patch.object(
+            khl_webcaster, "_get_json"
+        ) as fetch:
+            with self.assertRaises(khl_webcaster.KHLWebcasterError):
+                khl_webcaster.fetch_khl_matches("20261207")
+        fetch.assert_not_called()
 
     def test_invalid_date_is_rejected(self):
         with self.assertRaises(ValueError):
