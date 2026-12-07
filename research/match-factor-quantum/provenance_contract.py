@@ -42,12 +42,23 @@ def validate_primary_control_qc(
     control_source_id = str(row.get("control_source_id") or "").strip()
     primary_owner_id = str(row.get("primary_upstream_owner_id") or "").strip()
     control_owner_id = str(row.get("control_upstream_owner_id") or "").strip()
-    if not all((primary_source_id, control_source_id, primary_owner_id, control_owner_id)):
-        raise ProvenanceContractError("explicit primary/control source and upstream-owner IDs are required.")
+    primary_dependency_key = str(row.get("primary_dependency_key") or "").strip()
+    control_dependency_key = str(row.get("control_dependency_key") or "").strip()
+    if not all((
+        primary_source_id, control_source_id, primary_owner_id, control_owner_id,
+        primary_dependency_key, control_dependency_key,
+    )):
+        raise ProvenanceContractError(
+            "explicit primary/control source IDs, upstream-owner IDs and dependency keys are required."
+        )
     if primary_source_id == control_source_id:
         raise ProvenanceContractError("primary and control must be different source records.")
     if primary_owner_id == control_owner_id:
         raise ProvenanceContractError("primary and control must have different upstream owners.")
+    if primary_dependency_key == control_dependency_key:
+        raise ProvenanceContractError(
+            "primary and control must belong to different upstream dependency groups."
+        )
 
     if row.get("primary_rights_approved") is not True:
         raise ProvenanceContractError("primary source rights are not approved.")
@@ -101,6 +112,8 @@ def validate_primary_control_qc(
         "control_source_id": control_source_id,
         "primary_upstream_owner_id": primary_owner_id,
         "control_upstream_owner_id": control_owner_id,
+        "primary_dependency_key": primary_dependency_key,
+        "control_dependency_key": control_dependency_key,
         "corroborating_source_ids": sorted((primary_source_id, control_source_id)),
         "corroborating_upstream_owner_ids": sorted((primary_owner_id, control_owner_id)),
         "qc_audit_id": audit_id,
