@@ -83,7 +83,7 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         method="POST",
     )
     payload = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             with urllib.request.urlopen(request, timeout=45) as response:
                 payload = _decode_response(
@@ -92,11 +92,11 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
                 )
             break
         except urllib.error.HTTPError as exc:
-            body = exc.read(1000)
-            if exc.code == 429 and attempt == 0:
+            error_body = exc.read(1000)
+            if exc.code == 429 and attempt < 2:
                 retry_after = 0
                 try:
-                    retry_after = int(json.loads(body.decode("utf-8", errors="replace")).get("retryAfter", 0))
+                    retry_after = int(json.loads(error_body.decode("utf-8", errors="replace")).get("retryAfter", 0))
                 except (ValueError, TypeError, json.JSONDecodeError):
                     retry_after = 0
                 if not retry_after:
@@ -104,9 +104,10 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
                         retry_after = int(exc.headers.get("Retry-After", "0"))
                     except (ValueError, TypeError):
                         retry_after = 0
-                time.sleep(min(max(retry_after + 1, 1), 120))
+                backoff = max(retry_after + 1, 2 ** (attempt + 1))
+                time.sleep(min(max(backoff, 1), 120))
                 continue
-            detail = body.decode("utf-8", errors="replace")
+            detail = error_body.decode("utf-8", errors="replace")
             raise SportsLeaderMCPError(f"Sports data MCP HTTP {exc.code}: {detail}") from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise SportsLeaderMCPError("Sports data MCP endpoint is unreachable.") from exc
