@@ -61,7 +61,8 @@ CREATE OR REPLACE FUNCTION mfq.verify_archive_sources(
     p_sources jsonb,
     p_cutoff_utc timestamptz,
     p_min_distinct_owners integer DEFAULT 2,
-    p_sport text DEFAULT NULL
+    p_sport text DEFAULT NULL,
+    p_allowed_source_types text[] DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -79,6 +80,9 @@ BEGIN
     END IF;
     IF upper(coalesce(p_sport, '')) NOT IN ('NHL','NBA','KHL','FOOTBALL','TENNIS','AMERICAN_FOOTBALL','VOLLEYBALL','MLB') THEN
         RAISE EXCEPTION 'unsupported archive sport scope' USING ERRCODE = '22023';
+    END IF;
+    IF p_allowed_source_types IS NOT NULL AND cardinality(p_allowed_source_types) = 0 THEN
+        RAISE EXCEPTION 'allowed source types cannot be empty' USING ERRCODE = '22023';
     END IF;
     IF p_cutoff_utc IS NULL OR jsonb_typeof(p_sources) IS DISTINCT FROM 'array' THEN
         RAISE EXCEPTION 'source evidence list must be a JSON array with a cutoff' USING ERRCODE = '22023';
@@ -174,6 +178,7 @@ BEGIN
                     'captured_at_utc', captured_at,
                     'rights_verified', true,
                     'rights_notes', rights_notes,
+                    'source_type', source_type,
                     'sport_scope', to_jsonb(sport_scope),
                     'url', source_url
                 ) ORDER BY owner_key, source_name
@@ -192,7 +197,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION mfq.verify_archive_sources(jsonb, timestamptz, integer, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION mfq.verify_archive_sources(jsonb, timestamptz, integer, text, text[]) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.mfq_archive_rpc(p_action text, p_payload jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
@@ -268,7 +273,7 @@ BEGIN
         IF v_bad > 0 OR abs(v_total - 1) > 0.000001 THEN
             RAISE EXCEPTION 'probabilities must be in [0,1] and sum to 1' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport, ARRAY['official_league','statistics','analytics','news','odds','community']);
         IF p_payload ? 'feature_snapshot_sha256'
            AND p_payload->>'feature_snapshot_sha256' IS NOT NULL
            AND p_payload->>'feature_snapshot_sha256' !~ '^[0-9a-fA-F]{64}$' THEN
@@ -314,7 +319,7 @@ BEGIN
            OR clock_timestamp() >= v_kickoff OR v_captured > clock_timestamp() + interval '30 seconds' THEN
             RAISE EXCEPTION 'odds snapshot must be captured no later than prediction time and before kickoff' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 1, v_sport);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 1, v_sport, ARRAY['odds']);
         v_source := v_verified_sources->0;
         v_source_owner_key := v_source->>'owner_key';
         IF jsonb_typeof(v_odds) IS DISTINCT FROM 'object' THEN
@@ -363,7 +368,7 @@ BEGIN
         IF NOT (v_probabilities ? v_actual) THEN
             RAISE EXCEPTION 'actual outcome is not in archived market outcomes' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_settled, 2, v_sport);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_settled, 2, v_sport, ARRAY['official_league','statistics','community']);
         v_source := v_verified_sources->0;
         INSERT INTO mfq.settlements (
             prediction_id,actual,settlement_rule,settled_at_utc,source_name,source_url,data_sources,notes
