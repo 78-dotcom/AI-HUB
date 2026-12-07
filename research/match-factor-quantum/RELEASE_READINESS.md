@@ -148,7 +148,8 @@ CI snapshot on the last pre-three-source code head
 - The read-only validation action must remain distinct from prediction
   eligibility: it may report that source evidence passed, but must always
   return `prediction_eligible=false`.
-- The Production `mfq.model_policies` rows are stale: they still allow one source
-  and set `independence_required=false`. They must be synchronized to the
-  current three-independent-source rule before any scheduled collector or
-  settlement workflow is enabled.
+- Production `mfq.model_policies` was synchronized at 2026-12-07 08:42 UTC:
+  verified facts and settlements now require three distinct upstream owners;
+  dependent sources are context only. The Production archive SQL and deployed
+  Edge Function still enforce two owners until migrations 20261207082550 and
+  20261207082600, plus the updated Edge Function, are deployed.
