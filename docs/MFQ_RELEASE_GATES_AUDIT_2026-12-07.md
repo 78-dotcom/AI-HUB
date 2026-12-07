@@ -268,3 +268,22 @@ This is an intentional server-held bearer-key access path, not a confirmed RLS b
 - Render metrics returned no datapoints during this read-only check, so CPU/memory/latency health cannot be concluded from metrics. The data service `match-factor-sports-data` is live on its separate repository and returned no error-level logs in the inspected range.
 
 The production service is live but research-only. The latest smoke confirms transport availability, not verified history coverage or prediction readiness.
+
+
+### Raw entity-history inventory by sport and source owner
+
+Read-only grouping of all 32,778 `mfq.entity_match_history` rows by sport/source shows the full reason the raw archive cannot be treated as verified history:
+
+| Direction | Raw rows | Source/owner finding | Current eligibility |
+|---|---:|---|---|
+| Football | 7,248 | OpenFootball: 7,206 enabled/rights-cleared rows. LiveScores: 42 disabled/unlicensed. OpenLigaDB is the distinct Control in the verified-facts bridge, not an entity-history feed in this table. | Only OpenFootball + OpenLigaDB final-score facts can form the current 1+1 research pair; full team-history still lacks QC. |
+| KHL | 835 | KHL Webcaster and KHL.ru share the same upstream owner; Silasporta has no owner mapping. All disabled/unlicensed. | Blocked; no independent enabled pair. |
+| MLB | 1,528 | Sportsleader and MLB Official Stats are disabled/unlicensed; Retrosheet is enabled but has no entity-history rows. | Blocked; no enabled independent pair with usable history. |
+| NBA | 9,679 | Sportsleader MCP and NBA.com Stats are both disabled/unlicensed. | Blocked pending written rights review and source-role/QC approval. |
+| NCAA football | 689 | Sportsleader and NCAA.com are disabled/unlicensed. | Blocked pending written rights review and source-role/QC approval. |
+| NFL | 1,501 | Sportsleader and NFL Official Schedule are disabled/unlicensed. | Blocked pending written rights review and source-role/QC approval. |
+| NHL | 11,236 | Sportsleader Data Releases and Sportsleader MCP share the same upstream owner; NHL.com Stats is disabled/unlicensed; PlayerWON has no owner mapping. | Blocked; no enabled independent pair. |
+| Tennis | 10 | TennisExplorer and AcesAPI are disabled and have no owner mapping. | Blocked; no independent pair. |
+| Volleyball | 52 | Volleyball.it is disabled and has no owner mapping. | Blocked; no independent pair. |
+
+The row totals sum to 32,778. Source count or apparent domain count is not independence: KHL Webcaster/KHL.ru and the two NHL Sportsleader feeds share owner IDs and cannot be counted as separate owners. NBA.com remains in the source inventory but is not eligible for collection until rights are cleared. No source was enabled or reclassified during this audit.
