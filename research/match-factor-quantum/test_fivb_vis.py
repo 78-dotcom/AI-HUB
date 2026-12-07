@@ -45,7 +45,7 @@ class FIVBVisTests(unittest.TestCase):
             captured["timeout"] = timeout
             return FakeResponse(json.dumps(payload).encode("utf-8"))
 
-        with patch.object(fivb_vis.urllib.request, "urlopen", side_effect=fake_urlopen):
+        with patch.dict("os.environ", {"MFQ_FIVB_RIGHTS_CLEARED": "true"}, clear=True), patch.object(fivb_vis.urllib.request, "urlopen", side_effect=fake_urlopen):
             result = fivb_vis.fetch_fivb_matches("20261207")
 
         self.assertEqual(result["match_count"], 1)
@@ -57,6 +57,14 @@ class FIVBVisTests(unittest.TestCase):
         self.assertIn("FirstDate%3D%222026-12-07", captured["body"])
         self.assertIn("LastDate%3D%222026-12-07", captured["body"])
         self.assertEqual(captured["timeout"], 30)
+
+    def test_feed_is_blocked_without_rights_clearance(self):
+        with patch.dict("os.environ", {"MFQ_FIVB_RIGHTS_CLEARED": "false"}, clear=True), patch.object(
+            fivb_vis.urllib.request, "urlopen"
+        ) as fetch:
+            with self.assertRaises(fivb_vis.FIVBVisError):
+                fivb_vis.fetch_fivb_matches("20261207")
+        fetch.assert_not_called()
 
     def test_invalid_date_is_rejected(self):
         with self.assertRaises(ValueError):
