@@ -181,24 +181,30 @@ def load_research_evidence_bundle(
                     if event_date >= cutoff.date():
                         raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
                 if key in {"verified_score_history", "verified_entity_match_history"}:
-                    owner_keys = row.get("corroborating_owner_keys")
+                    owner_ids = row.get("corroborating_upstream_owner_ids")
                     owner_count = int(row.get("independent_owner_count") or 0)
+                    unique_owner_ids = (
+                        {str(x).strip() for x in owner_ids if str(x).strip()}
+                        if isinstance(owner_ids, list) else set()
+                    )
                     if (
-                        owner_count < 2
-                        or not isinstance(owner_keys, list)
-                        or len({str(x).strip() for x in owner_keys if str(x).strip()}) < 2
+                        owner_count < 3
+                        or len(unique_owner_ids) < 3
+                        or len(unique_owner_ids) != owner_count
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).lower() != "team"
                         or not row.get("result")
                         or not row.get("score")
                     ):
-                        raise ResearchDataError(f"{key} failed its 1+1 upstream-owner provenance gate.")
-                    eligibility_status = "verified_1plus1_research_only"
+                        raise ResearchDataError(f"{key} failed its three-independent-upstream-owner provenance gate.")
+                    eligibility_status = "verified_3source_research_only"
                 else:
                     if (
                         row.get("source_enabled") is not True
                         or row.get("source_rights_cleared") is not True
+                        or not row.get("rights_reviewed_at_utc")
+                        or not str(row.get("rights_notes") or "").strip()
                         or not row.get("source_id")
                         or not row.get("source_url")
                         or not row.get("base_url")
@@ -232,5 +238,5 @@ def load_research_evidence_bundle(
         "counts": totals,
         "prediction_eligible": False,
         "status": "research_only",
-        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the stored 1+1 upstream-owner gate. Raw research is rights-cleared but remains unverified. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
+        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the three-independent-upstream-owner and documented-rights gate. Raw research is rights-cleared and owner-mapped but remains unverified until three-source agreement. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
     }
