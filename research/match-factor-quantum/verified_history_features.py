@@ -315,11 +315,12 @@ def build_last20_entity_features(
             "venue_or_surface": r.get("venue_or_surface"),
             "independent_owner_count": r["independent_owner_count"],
             "corroborating_owner_keys": r["corroborating_owner_keys"],
+            "corroborating_upstream_owner_ids": r["corroborating_upstream_owner_ids"],
         } for r in games],
         "data_warning": (
             "Fewer than requested verified completed matches; no missing games were imputed."
             if count < n else None
         ),
-        "verification_rule": "one primary plus one independent control source",
+        "verification_rule": "three independent upstream owners",
         "prediction_eligible": False,
     }
