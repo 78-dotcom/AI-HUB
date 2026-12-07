@@ -148,12 +148,13 @@ def load_research_evidence_bundle(
                     raise ResearchDataError(f"{key} contains post-cutoff evidence.")
                 if str(row.get("sport", "")).upper() not in SPORT_LABELS.get(normalized, {normalized}):
                     raise ResearchDataError(f"{key} contains a row for another sport.")
-                try:
-                    event_date = date.fromisoformat(str(row.get("match_date"))[:10])
-                except (TypeError, ValueError) as exc:
-                    raise ResearchDataError(f"{key} contains an invalid match_date.") from exc
-                if event_date >= cutoff.date():
-                    raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
+                if key in {"entity_match_history", "verified_score_history"}:
+                    try:
+                        event_date = date.fromisoformat(str(row.get("match_date"))[:10])
+                    except (TypeError, ValueError) as exc:
+                        raise ResearchDataError(f"{key} contains an invalid match_date.") from exc
+                    if event_date >= cutoff.date():
+                        raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
                 if key == "verified_score_history":
                     owners = row.get("corroborating_sources")
                     owner_count = int(row.get("independent_owner_count") or 0)
