@@ -2,7 +2,11 @@ import unittest
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
-from verified_history_features import verified_history_rows, build_last20_entity_features
+from verified_history_features import (
+    verified_history_rows,
+    build_last20_entity_features,
+    build_last20_verified_score_features,
+)
 
 
 class VerifiedHistoryFeatureTests(unittest.TestCase):
