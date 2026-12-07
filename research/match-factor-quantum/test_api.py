@@ -8,6 +8,24 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import mfq_quantum_lab
+from supabase_archive_client import ArchiveClientError
+
+
+def evidence_pair(name):
+    return [
+        {
+            "source_id": "11111111-1111-4111-8111-111111111111",
+            "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
+            "url": f"https://primary.example/{name}",
+        },
+        {
+            "source_id": "22222222-2222-4222-8222-222222222222",
+            "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
+            "url": f"https://control.example/{name}",
+        },
+    ]
 
 
 class BusySlot:
@@ -33,6 +51,9 @@ class QuantumLabAPITests(unittest.TestCase):
         status = self.client.get("/api/status")
         self.assertEqual(status.status_code, 200)
         payload = status.json()
+        self.assertEqual(payload["supported_sports"], ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"])
+        self.assertEqual(payload["hybrid_supported_sports"], payload["supported_sports"])
+        self.assertEqual(payload["probability_supported_sports"], ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"])
         self.assertEqual(payload["hardware_qpu"], "disabled")
         self.assertEqual(payload["live_betting"], "disabled")
         self.assertEqual(payload["limits"]["statevector_qubits"], 20)
@@ -235,12 +256,12 @@ class QuantumLabAPITests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 3,
             },
             "evidence_refs": {
-                "statistics_form": "last-10",
-                "lineups_injuries": "official",
-                "tactics_opponent": "scout",
-                "motivation_psychology": "verified",
-                "fatigue_schedule": "schedule",
-                "odds_movement": "snapshot",
+                "statistics_form": evidence_pair("stats"),
+                "lineups_injuries": evidence_pair("lineups"),
+                "tactics_opponent": evidence_pair("tactics"),
+                "motivation_psychology": evidence_pair("motivation"),
+                "fatigue_schedule": evidence_pair("schedule"),
+                "odds_movement": evidence_pair("odds"),
             },
         }]})
         self.assertEqual(response.status_code, 200, response.text)
@@ -283,19 +304,23 @@ class QuantumLabAPITests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 3,
             },
             "evidence_refs": {
-                "statistics_form": "last-10",
-                "lineups_injuries": "official",
-                "tactics_opponent": "scout",
-                "motivation_psychology": "verified",
-                "fatigue_schedule": "schedule",
-                "odds_movement": "snapshot",
+                "statistics_form": evidence_pair("stats"),
+                "lineups_injuries": evidence_pair("lineups"),
+                "tactics_opponent": evidence_pair("tactics"),
+                "motivation_psychology": evidence_pair("motivation"),
+                "fatigue_schedule": evidence_pair("schedule"),
+                "odds_movement": evidence_pair("odds"),
             },
         }
-        response = self.client.post("/api/hybrid/analyze", json={
-            "candidates": [candidate], "max_picks": 1,
-            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
-            "qaoa_shots": 128, "seed": 17,
-        })
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }), patch("hybrid_engine.validate_registered_evidence"):
+            response = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
         self.assertEqual(payload["status"], "ANALYZED")
@@ -303,16 +328,25 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
         self.assertFalse(payload["hardware_qpu"])
 
+        with patch("hybrid_engine.validate_registered_evidence", side_effect=ArchiveClientError("registry unavailable", 503)):
+            blocked = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
+        self.assertEqual(blocked.status_code, 503)
+
         candidate["evidence_refs"].pop("lineups_injuries")
-        incomplete = self.client.post("/api/hybrid/analyze", json={
-            "candidates": [candidate], "max_picks": 1,
-            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
-            "qaoa_shots": 128, "seed": 17,
-        })
+        with patch("hybrid_engine.validate_registered_evidence"):
+            incomplete = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
         self.assertEqual(incomplete.status_code, 200, incomplete.text)
         self.assertEqual(incomplete.json()["status"], "NO_BET")
 
-    def test_classical_probability_endpoint_supports_all_five_sports(self):
+    def test_classical_probability_endpoint_supports_five_implemented_models(self):
         base = {
             "event_id": "probability-test",
             "event_start_utc": "2026-12-03T19:00:00Z",
@@ -336,6 +370,20 @@ class QuantumLabAPITests(unittest.TestCase):
             self.assertEqual(payload["sport"], sport)
             self.assertIn("probabilities", payload)
             self.assertAlmostEqual(sum(payload["probabilities"].values()), 1.0, delta=0.02)
+
+    def test_classical_probability_fails_closed_for_unimplemented_directions(self):
+        base = {
+            "event_id": "unimplemented-probability-test",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
+            "iterations": 1000,
+            "seed": 12,
+        }
+        for sport in ("AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"):
+            response = self.client.post("/api/classical/probability", json={
+                **base, "sport": sport, "home_rate": 2.5, "away_rate": 2.2,
+            })
+            self.assertEqual(response.status_code, 422, f"{sport}: {response.text}")
 
     def test_classical_probability_rejects_post_start_snapshot(self):
         response = self.client.post("/api/classical/probability", json={

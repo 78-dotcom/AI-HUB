@@ -1,7 +1,11 @@
 """Bounded sport-specific Monte Carlo probability API.
 
-The endpoint calculates distributions from operator-supplied, pre-match model
-parameters. It does not collect sports data or infer missing rates/serve stats.
+Conditional probability models currently exist for NHL, KHL, football, NBA
+and tennis only. NFL, volleyball and MLB are accepted by the broader Match-Factor
+research/portfolio layers but remain blocked here until their sport-specific
+distributions and out-of-sample calibration are implemented.
+The endpoint uses operator-supplied pre-match parameters; it does not collect
+sports data or infer missing rates/serve statistics.
 """
 from __future__ import annotations
 

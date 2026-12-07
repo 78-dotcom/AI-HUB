@@ -9,14 +9,16 @@ from __future__ import annotations
 import math
 from threading import BoundedSemaphore
 from typing import Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, model_validator
 
+from classical_engine import _valid_evidence_pair
+from supabase_archive_client import ArchiveClientError
+from evidence_registry import validate_registered_evidence
 from hybrid_engine import HybridAnalyzeRequest, HybridCandidate, analyze_hybrid
 
-SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
 
 
 class SportsIntelligenceCandidate(HybridCandidate):
@@ -33,34 +35,23 @@ class SportsIntelligenceCandidate(HybridCandidate):
                 "statistics_form", "lineups_injuries", "tactics_opponent",
                 "motivation_psychology", "fatigue_schedule", "odds_movement",
             )
-            hosts = []
-            invalid_refs = []
-            for name in required:
-                reference = str(self.evidence_refs.get(name, "")).strip()
-                try:
-                    parsed = urlsplit(reference)
-                    scheme = parsed.scheme
-                    host = parsed.hostname
-                    has_credentials = parsed.username is not None or parsed.password is not None
-                except ValueError:
-                    scheme = ""
-                    host = None
-                    has_credentials = True
-                if scheme != "https" or not host or has_credentials:
-                    invalid_refs.append(name)
-                else:
-                    hosts.append(host.lower().removeprefix("www."))
+            invalid_refs = [
+                name for name in required
+                if not _valid_evidence_pair(self.evidence_refs.get(name))
+            ]
             if invalid_refs:
                 raise ValueError(
-                    "each six-factor evidence reference must be a valid HTTPS URL; "
-                    f"invalid factors: {', '.join(invalid_refs)}"
-                )
-            if len(set(hosts)) < 2:
-                raise ValueError(
-                    "six-factor evidence must include at least two distinct HTTPS source domains"
+                    "each six-factor fact requires exactly one primary and one independent "
+                    "control source with distinct registered source IDs and upstream owners; "
+                    "invalid factors: " + ", ".join(invalid_refs)
                 )
         if not self.market_odds:
             return self
+        odds_pair = self.evidence_refs.get("odds_movement")
+        if not _valid_evidence_pair(odds_pair):
+            raise ValueError("market odds require exactly one primary and one independent control source")
+        if self.market_source not in {reference.url for reference in odds_pair}:
+            raise ValueError("market_source must be one member of the registered odds 1+1 pair")
         if not 2 <= len(self.market_odds) <= 10:
             raise ValueError("market_odds must contain 2 to 10 mutually exclusive outcomes")
         if self.selection not in self.market_odds:
@@ -145,6 +136,8 @@ def create_sports_intelligence_router(slot: BoundedSemaphore) -> APIRouter:
                 detail="MFQ compute coordinator is busy; retry shortly",
             )
         try:
+            for candidate in request.candidates:
+                validate_registered_evidence(candidate)
             result = analyze_hybrid(request)
             market_metrics = {
                 candidate.id: comparison
@@ -166,10 +159,12 @@ def create_sports_intelligence_router(slot: BoundedSemaphore) -> APIRouter:
                 "maximum_recommendations": 3,
                 "no_bet_is_valid": True,
                 "no_vig_method": "proportional_normalization",
-                "evidence_urls_require_https_and_two_distinct_domains": True,
+                "each_factor_requires_exactly_two_registered_sources_with_distinct_upstream_owners": True,
                 "evidence_url_reachability_checked": False,
             }
             return result
+        except ArchiveClientError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         except (ValueError, KeyError, TypeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         finally:

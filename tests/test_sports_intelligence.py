@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 from pydantic import ValidationError
 
@@ -12,6 +13,25 @@ from sports_intelligence import (  # noqa: E402
     build_recommendations,
     market_comparison,
 )
+from evidence_registry import validate_registered_evidence
+from supabase_archive_client import ArchiveClientError
+
+
+def evidence_pair(name):
+    return [
+        {
+            "source_id": "11111111-1111-4111-8111-111111111111",
+            "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "captured_at_utc": "2027-01-01T17:30:00Z",
+            "url": f"https://primary.example/{name}",
+        },
+        {
+            "source_id": "22222222-2222-4222-8222-222222222222",
+            "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "captured_at_utc": "2027-01-01T17:30:00Z",
+            "url": f"https://control.example/{name}",
+        },
+    ]
 
 
 class SportsIntelligenceTests(unittest.TestCase):
@@ -74,7 +94,8 @@ class SportsIntelligenceTests(unittest.TestCase):
             "variance": 0.02,
                 "market_odds": {"home": 1.8, "away": 2.2},
                 "market_bookmaker": "Pinnacle",
-                "market_source": "verified snapshot",
+                "market_source": "https://primary.example/odds",
+                "evidence_refs": {"odds_movement": evidence_pair("odds")},
             }]
         }).candidates[0]
         result = market_comparison(candidate)
@@ -96,12 +117,14 @@ class SportsIntelligenceTests(unittest.TestCase):
             "classical_probability": 0.62,
             "variance": 0.02,
             "market_odds": {"home": 1.8, "away": 2.2},
+            "market_source": "https://primary.example/odds",
+            "evidence_refs": {"odds_movement": evidence_pair("odds")},
         }
         with self.assertRaises(ValidationError):
             SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
 
 
-    def test_complete_six_factor_evidence_requires_two_distinct_sources(self):
+    def test_each_six_factor_fact_requires_exactly_one_primary_and_one_control(self):
         candidate = {
             "id": "nhl-crosscheck",
             "sport": "NHL",
@@ -129,26 +152,101 @@ class SportsIntelligenceTests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 4,
             },
             "evidence_refs": {
-                "statistics_form": "https://one-source.example/stats",
-                "lineups_injuries": "https://one-source.example/lineups",
-                "tactics_opponent": "https://one-source.example/tactics",
-                "motivation_psychology": "https://one-source.example/news",
-                "fatigue_schedule": "https://one-source.example/schedule",
-                "odds_movement": "https://one-source.example/odds",
+                key: [
+                    {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": f"https://primary.example/{key}"},
+                    {"source_id": "22222222-2222-4222-8222-222222222222", "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "captured_at_utc": "2027-01-01T17:30:00Z", "url": f"https://control.example/{key}"},
+                ]
+                for key in (
+                    "statistics_form", "lineups_injuries", "tactics_opponent",
+                    "motivation_psychology", "fatigue_schedule", "odds_movement",
+                )
             },
         }
-        with self.assertRaisesRegex(ValidationError, "two distinct HTTPS source domains"):
-            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
 
-        candidate["evidence_refs"]["statistics_form"] = "last-10 verified"
-        candidate["evidence_refs"]["odds_movement"] = "https://second-source.example/odds"
-        with self.assertRaisesRegex(ValidationError, "valid HTTPS URL"):
-            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+        single_source = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
+        single_source["evidence_refs"]["statistics_form"] = [
+            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://primary.example/stats"}
+        ]
+        with self.assertRaisesRegex(ValidationError, "exactly one primary"):
+            SportsIntelligenceRequest.model_validate({"candidates": [single_source]})
 
-        candidate["evidence_refs"]["statistics_form"] = "https://second-source.example/stats"
+        same_owner = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
+        same_owner["evidence_refs"]["statistics_form"] = [
+            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://primary.example/stats"},
+            {"source_id": "33333333-3333-4333-8333-333333333333", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://second-domain.example/check-stats"}
+        ]
+        with self.assertRaisesRegex(ValidationError, "exactly one primary"):
+            SportsIntelligenceRequest.model_validate({"candidates": [same_owner]})
+
+        three_sources = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
+        three_sources["evidence_refs"]["statistics_form"] = [
+            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://primary.example/stats"},
+            {"source_id": "22222222-2222-4222-8222-222222222222", "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://control.example/stats"},
+            {"source_id": "33333333-3333-4333-8333-333333333333", "upstream_owner_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://extra.example/stats"},
+        ]
+        with self.assertRaisesRegex(ValidationError, "exactly one primary"):
+            SportsIntelligenceRequest.model_validate({"candidates": [three_sources]})
+
         validated = SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
         self.assertEqual(len(validated.candidates), 1)
+        self.assertEqual(len(validated.candidates[0].evidence_refs["statistics_form"]), 2)
 
+        candidate_model = SportsIntelligenceRequest.model_validate({
+            "candidates": [{
+                **candidate,
+                "market_odds": {"home": 1.8, "away": 2.2},
+                "market_bookmaker": "Pinnacle",
+                "market_source": "https://primary.example/odds_movement",
+            }]
+        }).candidates[0]
+        verified_evidence = [
+            {
+                "evidence_kind": kind,
+                "verified_sources": [
+                    {
+                        "source_id": str(reference.source_id),
+                        "upstream_owner_id": str(reference.upstream_owner_id),
+                        "name": "Pinnacle" if str(reference.source_id) == "11111111-1111-4111-8111-111111111111" else "ControlBook",
+                    }
+                    for reference in references
+                ],
+            }
+            for kind, references in candidate_model.evidence_refs.items()
+        ]
+        with patch("evidence_registry.archive_configured", return_value=False):
+            with self.assertRaisesRegex(ArchiveClientError, "unavailable"):
+                validate_registered_evidence(candidate_model)
+
+        with patch("evidence_registry.archive_configured", return_value=True), patch(
+            "evidence_registry.archive_call",
+            return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": verified_evidence},
+        ) as archive:
+            validate_registered_evidence(candidate_model)
+            action, payload = archive.call_args.args
+            self.assertEqual(action, "validate_sources")
+            self.assertEqual(len(payload["evidence_pairs"]), 6)
+            self.assertTrue(all(len(pair["data_sources"]) == 2 for pair in payload["evidence_pairs"]))
+
+        mismatched = [dict(item) for item in verified_evidence]
+        mismatched[0] = {
+            **mismatched[0],
+            "verified_sources": [dict(source) for source in mismatched[0]["verified_sources"]],
+        }
+        mismatched[0]["verified_sources"][0]["upstream_owner_id"] = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        with patch("evidence_registry.archive_configured", return_value=True), patch(
+            "evidence_registry.archive_call",
+            return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": mismatched},
+        ):
+            with self.assertRaises(ArchiveClientError):
+                validate_registered_evidence(candidate_model)
+
+        candidate_model.market_bookmaker = "UnregisteredBook"
+        with patch("evidence_registry.archive_configured", return_value=True), patch(
+            "evidence_registry.archive_call",
+            return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": verified_evidence},
+        ):
+            with self.assertRaisesRegex(ArchiveClientError, "market_bookmaker"):
+                validate_registered_evidence(candidate_model)
 
 if __name__ == "__main__":
     unittest.main()

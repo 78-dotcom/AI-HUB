@@ -1,4 +1,5 @@
 import sys
+from unittest.mock import patch
 import unittest
 from pydantic import ValidationError
 from pathlib import Path
@@ -9,9 +10,26 @@ sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid
 
 
+def evidence_pair(name):
+    return [
+        {
+            "source_id": "11111111-1111-4111-8111-111111111111",
+            "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
+            "url": f"https://primary.example/{name}",
+        },
+        {
+            "source_id": "22222222-2222-4222-8222-222222222222",
+            "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
+            "url": f"https://control.example/{name}",
+        },
+    ]
+
+
 class HybridEngineTests(unittest.TestCase):
     def make_request(self):
-        sports = ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"]
+        sports = ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"]
         candidates = []
         for index, sport in enumerate(sports):
             candidates.append({
@@ -56,12 +74,12 @@ class HybridEngineTests(unittest.TestCase):
                     "favorite_not_scoring_first_risk": 3,
                 },
                 "evidence_refs": {
-                    "statistics_form": "last-10 verified",
-                    "lineups_injuries": "official lineup report",
-                    "tactics_opponent": "matchup analysis",
-                    "motivation_psychology": "verified schedule context",
-                    "fatigue_schedule": "rest/travel schedule",
-                    "odds_movement": "timestamped odds snapshot",
+                    "statistics_form": evidence_pair("stats"),
+                    "lineups_injuries": evidence_pair("lineups"),
+                    "tactics_opponent": evidence_pair("tactics"),
+                    "motivation_psychology": evidence_pair("motivation"),
+                    "fatigue_schedule": evidence_pair("schedule"),
+                    "odds_movement": evidence_pair("odds"),
                 },
             })
         return HybridAnalyzeRequest(
@@ -74,10 +92,14 @@ class HybridEngineTests(unittest.TestCase):
             seed=17,
         )
 
-    def test_all_five_sports_flow_through_one_hybrid_portfolio(self):
-        result = analyze_hybrid(self.make_request())
+    def test_all_eight_sports_flow_through_one_hybrid_portfolio(self):
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            result = analyze_hybrid(self.make_request())
         self.assertEqual(result["status"], "ANALYZED")
-        self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"})
+        self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"})
         self.assertTrue(all(result["coverage"][sport]["submitted"] == 1 for sport in result["coverage"]))
         self.assertLessEqual(len(result["portfolio"]), 3)
         self.assertIn("exact_classical", result["solver_comparison"])
@@ -108,10 +130,14 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 0.01 if index == 0 else 0.5
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
-            candidates=rows, max_picks=3, risk_aversion=1.0,
-            reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
-        ))
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            result = analyze_hybrid(HybridAnalyzeRequest(
+                candidates=rows, max_picks=3, risk_aversion=1.0,
+                reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
+            ))
         self.assertEqual(result["status"], "ANALYZED")
         self.assertEqual(result["requested_max_picks"], 3)
         self.assertEqual(result["selected_count"], 1)
@@ -128,10 +154,14 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 1.0
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
-            candidates=rows, max_picks=3, risk_aversion=1.0,
-            reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
-        ))
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            result = analyze_hybrid(HybridAnalyzeRequest(
+                candidates=rows, max_picks=3, risk_aversion=1.0,
+                reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
+            ))
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["selected_count"], 0)
         self.assertEqual(result["portfolio"], [])

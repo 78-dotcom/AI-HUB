@@ -7,13 +7,17 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import os
+import re
 from threading import BoundedSemaphore
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from classical_engine import FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
+from classical_engine import EvidenceSourceRef, FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
+from evidence_registry import validate_registered_evidence
+from supabase_archive_client import ArchiveClientError
 
 from quantum_optimizer import (
     build_qubo,
@@ -22,7 +26,23 @@ from quantum_optimizer import (
     simulated_annealing,
 )
 
-SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
+
+_CALIBRATION_HASH_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _approved_calibration_hashes() -> set[str]:
+    raw = os.environ.get("MFQ_APPROVED_CALIBRATION_ARTIFACTS", "")
+    return {
+        item.strip().lower()
+        for item in raw.split(",")
+        if _CALIBRATION_HASH_RE.fullmatch(item.strip().lower())
+    }
+
+
+def _hybrid_portfolio_enabled() -> bool:
+    return os.environ.get("MFQ_ENABLE_HYBRID_PORTFOLIO", "false").strip().lower() == "true"
+
 
 
 class ProbabilityProvenance(BaseModel):
@@ -58,7 +78,7 @@ class ProbabilityProvenance(BaseModel):
 
 class HybridCandidate(BaseModel):
     id: str = Field(min_length=1, max_length=80)
-    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
+    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS|AMERICAN_FOOTBALL|VOLLEYBALL|MLB)$")
     event_id: str = Field(min_length=1, max_length=120)
     event_start_utc: datetime
     captured_at_utc: datetime
@@ -72,7 +92,7 @@ class HybridCandidate(BaseModel):
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
     upset_scenario: UpsetScenario | None = None
-    evidence_refs: dict[str, str] = Field(default_factory=dict)
+    evidence_refs: dict[str, list[EvidenceSourceRef]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_prematch_snapshot(self):
@@ -80,6 +100,10 @@ class HybridCandidate(BaseModel):
             raise ValueError("event_start_utc and captured_at_utc must include timezone")
         if self.captured_at_utc >= self.event_start_utc:
             raise ValueError("snapshot must be captured strictly before event start")
+        for references in self.evidence_refs.values():
+            for reference in references:
+                if reference.captured_at_utc > self.captured_at_utc:
+                    raise ValueError("evidence source capture cannot postdate the candidate snapshot")
         if self.probability_provenance is not None:
             calibrated_at = self.probability_provenance.calibrated_at_utc
             if calibrated_at > self.captured_at_utc:
@@ -122,16 +146,31 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 evidence_refs=row.get("evidence_refs") or {},
             ))
         classical_ready = bool(classical and classical["evidence_complete"])
-        probability_ready = row.get("probability_provenance") is not None
+        provenance = row.get("probability_provenance")
+        artifact_hash = (
+            str(provenance.get("calibration_artifact_sha256") or "").strip().lower()
+            if isinstance(provenance, dict) else ""
+        )
+        artifact_approved = bool(artifact_hash and artifact_hash in _approved_calibration_hashes())
+        portfolio_enabled = _hybrid_portfolio_enabled()
+        probability_ready = bool(provenance is not None and artifact_approved and portfolio_enabled)
+        if provenance is None:
+            probability_gate_reason = "Missing calibrated probability provenance."
+        elif not artifact_approved:
+            probability_gate_reason = "Calibration artifact hash is not in the independently approved deployment allowlist."
+        elif not portfolio_enabled:
+            probability_gate_reason = "Hybrid portfolio output is disabled by deployment configuration."
+        else:
+            probability_gate_reason = (
+                "Approved calibration hash and research portfolio switch are present; "
+                "this endpoint still does not verify the exact 1+1 last-20 data bundle."
+            )
         evaluated.append({
             **row,
             "classical_assessment": classical,
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
-            "probability_gate": "READY" if probability_ready else "INCOMPLETE",
-            "probability_gate_reason": (
-                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
-                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
-            ),
+            "probability_gate": "APPROVED_FOR_RESEARCH" if probability_ready else ("INCOMPLETE" if provenance is None else "BLOCKED"),
+            "probability_gate_reason": probability_gate_reason,
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
@@ -143,7 +182,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         row for row in evaluated
         if row["conservative_ev"] > 0
         and row["classical_gate"] == "READY"
-        and row["probability_gate"] == "READY"
+        and row["probability_gate"] == "APPROVED_FOR_RESEARCH"
     ]
     coverage = {
         sport: {
@@ -156,11 +195,18 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         return {
             "mode": "hybrid_classical_plus_local_qaoa",
             "status": "NO_BET",
+            "candidate_count": len(evaluated),
+            "eligible_count": 0,
+            "requested_max_picks": request.max_picks,
+            "selected_count": 0,
+            "prediction_eligible": False,
+            "research_only": True,
+            "live_betting": False,
             "coverage": coverage,
             "candidates": evaluated,
             "portfolio": [],
             "reason": "No candidate passed the six-factor evidence gate, calibrated-probability provenance gate and positive conservative EV; optimizer was not run.",
-            "probability_source": "classical model input",
+            "probability_source": "operator-supplied probability with independently allowlisted calibration artifact; data-bundle eligibility is not verified by this endpoint",
             "quantum_role": "portfolio optimization and independent solver cross-check only",
             "hardware_qpu": False,
         }
@@ -325,11 +371,14 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "not a vote that can replace the exact solution or change match probabilities."
         ),
         "hardware_qpu": False,
+        "prediction_eligible": False,
+        "research_only": True,
         "live_betting": False,
         "warning": (
-            "Research/paper mode. The local QAOA is classical state-vector "
-            "emulation, not a physical QPU and not evidence of quantum advantage. "
-            "Missing sport coverage is shown explicitly."
+            "Research-only optimizer output, not a betting recommendation. "
+            "This endpoint does not verify exact 1+1 last-20 data; prediction_eligible "
+            "therefore remains false. The local QAOA is classical state-vector emulation, "
+            "not a physical QPU and not evidence of quantum advantage."
         ),
     }
 
@@ -345,7 +394,11 @@ def create_hybrid_router(slot: BoundedSemaphore) -> APIRouter:
                 detail="Quantum simulator is busy; retry shortly",
             )
         try:
+            for candidate in request.candidates:
+                validate_registered_evidence(candidate)
             return analyze_hybrid(request)
+        except ArchiveClientError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         except (ValueError, KeyError, TypeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         finally:

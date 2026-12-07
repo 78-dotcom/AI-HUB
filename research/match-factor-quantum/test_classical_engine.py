@@ -8,6 +8,23 @@ sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 from classical_engine import ClassicalCandidate, score_candidate
 
 
+def evidence_pair(name):
+    return [
+        {
+            "source_id": "11111111-1111-4111-8111-111111111111",
+            "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
+            "url": f"https://primary.example/{name}",
+        },
+        {
+            "source_id": "22222222-2222-4222-8222-222222222222",
+            "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
+            "url": f"https://control.example/{name}",
+        },
+    ]
+
+
 class ClassicalScoringTests(unittest.TestCase):
     def make_candidate(self):
         return ClassicalCandidate(
@@ -32,12 +49,12 @@ class ClassicalScoringTests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 3,
             },
             evidence_refs={
-                "statistics_form": "last-10",
-                "lineups_injuries": "official",
-                "tactics_opponent": "scout-report",
-                "motivation_psychology": "verified",
-                "fatigue_schedule": "schedule",
-                "odds_movement": "snapshot",
+                "statistics_form": evidence_pair("stats"),
+                "lineups_injuries": evidence_pair("lineups"),
+                "tactics_opponent": evidence_pair("tactics"),
+                "motivation_psychology": evidence_pair("motivation"),
+                "fatigue_schedule": evidence_pair("schedule"),
+                "odds_movement": evidence_pair("odds"),
             },
         )
 
@@ -54,6 +71,18 @@ class ClassicalScoringTests(unittest.TestCase):
         result = score_candidate(candidate)
         self.assertFalse(result["evidence_complete"])
         self.assertEqual(result["missing_evidence"], ["lineups_injuries"])
+
+    def test_classical_scoring_accepts_all_eight_directions(self):
+        for sport in ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"):
+            data = self.make_candidate().model_dump()
+            data["sport"] = sport
+            self.assertEqual(ClassicalCandidate(**data).sport, sport)
+
+    def test_evidence_captured_after_candidate_snapshot_is_rejected(self):
+        data = self.make_candidate().model_dump()
+        data["evidence_refs"]["statistics_form"][0]["captured_at_utc"] = "2026-12-02T18:00:00Z"
+        with self.assertRaises(ValueError):
+            ClassicalCandidate(**data)
 
     def test_post_start_snapshot_is_rejected(self):
         data = self.make_candidate().model_dump()
