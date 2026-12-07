@@ -11,6 +11,13 @@ ALTER TABLE mfq.odds_snapshots
 ALTER TABLE mfq.settlements
   ADD COLUMN IF NOT EXISTS data_sources jsonb NOT NULL DEFAULT '[]'::jsonb;
 
+ALTER TABLE mfq.research_sources
+  ADD CONSTRAINT research_sources_rights_review_complete
+  CHECK (
+    NOT rights_cleared
+    OR (rights_reviewed_at_utc IS NOT NULL AND nullif(btrim(rights_notes), '') IS NOT NULL)
+  );
+
 ALTER TABLE mfq.odds_snapshots
   ADD CONSTRAINT odds_snapshots_source_provenance_required
   CHECK (source_id IS NOT NULL AND nullif(btrim(source_owner_key), '') IS NOT NULL);
