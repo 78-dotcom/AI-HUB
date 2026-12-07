@@ -193,7 +193,7 @@ def build_last20_verified_score_features(
     losses = sum(str(r.get("result", "")).upper() in {"L", "LOSS", "LOST"} for r, _ in games)
     scores = []
     for row, _ in games:
-        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", str(row.get("score", "")))
+        match = re.fullmatch(r"\s*(\d+)\s*[-:]\s*(\d+)\s*", str(row.get("score", "")))
         if match:
             scores.append((int(match.group(1)), int(match.group(2))))
 
@@ -288,7 +288,7 @@ def build_last20_entity_features(
     losses = sum(str(r.get("result", "")).upper() in {"L", "LOSS", "LOST"} for r in games)
     scores = []
     for row in games:
-        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", str(row.get("score", "")))
+        match = re.fullmatch(r"\s*(\d+)\s*[-:]\s*(\d+)\s*", str(row.get("score", "")))
         if match:
             scores.append((int(match.group(1)), int(match.group(2))))
 
