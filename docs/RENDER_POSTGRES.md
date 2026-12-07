@@ -1,32 +1,18 @@
-# Render PostgreSQL setup for AI HUB
+# Legacy Render PostgreSQL resource — retired from active account storage
 
-The current early-access deployment uses the Render web service `AI-HUB` and the Render PostgreSQL resource `AI-HUB-DB`, both in Oregon.
+The Render resource `AI-HUB-DB` was provisioned as an early database option for
+AI HUB. It is not the active account database. Its Free instance expired and is
+currently suspended. The deployed application now stores account data through
+the Supabase Edge Function `aihub-db`.
 
-## Connect the database
+**Do not add this database's connection string as `DATABASE_URL` to the live
+AI-HUB service.** The current `accounts.py` intentionally disables its legacy
+SQLAlchemy fallback; reconnecting this expired resource would not restore
+account persistence.
 
-1. Open the [AI-HUB-DB database dashboard](https://dashboard.render.com/d/dpg-dblhve95efls73fpq9s0-a).
-2. In the **Connections** section, copy the **Internal Database URL**. Use the internal URL because the web service and database are in the same Render region.
-3. Open the [AI-HUB web service environment settings](https://dashboard.render.com/web/srv-dbjkq9rbc2fs73d45lqg/env).
-4. Add `DATABASE_URL` with that internal URL as its value. Keep it in Render only; never commit it or paste it into chat.
-5. Save the change and allow Render to restart/redeploy the service.
-
-The application normalizes Render's `postgres://` / `postgresql://` URI to the psycopg 3 SQLAlchemy driver. On first account-related database access, SQLAlchemy creates the application tables. The checked-in SQL migration is also available at `supabase/migrations/20261104140000_initial_schema.sql` for manual provisioning when needed.
-
-## Enable invited account registration
-
-Add `HUB_SIGNUP_CODE` as a long, randomly generated invitation code in the same Render environment settings. Share it only with invited testers. Registration requires an email address and a password of at least 12 characters. The app stores password hashes, not plaintext passwords.
-
-## Enable AI model calls
-
-Add `OPENROUTER_API_KEY` in Render to enable the default OpenRouter provider. The current app will expose the configured default model `openai/gpt-4.1-mini` unless `OPENROUTER_MODEL` is set to another model ID supported by the account. Alternatively, configure `AI_PROVIDERS_JSON` for multiple OpenAI-compatible providers; see the provider configuration in the application code. Never put provider keys in browser code, GitHub, or chat.
-
-## Verify after configuration
-
-- `https://ai-hub-w6h6.onrender.com/api/health` should return `{"status":"ok","app":"AI HUB"}`.
-- `https://ai-hub-w6h6.onrender.com/api/auth/status` should report `database_configured: true` and, after setting the invitation code, `registration_enabled: true`.
-- Register a test account, sign out and sign back in, then confirm that chat history and language/model preferences persist.
-- Send a short prompt through a configured model and confirm that a response is returned and usage is recorded.
-
-## Free-tier warning
-
-The current Render PostgreSQL instance is on the Free plan and is scheduled to expire on **December 4, 2026**. Free infrastructure is suitable for development and early testing, not as the only production copy. Before public launch, move to a paid database plan or another managed PostgreSQL provider with backups, and test a restore.
+For the current architecture and recovery checks, see [SUPABASE.md](SUPABASE.md).
+The separate `ai-hub-migration-bridge` Render service is a legacy migration
+component, not the live account-storage path. Its historical HTTP 401/500 and
+source-database errors do not indicate that the current Supabase Edge Function
+is unavailable; verify the live path through `/api/auth/status` and the
+`aihub-db` Edge Function logs.
