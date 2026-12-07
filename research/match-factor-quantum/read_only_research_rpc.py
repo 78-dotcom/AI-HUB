@@ -187,11 +187,29 @@ def load_research_evidence_bundle(
                         {str(x).strip() for x in owner_ids if str(x).strip()}
                         if isinstance(owner_ids, list) else set()
                     )
+                    source_ids = row.get("corroborating_source_ids")
+                    unique_source_ids = (
+                        {str(x).strip() for x in source_ids if str(x).strip()}
+                        if isinstance(source_ids, list) else set()
+                    )
+                    owner_keys = row.get("corroborating_owner_keys")
+                    unique_owner_keys = (
+                        {str(x).strip() for x in owner_keys if str(x).strip()}
+                        if isinstance(owner_keys, list) else set()
+                    )
+                    source_names = row.get("corroborating_sources")
+                    unique_source_names = (
+                        {str(x).strip() for x in source_names if str(x).strip()}
+                        if isinstance(source_names, list) else set()
+                    )
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
                     if (
                         owner_count != 2
                         or len(unique_owner_ids) != 2
                         or len(unique_owner_ids) != owner_count
+                        or len(unique_source_ids) != 2
+                        or len(unique_owner_keys) != 2
+                        or len(unique_source_names) != 2
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
