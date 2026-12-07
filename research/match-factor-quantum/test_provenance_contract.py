@@ -13,6 +13,8 @@ def valid_row(**changes):
         "control_source_id": "source-control",
         "primary_upstream_owner_id": "owner-primary",
         "control_upstream_owner_id": "owner-control",
+        "primary_dependency_key": "primary-feed-origin",
+        "control_dependency_key": "independent-feed-origin",
         "primary_rights_approved": True,
         "control_rights_approved": True,
         "qc_audit_id": "audit-123",
@@ -48,6 +50,10 @@ class PrimaryControlContractTests(unittest.TestCase):
     def test_same_upstream_owner_cannot_be_primary_and_control(self):
         with self.assertRaisesRegex(ProvenanceContractError, "different upstream owners"):
             validate_primary_control_qc(valid_row(control_upstream_owner_id="owner-primary"), AS_OF)
+
+    def test_shared_upstream_dependency_group_is_rejected(self):
+        with self.assertRaisesRegex(ProvenanceContractError, "different upstream dependency groups"):
+            validate_primary_control_qc(valid_row(control_dependency_key="primary-feed-origin"), AS_OF)
 
     def test_both_rights_reviews_must_be_approved(self):
         with self.assertRaisesRegex(ProvenanceContractError, "control source rights"):
