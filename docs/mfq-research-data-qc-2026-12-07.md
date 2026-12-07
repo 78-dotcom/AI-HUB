@@ -101,7 +101,7 @@ The 4,846 volleyball match-result observations and 332 team-season aggregates or
 
 ## Rights and ingestion safeguards
 
-On 2026-12-07, the production source registry was corrected to disable restricted feeds marked enabled: Sportsleader Data Releases, the Sportsleader hosted MCP endpoint, MoneyPuck, NHL.com Stats, NHL EDGE, KHL Webcaster, KHL.ru, MLB Official Stats, MLB Statcast/Baseball Savant, NCAA.com Football Scoreboard and NFL Official Schedule & Stats. NBA.com statistics/recaps/injury sources and FIVB VIS were already disabled. The PR branch now requires separate explicit rights-clearance flags before automated Sportsleader/ESPN, NHL.com, NBA.com, KHL Webcaster or FIVB VIS calls. These safeguards do not grant rights; written permission remains required.
+On 2026-12-07, the production source registry was corrected to disable restricted feeds marked enabled: Sportsleader Data Releases, the Sportsleader hosted MCP endpoint, MoneyPuck, NHL.com Stats, NHL EDGE, KHL Webcaster, KHL.ru, MLB Official Stats, MLB Statcast/Baseball Savant, NCAA.com Football Scoreboard and NFL Official Schedule & Stats. NBA.com statistics/recaps/injury sources, BallDontLie and FIVB VIS were already disabled. The PR branch now requires separate explicit rights-clearance flags before automated Sportsleader/ESPN, NHL.com, NBA.com, KHL Webcaster or FIVB VIS calls. These safeguards do not grant rights; written permission remains required.
 
 ## Eligibility decision
 
