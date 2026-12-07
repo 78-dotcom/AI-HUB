@@ -15,11 +15,13 @@ def evidence_pair(name):
         {
             "source_id": "11111111-1111-4111-8111-111111111111",
             "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
             "url": f"https://primary.example/{name}",
         },
         {
             "source_id": "22222222-2222-4222-8222-222222222222",
             "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "captured_at_utc": "2026-12-02T16:30:00Z",
             "url": f"https://control.example/{name}",
         },
     ]
