@@ -85,6 +85,16 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ))
         self.assertFalse(result["prediction_eligible"])
 
+    def test_direct_mcp_call_is_blocked_without_both_rights_flags(self):
+        with patch.dict(os.environ, {
+            "MFQ_ENABLE_SPORTSLEADER_ESPN": "true",
+            "MFQ_ESPN_RIGHTS_CLEARED": "false",
+        }, clear=True):
+            with patch.object(client.urllib.request, "urlopen") as opener:
+                with self.assertRaises(client.SportsLeaderMCPError):
+                    client.list_tools()
+        opener.assert_not_called()
+
     def test_decodes_json_rpc_response(self):
         payload = {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "get_slate"}]}}
         decoded = client._decode_response(json.dumps(payload).encode(), "application/json")
