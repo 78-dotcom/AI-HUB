@@ -187,13 +187,14 @@ def load_research_evidence_bundle(
                         {str(x).strip() for x in owner_ids if str(x).strip()}
                         if isinstance(owner_ids, list) else set()
                     )
+                    allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
                     if (
                         owner_count < 3
                         or len(unique_owner_ids) < 3
                         or len(unique_owner_ids) != owner_count
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
-                        or str(row.get("entity_type", "")).lower() != "team"
+                        or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
                         or not row.get("result")
                         or not row.get("score")
                     ):
