@@ -53,7 +53,7 @@ The raw entity-history table contains rows for several other directions, but tho
 
 - Every verified fact requires exactly two source records, two distinct source IDs, two distinct upstream-owner IDs and two distinct owner-registry keys.
 - Both sources must be enabled, rights-cleared for the intended use, rights-reviewed, owner-mapped, host-matched and collected no later than the point-in-time cutoff.
-- Canonical event/entity keys and all required factual fields must agree exactly.
+- Canonical event/entity keys and all required factual fields must agree exactly. Provider-specific match IDs are retained for audit but do not have to match across independent providers; the canonical event key is the shared event identity.
 - Optional entity fields must either be present and equal in both records or absent in both. One-null/one-populated pairs are rejected.
 - Tennis surface must be present in both records.
 - Football team-perspective score history is built only from matching team-entity records. It does not infer a team's score orientation from event-level home/away scores; the reported W/D/L must also agree with the team-perspective score.
@@ -71,6 +71,7 @@ The raw entity-history table contains rows for several other directions, but tho
 - `20261207113502_mfq_correct_policy_provenance_note` — removes stale contradictory provenance text and records the user-confirmed exact 1+1 policy.
 - `20261207114043_mfq_expose_verified_source_ids` — exposes exactly two corroborating source IDs in verified views.
 - `20261207114511_mfq_expose_owner_keys_in_score_history` — exposes owner-registry keys through the team-score projection so the protected reader independently checks source IDs, owner IDs and owner-registry keys.
+- `20261207115019_mfq_allow_source_specific_match_ids` — uses canonical event/entity keys for cross-source matching and retains provider-specific match IDs without requiring them to be equal.
 
 The earlier `20261207101556` migration temporarily restored the rejected three-owner rule. It remains in migration history as an applied historical migration and is superseded by the forward migrations above. Applied migrations are not edited in place.
 
