@@ -51,6 +51,23 @@ jobs:
           declare
               row_count integer;
           begin
+              if not exists (
+                  select 1
+                  from pg_class c
+                  join pg_namespace n on n.oid = c.relnamespace
+                  where n.nspname = 'mfq'
+                    and c.relname = 'research_score_history_1plus1'
+                    and c.reloptions @> array['security_invoker=true']
+              ) then
+                  raise exception 'research bridge view must use security_invoker=true';
+              end if;
+              if has_table_privilege('anon', 'mfq.research_score_history_1plus1', 'SELECT')
+                 or has_table_privilege('authenticated', 'mfq.research_score_history_1plus1', 'SELECT') then
+                  raise exception 'research bridge view must not be exposed to client roles';
+              end if;
+              if not has_table_privilege('service_role', 'mfq.research_score_history_1plus1', 'SELECT') then
+                  raise exception 'trusted service_role must be able to read the research bridge view';
+              end if;
               select count(*) into row_count from mfq.research_score_history_1plus1;
               if row_count <> 2 then
                   raise exception 'expected 2 team-perspective rows, got %', row_count;
