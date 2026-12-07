@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/mfq-service-last20-rights-2026-12-07
+      - fix/mfq-nhl-legacy-route-rights-gate-2026-12-07
       - mfq-quantum-lab-service
     paths:
       - "mfq_quantum_lab.py"
