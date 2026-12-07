@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install minimal FastAPI service-test dependency
+        run: python -m pip install fastapi
       - name: Test read-only Supabase research adapter
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_read_only_research_adapter
