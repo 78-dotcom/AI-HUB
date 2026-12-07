@@ -1,0 +1,53 @@
+name: MFQ service last-20 and rights checks
+
+on:
+  push:
+    branches:
+      - fix/mfq-service-last20-rights-2026-12-07
+      - mfq-quantum-lab-service
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - ".github/workflows/mfq-service-last20-check.yml"
+  pull_request:
+    branches:
+      - mfq-quantum-lab-service
+    paths:
+      - "mfq_quantum_lab.py"
+      - "research/match-factor-quantum/**"
+      - ".github/workflows/mfq-service-last20-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-and-service-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test read-only Supabase research adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_read_only_research_adapter
+      - name: Test eight-direction sports data client
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_sports_leader_mcp
+      - name: Test feature engineering
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_features
+      - name: Test three-source last-20 feature gate
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_verified_history_features
+      - name: Test research RPC reader
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_read_only_research_rpc
+      - name: Test FIVB VIS adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_fivb_vis
+      - name: Test KHL Webcaster adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_khl_webcaster
+      - name: Compile MFQ service modules and tests
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py
