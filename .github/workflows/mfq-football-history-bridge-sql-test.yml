@@ -1,0 +1,116 @@
+name: MFQ football history bridge SQL test
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261207190000_mfq_bridge_verified_football_facts_to_team_history.sql"
+      - "research/match-factor-quantum/sql/test_football_history_bridge_fixture.sql"
+      - "research/match-factor-quantum/sql/test_football_history_bridge_role_registry_sync.py"
+      - ".github/workflows/mfq-football-history-bridge-sql-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sql-migration-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mfq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d mfq_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/mfq_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify SQL allowlist matches reviewed Python source-role registry
+        run: python research/match-factor-quantum/sql/test_football_history_bridge_role_registry_sync.py
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Create isolated exact 1+1 fixture
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f research/match-factor-quantum/sql/test_football_history_bridge_fixture.sql
+      - name: Apply migration to isolated fixture only (never production)
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207190000_mfq_bridge_verified_football_facts_to_team_history.sql
+      - name: Assert two team rows and exact 1+1 provenance
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $$
+          declare
+              row_count integer;
+          begin
+              if not exists (
+                  select 1
+                  from pg_class c
+                  join pg_namespace n on n.oid = c.relnamespace
+                  where n.nspname = 'mfq'
+                    and c.relname = 'research_score_history_1plus1'
+                    and c.reloptions @> array['security_invoker=true']
+              ) then
+                  raise exception 'research bridge view must use security_invoker=true';
+              end if;
+              if has_table_privilege('anon', 'mfq.research_score_history_1plus1', 'SELECT')
+                 or has_table_privilege('authenticated', 'mfq.research_score_history_1plus1', 'SELECT') then
+                  raise exception 'research bridge view must not be exposed to client roles';
+              end if;
+              if not has_table_privilege('service_role', 'mfq.research_score_history_1plus1', 'SELECT') then
+                  raise exception 'trusted service_role must be able to read the research bridge view';
+              end if;
+              select count(*) into row_count from mfq.research_score_history_1plus1;
+              if row_count <> 2 then
+                  raise exception 'expected 2 team-perspective rows, got %', row_count;
+              end if;
+              if exists (
+                  select 1 from mfq.research_score_history_1plus1
+                  where canonical_event_key in (
+                      'event-negative-duplicate-primary',
+                      'event-negative-unregistered-control',
+                      'event-negative-missing-control'
+                  )
+              ) then
+                  raise exception 'negative provenance fixture was incorrectly admitted';
+              end if;
+              if (select count(*) from mfq.verified_score_history) <> 0 then
+                  raise exception 'research-only score bridge populated the QC-verified model-history object';
+              end if;
+              if exists (
+                  select 1 from mfq.research_score_history_1plus1
+                  where independent_owner_count <> 2
+                     or cardinality(corroborating_source_ids) <> 2
+                     or cardinality(corroborating_upstream_owner_ids) <> 2
+                     or cardinality(corroborating_owner_keys) <> 2
+                     or cardinality(corroborating_sources) <> 2
+                     or cardinality(corroborating_source_roles) <> 2
+                     or not (corroborating_source_roles @> array['primary','control']::text[])
+              ) then
+                  raise exception 'exact 1+1 provenance assertion failed';
+              end if;
+              if (select count(*) from mfq.research_score_history_1plus1 where entity_name='FC Bayern München' and score='2-1' and result='W') <> 1 then
+                  raise exception 'home team score/result orientation failed';
+              end if;
+              if (select count(*) from mfq.research_score_history_1plus1 where entity_name='RB Leipzig' and score='1-2' and result='L') <> 1 then
+                  raise exception 'away team score/result orientation failed';
+              end if;
+              if exists (
+                  select canonical_event_key,canonical_entity_key
+                  from mfq.research_score_history_1plus1
+                  group by canonical_event_key,canonical_entity_key
+                  having count(*) > 1
+              ) then
+                  raise exception 'duplicate canonical event/entity rows detected';
+              end if;
+          end;
+          $$;
+          SQL
