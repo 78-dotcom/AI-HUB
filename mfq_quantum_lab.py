@@ -47,7 +47,10 @@ from supabase_archive_client import ArchiveClientError, archive_call, archive_co
 from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
 from read_only_research_rpc import ResearchDataError, load_research_evidence_bundle  # noqa: E402
-from verified_history_features import build_last20_entity_features  # noqa: E402
+from verified_history_features import (  # noqa: E402
+    build_last20_entity_features,
+    build_last20_verified_score_features,
+)
 from sports_leader_mcp import (  # noqa: E402
     SportsLeaderMCPError, get_eight_direction_slates, get_game_odds, get_game_summary, get_slate,
     list_sports_and_leagues, list_tools as list_sports_data_tools,
@@ -251,10 +254,25 @@ def research_last20_features(
             sport, before_utc, entity_names=[entity_name],
             page_size=500, max_rows_per_table=5000,
         )
-        result = build_last20_entity_features(
-            bundle.get("entity_match_history", []), sport, entity_name, before_utc, n=20
+        raw_history = bundle.get("entity_match_history", [])
+        verified_scores = bundle.get("verified_score_history", [])
+        raw_result = build_last20_entity_features(
+            raw_history, sport, entity_name, before_utc, n=20
         )
-        result["raw_history_rows_received"] = len(bundle.get("entity_match_history", []))
+        verified_score_result = build_last20_verified_score_features(
+            verified_scores, sport, entity_name, before_utc, n=20
+        )
+        # Prefer the pre-verified 1+1 score view whenever it has usable rows.
+        # It is a verified final-score-only source, not a complete feature pack.
+        result = (
+            verified_score_result
+            if verified_score_result["sample_size"] > 0
+            else raw_result
+        )
+        result["raw_history_rows_received"] = len(raw_history)
+        result["raw_history_sample_size"] = raw_result["sample_size"]
+        result["verified_score_history_rows_received"] = len(verified_scores)
+        result["verified_score_history_sample_size"] = verified_score_result["sample_size"]
         result["prediction_eligible"] = False
         return result
     except ValueError as exc:
