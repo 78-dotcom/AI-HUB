@@ -61,7 +61,12 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
             continue
         if captured >= cutoff or match_day >= cutoff.date():
             continue
-        if any(not str(row.get(field) or "").strip() for field in AGREEMENT_FIELDS):
+        required_fields = AGREEMENT_FIELDS[:-1]
+        if any(not str(row.get(field) or "").strip() for field in required_fields):
+            continue
+        # Venue is optional for team sports when both owners agree it is absent;
+        # tennis surface is a material condition and must always be known.
+        if sport_key == "TENNIS" and not str(row.get("venue_or_surface") or "").strip():
             continue
         groups[(event_key, entity_key)].append(row)
 
