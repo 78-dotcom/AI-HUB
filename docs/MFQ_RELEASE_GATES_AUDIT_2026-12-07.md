@@ -69,6 +69,21 @@
 - 45 применённых live migration versions отсутствуют в этой ветке;
 - миграции создают role/QC объекты, которых нет в live схеме.
 
+В объединённом наборе шести проверенных веток отсутствуют следующие восемь файлов уже применённых live migrations:
+
+| Version | Migration name |
+|---|---|
+| `20261204233106` | `mfq_verified_score_history_rpc` |
+| `20261204234407` | `mfq_reassert_three_owner_verified_views` |
+| `20261204234826` | `mfq_restore_two_independent_owner_gate` |
+| `20261204234918` | `mfq_register_wikipedia_bundesliga_candidate` |
+| `20261204235032` | `mfq_enable_wikipedia_bmg_three_owner_pilot` |
+| `20261205153950` | `mfq_tavily_discovery_staging` |
+| `20261205155933` | `mfq_align_verified_views_two_owner_threshold` |
+| `20261206212330` | `add_single_source_confidence_for_dependency_tolerant_mfq` |
+
+Особенно важно восстановить точный порядок и содержимое миграций, меняющих порог владельцев с трёх на два и обратно. Нельзя восстанавливать их по названиям или предполагать, что более поздняя миграция полностью нейтрализует предыдущую.
+
 Важная найденная проблема: draft SQL framework переименовывает `mfq.verified_score_history`, но не обновляет live `mfq_read_research_bundle`, который продолжает ссылаться на старое имя. Также Python adapter не переключён на новые role-aware RPC functions. Применять этот набор миграций как есть нельзя: сначала требуется восстановить единый migration baseline и сквозной read path.
 
 ## Изменения в Draft PR #85
