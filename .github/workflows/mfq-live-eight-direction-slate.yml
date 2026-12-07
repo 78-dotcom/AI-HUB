@@ -51,7 +51,8 @@ jobs:
           output = Path(f"mfq-eight-direction-slate-{scan_date}.json")
           output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
-          print("Scan date:", scan_date)\n          for direction, section in result["sports_directions"].items():
+          print("Scan date:", scan_date)
+          for direction, section in result["sports_directions"].items():
               leagues = section.get("leagues", [])
               counts = [
                   f"{item['sport']}/{item['league']}={item.get('event_count')}"
