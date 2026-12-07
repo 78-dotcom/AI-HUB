@@ -36,6 +36,7 @@ def sample_bundle(sport="NBA", cutoff="2026-12-07T00:00:00+00:00"):
                 "prediction_eligible": False,
             }],
         },
+        "verified_score_history": {"total": 0, "rows": []},
     }
 
 
