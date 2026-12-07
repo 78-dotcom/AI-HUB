@@ -6,13 +6,15 @@ No quantum hardware calls are exposed by this service.
 """
 from __future__ import annotations
 
+import hmac
 import math
+import os
 import sys
 from threading import BoundedSemaphore
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -41,6 +43,7 @@ from supabase_archive_api import create_archive_router  # noqa: E402
 from supabase_archive_client import ArchiveClientError, archive_call, archive_configured  # noqa: E402
 from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
+from read_only_research_rpc import ResearchDataError, load_research_evidence_bundle  # noqa: E402
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
@@ -173,6 +176,31 @@ def read_nhl_game(game_id: int, kind: str) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except UpstreamError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/research/bundle")
+def research_bundle(
+    sport: str,
+    before_utc: str,
+    page_size: int = 250,
+    max_rows_per_table: int = 2000,
+    x_mfq_research_access: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Credential-gated, point-in-time research read; never a betting prediction."""
+    expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
+    if not expected or not x_mfq_research_access or not hmac.compare_digest(
+        expected, x_mfq_research_access
+    ):
+        raise HTTPException(status_code=401, detail="Research access denied")
+    try:
+        return load_research_evidence_bundle(
+            sport, before_utc, page_size=page_size,
+            max_rows_per_table=max_rows_per_table,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ResearchDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
