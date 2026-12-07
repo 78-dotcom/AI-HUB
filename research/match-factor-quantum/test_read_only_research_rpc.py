@@ -27,10 +27,10 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "opponent_name": "Opponent",
             "result": "W",
             "score": "3-1",
-            "independent_owner_count": 3,
-            "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb", "owner-third"],
+            "independent_owner_count": 2,
+            "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
             "entity_type": "team",
-            "corroborating_sources": ["OpenFootball", "OpenLigaDB", "Independent Control"],
+            "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
             "latest_collected_at_utc": "2026-11-21T00:00:00Z",
             "canonical_event_key": "event-1",
             "canonical_entity_key": "bayern",
@@ -44,7 +44,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
         )
         self.assertEqual(len(result["verified_score_history"]), 1)
-        self.assertEqual(result["verified_score_history"][0]["eligibility_status"], "verified_3source_research_only")
+        self.assertEqual(result["verified_score_history"][0]["eligibility_status"], "verified_1plus1_research_only")
         self.assertFalse(result["prediction_eligible"])
 
     @patch("read_only_research_rpc._rpc")
@@ -64,7 +64,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         row = {
             "sport": "TENNIS", "competition": "ATP", "match_date": "2026-11-20",
             "entity_type": "player", "entity_name": "Player A", "opponent_name": "Player B",
-            "result": "W", "score": "6-4 6-4", "independent_owner_count": 3,
+            "result": "W", "score": "6-4 6-4", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
             "canonical_event_key": "tennis-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
@@ -74,14 +74,14 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         rpc.return_value = payload
         result = load_research_evidence_bundle("TENNIS", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
         self.assertEqual(len(result["verified_entity_match_history"]), 1)
-        self.assertEqual(result["verified_entity_match_history"][0]["eligibility_status"], "verified_3source_research_only")
+        self.assertEqual(result["verified_entity_match_history"][0]["eligibility_status"], "verified_1plus1_research_only")
 
     @patch("read_only_research_rpc._rpc")
     def test_team_sports_reject_non_team_verified_entity(self, rpc):
         row = {
             "sport": "NBA", "competition": "NBA", "match_date": "2026-11-20",
             "entity_type": "athlete", "entity_name": "Player A", "opponent_name": "Player B",
-            "result": "W", "score": "110-100", "independent_owner_count": 3,
+            "result": "W", "score": "110-100", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
             "canonical_event_key": "nba-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
