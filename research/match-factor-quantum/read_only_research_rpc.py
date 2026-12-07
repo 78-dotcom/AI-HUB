@@ -119,7 +119,8 @@ def load_research_evidence_bundle(
     cutoff = _utc(before_utc)
     observations: list[dict[str, Any]] = []
     history: list[dict[str, Any]] = []
-    totals = {"research_observations": 0, "entity_match_history": 0}
+    verified_scores: list[dict[str, Any]] = []
+    totals = {"research_observations": 0, "entity_match_history": 0, "verified_score_history": 0}
     offset = 0
 
     while offset < max_rows_per_table:
@@ -133,6 +134,7 @@ def load_research_evidence_bundle(
         for key, target, time_field in (
             ("research_observations", observations, "observed_at_utc"),
             ("entity_match_history", history, "collected_at_utc"),
+            ("verified_score_history", verified_scores, "latest_collected_at_utc"),
         ):
             section = bundle.get(key)
             if not isinstance(section, dict) or not isinstance(section.get("rows"), list):
@@ -144,20 +146,36 @@ def load_research_evidence_bundle(
                 captured = _utc(str(row.get(time_field)))
                 if captured >= cutoff:
                     raise ResearchDataError(f"{key} contains post-cutoff evidence.")
-                if not row.get("source_id") or not row.get("source_url"):
-                    raise ResearchDataError(f"{key} contains a row without provenance.")
                 if str(row.get("sport", "")).upper() not in SPORT_LABELS.get(normalized, {normalized}):
                     raise ResearchDataError(f"{key} contains a row for another sport.")
-                if key == "entity_match_history":
-                    try:
-                        event_date = date.fromisoformat(str(row.get("match_date"))[:10])
-                    except (TypeError, ValueError) as exc:
-                        raise ResearchDataError("History contains an invalid match_date.") from exc
-                    if event_date >= cutoff.date():
-                        raise ResearchDataError("History contains an event on/after cutoff date.")
+                try:
+                    event_date = date.fromisoformat(str(row.get("match_date"))[:10])
+                except (TypeError, ValueError) as exc:
+                    raise ResearchDataError(f"{key} contains an invalid match_date.") from exc
+                if event_date >= cutoff.date():
+                    raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
+                if key == "verified_score_history":
+                    owners = row.get("corroborating_sources")
+                    owner_count = int(row.get("independent_owner_count") or 0)
+                    if (
+                        owner_count < 2
+                        or not isinstance(owners, list)
+                        or len({str(x).strip() for x in owners if str(x).strip()}) < 2
+                        or not row.get("canonical_event_key")
+                        or not row.get("canonical_entity_key")
+                        or str(row.get("entity_type", "")).lower() != "team"
+                        or not row.get("result")
+                        or not row.get("score")
+                    ):
+                        raise ResearchDataError("Verified score history failed its 1+1 provenance gate.")
+                    eligibility_status = "verified_1plus1_research_only"
+                else:
+                    if not row.get("source_id") or not row.get("source_url"):
+                        raise ResearchDataError(f"{key} contains a row without provenance.")
+                    eligibility_status = "research_only_unverified"
                 item = dict(row)
                 item["_mfq_table"] = key
-                item["eligibility_status"] = "research_only_unverified"
+                item["eligibility_status"] = eligibility_status
                 target.append(item)
 
         offset += size
@@ -173,8 +191,9 @@ def load_research_evidence_bundle(
         "before_utc": cutoff.isoformat(),
         "research_observations": observations,
         "entity_match_history": history,
+        "verified_score_history": verified_scores,
         "counts": totals,
         "prediction_eligible": False,
         "status": "research_only",
-        "warning": "Raw research is not a verified prediction input. Independent QC and source-rights gates remain mandatory.",
+        "warning": "Only verified_score_history rows have passed the stored 1+1 final-score gate; raw research remains unverified. All returned rows remain prediction-ineligible, and verified score rows contain no xG, shots or verified lineups.",
     }
