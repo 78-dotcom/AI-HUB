@@ -271,7 +271,7 @@ def sports_provider_eight_direction_slate(
     if not re.fullmatch(r"\d{8}", date):
         raise HTTPException(status_code=422, detail="date must be YYYYMMDD")
     try:
-        result = get_eight_direction_slates(date)
+        result = get_eight_direction_slates(date, include_identity_checks=False)
         result["retrieved_at_utc"] = datetime.now(timezone.utc).isoformat()
         return result
     except (ValueError, SportsLeaderMCPError) as exc:
