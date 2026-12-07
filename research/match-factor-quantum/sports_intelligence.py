@@ -16,7 +16,7 @@ from pydantic import Field, model_validator
 
 from hybrid_engine import HybridAnalyzeRequest, HybridCandidate, analyze_hybrid
 
-SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
 
 
 class SportsIntelligenceCandidate(HybridCandidate):
@@ -33,31 +33,30 @@ class SportsIntelligenceCandidate(HybridCandidate):
                 "statistics_form", "lineups_injuries", "tactics_opponent",
                 "motivation_psychology", "fatigue_schedule", "odds_movement",
             )
-            hosts = []
             invalid_refs = []
             for name in required:
-                reference = str(self.evidence_refs.get(name, "")).strip()
-                try:
-                    parsed = urlsplit(reference)
-                    scheme = parsed.scheme
-                    host = parsed.hostname
-                    has_credentials = parsed.username is not None or parsed.password is not None
-                except ValueError:
-                    scheme = ""
-                    host = None
-                    has_credentials = True
-                if scheme != "https" or not host or has_credentials:
+                references = self.evidence_refs.get(name)
+                if not isinstance(references, list) or len(references) != 2:
                     invalid_refs.append(name)
-                else:
-                    hosts.append(host.lower().removeprefix("www."))
+                    continue
+                hosts = []
+                for reference in references:
+                    try:
+                        parsed = urlsplit(str(reference).strip())
+                        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                            invalid_refs.append(name)
+                            break
+                        hosts.append(parsed.hostname.lower().removeprefix("www."))
+                    except ValueError:
+                        invalid_refs.append(name)
+                        break
+                if len(hosts) != 2 or len(set(hosts)) != 2:
+                    invalid_refs.append(name)
             if invalid_refs:
+                unique_invalid = sorted(set(invalid_refs))
                 raise ValueError(
-                    "each six-factor evidence reference must be a valid HTTPS URL; "
-                    f"invalid factors: {', '.join(invalid_refs)}"
-                )
-            if len(set(hosts)) < 2:
-                raise ValueError(
-                    "six-factor evidence must include at least two distinct HTTPS source domains"
+                    "each six-factor fact requires exactly one primary and one independent "
+                    "control HTTPS source; invalid factors: " + ", ".join(unique_invalid)
                 )
         if not self.market_odds:
             return self
@@ -166,7 +165,7 @@ def create_sports_intelligence_router(slot: BoundedSemaphore) -> APIRouter:
                 "maximum_recommendations": 3,
                 "no_bet_is_valid": True,
                 "no_vig_method": "proportional_normalization",
-                "evidence_urls_require_https_and_two_distinct_domains": True,
+                "each_factor_requires_exactly_two_independent_https_sources": True,
                 "evidence_url_reachability_checked": False,
             }
             return result
