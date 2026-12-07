@@ -220,6 +220,17 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(edge_sql.count("sourceEvidence(payload.data_sources, 3,"), 3)
         self.assertIn("prediction archival is disabled until calibration is independently audited and approved", edge_sql)
 
+    def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
+        root = Path(__file__).resolve().parents[2]
+        rights_sql = (root / "supabase/migrations/20261207094617_mfq_disable_unlicensed_sources_20261207.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("where rights_cleared is not true", rights_sql)
+        self.assertIn("enabled = false", rights_sql)
+        self.assertIn("collegefootballdata.com historical games api", rights_sql)
+        self.assertIn("acesapi", rights_sql)
+        self.assertIn("rights_cleared = true", rights_sql)
+        self.assertIn("free tier", rights_sql)
+        self.assertIn("underlying source lineage is not disclosed", rights_sql)
+
     def test_naive_timestamps_fail_closed(self):
         rows = self.three_owner_rows(0)
         rows[0]["collected_at_utc"] = "2026-11-03T00:00:00"
