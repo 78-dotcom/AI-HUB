@@ -119,7 +119,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             load_research_evidence_bundle("TENNIS", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
 
     @patch("read_only_research_rpc._rpc")
-    def test_team_sports_reject_non_team_verified_entity(self, rpc):
+    @patch("read_only_research_rpc.exact_primary_control", return_value=True)
+    def test_team_sports_reject_non_team_verified_entity(self, role_gate, rpc):
         row = {
             "sport": "NBA", "competition": "NBA", "match_date": "2026-11-20",
             "entity_type": "athlete", "entity_name": "Player A", "opponent_name": "Player B",
