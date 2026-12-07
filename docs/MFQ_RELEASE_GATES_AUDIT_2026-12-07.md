@@ -125,3 +125,29 @@
 ## Непереступаемое правило
 
 Если любой обязательный gate не прошёл или не имеет доказательства — **NO_BET**. Нельзя подменять отсутствие данных вероятностью, сырую историю — проверенной, наличие RPC — готовностью данных, успешный CI — production E2E, а draft migration — применённой схемой.
+
+
+## Addendum — findings after the 18:00 UTC review (2026-12-07)
+
+This addendum supersedes any earlier blanket statement that football has no 20-match verified score history in the research branch, but it does **not** change production readiness.
+
+### New football score-history evidence (PR #88)
+
+PR #88 reports a read-only production query finding 294 exact 1+1 Bundesliga final-score facts, 588 team-perspective rows, and 20 completed 2025/26 matches for each of 18 teams. This is score/result-only historical evidence. It does not establish current 2026/27 form, lineup verification, opponent strength at match date, shots/xG, player metrics, or prediction eligibility. The PR states that production `mfq.verified_score_history` remains empty until its migration is reviewed and applied. Therefore the production last-20 gate remains BLOCKED.
+
+### Additional defect found in PR #88 — role semantics are not enforced
+
+The proposed SQL groups observations by event/fact and requires exactly two rows, two source IDs, two owner IDs and two owner keys. It then identifies OpenFootball and OpenLigaDB through hard-coded owner-key predicates. It does not join an authoritative sport-scoped source-role assignment table or prove exactly one explicit `primary` assignment plus exactly one explicit `control` assignment. Distinct owners are necessary but are not, by themselves, proof of approved roles or independent lineage. The isolated fixture also lacks negative cases for missing role, duplicate primary, duplicate control, same-owner pair and unassigned extra source.
+
+**Required correction before PR #88 can be considered releasable:** use the reviewed role registry (or an equivalent authoritative, versioned role mapping) to select exactly one enabled, rights-cleared primary and exactly one independent control for FOOTBALL; reject missing/duplicate/ambiguous role assignments and owner/dependency collisions. Keep the pair at exactly two sources. Extend the PostgreSQL fixture with the negative cases above. Do not apply this migration to production before the full migration baseline and read path are reconciled.
+
+### Migration reproducibility remains a hard stop
+
+The eight applied migration files listed above remain unrecovered. Do not fabricate replacement SQL from migration names or current schema alone. Obtain the exact applied migration ledger and reconstruct each missing effect from live schema, function definitions, grants, policies and triggers; then compare a clean-database replay with a copy of the current schema. Until that is done, no draft migration chain is safe to apply.
+
+### Status correction
+
+- Football 2025/26 final-score research history: **PARTIAL / research-only** (PR #88 branch evidence; not production-ready).
+- Explicit primary/control role enforcement in the proposed bridge: **BLOCKED** pending correction.
+- Production verified last-20 and prediction eligibility: **BLOCKED**.
+- Production migration/deployment: **FROZEN**.
