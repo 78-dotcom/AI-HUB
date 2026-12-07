@@ -18,7 +18,7 @@ The cutoff is the scheduled event date. Rows on or after the cutoff date, rows n
 | Association football | Team schedule, filtered to completed fixtures before the event date | Up to 20 completed matches |
 | Tennis | Athlete game log, filtered to completed matches before the event date | Up to 20 completed matches per player |
 | American football (NFL + NCAA) | NFL / college-football team-game-stat export | Up to 20 completed games |
-| Volleyball | No volleyball league/history coverage in the current live provider plan | Not collected; explicit gap |
+| Volleyball | Official FIVB VIS schedule integrated for FIVB-organized competitions; per-team historical retrieval not yet integrated | No last-20 history yet; explicit gap |
 | MLB | Sports data MCP team-game-stat export | Up to 20 completed games |
 
 ## Detail and eligibility
@@ -27,4 +27,4 @@ The cutoff is the scheduled event date. Rows on or after the cutoff date, rows n
 - Association-football schedules retain up to 20 rows per team. To control provider request volume, detailed historical game summaries are currently attached to the two newest unique completed fixtures; the other 18 remain schedule/result context until deeper match-stat enrichment is added.
 - The collector records actual row counts and keeps all collected material research-only.
 - Every slate, preview, history bundle and QC record remains `prediction_eligible=false`. A 20-game window is not proof of source independence or sufficient evidence for a calibrated betting prediction.
-- KHL and volleyball are not marked as covered merely because the eight-direction output contains those labels. They remain explicit provider-coverage gaps requiring separate adapters.
+- KHL remains a provider-coverage gap requiring a separate adapter. Volleyball now has an official FIVB VIS schedule source integrated, but VIS coverage is limited to FIVB-organized competitions and the per-team last-20 history fetch is not yet implemented; it is therefore not a complete volleyball history pipeline.
