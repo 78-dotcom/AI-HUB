@@ -1,4 +1,5 @@
 import sys
+from unittest.mock import patch
 import unittest
 from pydantic import ValidationError
 from pathlib import Path
@@ -75,7 +76,11 @@ class HybridEngineTests(unittest.TestCase):
         )
 
     def test_all_five_sports_flow_through_one_hybrid_portfolio(self):
-        result = analyze_hybrid(self.make_request())
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            result = analyze_hybrid(self.make_request())
         self.assertEqual(result["status"], "ANALYZED")
         self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"})
         self.assertTrue(all(result["coverage"][sport]["submitted"] == 1 for sport in result["coverage"]))
@@ -108,10 +113,14 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 0.01 if index == 0 else 0.5
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
-            candidates=rows, max_picks=3, risk_aversion=1.0,
-            reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
-        ))
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            result = analyze_hybrid(HybridAnalyzeRequest(
+                candidates=rows, max_picks=3, risk_aversion=1.0,
+                reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
+            ))
         self.assertEqual(result["status"], "ANALYZED")
         self.assertEqual(result["requested_max_picks"], 3)
         self.assertEqual(result["selected_count"], 1)
@@ -128,10 +137,14 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 1.0
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
-            candidates=rows, max_picks=3, risk_aversion=1.0,
-            reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
-        ))
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            result = analyze_hybrid(HybridAnalyzeRequest(
+                candidates=rows, max_picks=3, risk_aversion=1.0,
+                reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
+            ))
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["selected_count"], 0)
         self.assertEqual(result["portfolio"], [])
