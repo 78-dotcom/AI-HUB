@@ -294,8 +294,15 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
                     "prediction_eligible": False,
                 })
 
-    preview_tasks: dict[Any, tuple[dict[str, Any], dict[str, Any], str, str, str]] = {}
-    team_history_tasks: dict[Any, tuple[str, str]] = {}
+    history_league_map = {
+        ("NHL", "nhl"): "nhl",
+        ("NBA", "nba"): "nba",
+        ("AMERICAN_FOOTBALL", "nfl"): "nfl",
+        ("AMERICAN_FOOTBALL", "college-football"): "cfb",
+        ("MLB", "mlb"): "mlb",
+    }
+    preview_tasks: dict[str, tuple[dict[str, Any], str, str, str, str]] = {}
+    team_history_tasks: dict[tuple[str, str], None] = {}
     for direction, result in output.items():
         for league_result in result.get("leagues", []):
             if league_result.get("status") != "ok":
@@ -304,24 +311,18 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
             games = raw.get("games", []) if isinstance(raw, dict) else []
             league = league_result["league"]
             sport = league_result["sport"]
-            history_league = {
-                ("NHL", "nhl"): "nhl",
-                ("NBA", "nba"): "nba",
-                ("AMERICAN_FOOTBALL", "nfl"): "nfl",
-                ("AMERICAN_FOOTBALL", "college-football"): "cfb",
-                ("MLB", "mlb"): "mlb",
-            }.get((direction, league))
+            history_league = history_league_map.get((direction, league))
             for game in games if isinstance(games, list) else []:
                 if not isinstance(game, dict) or not game.get("eventId"):
                     continue
                 event_id = str(game["eventId"])
-                preview_tasks[event_id] = (game, league_result, sport, league, event_id)
+                preview_tasks[event_id] = (game, direction, sport, league, event_id)
                 if history_league:
                     for side in ("home", "away"):
                         team_obj = game.get(side) or {}
                         team = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                         if team:
-                            team_history_tasks[(history_league, team)] = (history_league, team)
+                            team_history_tasks[(history_league, team)] = None
 
     enrichment: dict[str, Any] = {
         "previews_requested": len(preview_tasks),
@@ -334,51 +335,47 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
             pool.submit(
                 get_game_preview, sport, league, event_id,
                 ["injuries", "probables", "lineups", "markets"],
-            ): ("preview", key)
-            for key, (game, league_result, sport, league, event_id) in preview_tasks.items()
+            ): ("preview", event_id)
+            for event_id, (game, direction, sport, league, event_id) in preview_tasks.items()
         }
         futures.update({
-            pool.submit(get_team_game_stats, league, team, 10): ("history", key)
-            for key, (league, team) in team_history_tasks.items()
+            pool.submit(get_team_game_stats, league, team, 10): ("history", (league, team))
+            for league, team in team_history_tasks
         })
         for future in as_completed(futures):
             kind, key = futures[future]
             try:
                 result_data = future.result()
                 if kind == "preview":
-                    game, _, _, _, _ = preview_tasks[key]
+                    game = preview_tasks[key][0]
                     game["mfq_provider_preview"] = result_data
                     game["mfq_preview_prediction_eligible"] = False
                     enrichment["previews_ok"] += 1
                 else:
-                    league, team = key
-                    team_history = result_data
-                    for _, (game, league_result, _, _, _) in preview_tasks.items():
+                    history_league, team = key
+                    for game, direction, sport, league, event_id in preview_tasks.values():
+                        if history_league_map.get((direction, league)) != history_league:
+                            continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
-                            game_league = {
-                                ("NHL", "nhl"): "nhl",
-                                ("NBA", "nba"): "nba",
-                                ("AMERICAN_FOOTBALL", "nfl"): "nfl",
-                                ("AMERICAN_FOOTBALL", "college-football"): "cfb",
-                                ("MLB", "mlb"): "mlb",
-                            }.get((next((d for d, section in output.items() if league_result in section.get("leagues", [])), ""), league_result.get("league")))
-                            if candidate == team and game_league == league:
-                                team_obj["mfq_last10_team_games"] = team_history
+                            if candidate == team:
+                                team_obj["mfq_last10_team_games"] = result_data
                                 team_obj["mfq_last10_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
             except (SportsLeaderMCPError, ValueError) as exc:
                 if kind == "preview":
-                    game, _, _, _, _ = preview_tasks[key]
+                    game = preview_tasks[key][0]
                     game["mfq_provider_preview_error"] = str(exc)[:240]
                 else:
-                    league, team = key
-                    for _, (game, league_result, _, _, _) in preview_tasks.items():
+                    history_league, team = key
+                    for game, direction, sport, league, event_id in preview_tasks.values():
+                        if history_league_map.get((direction, league)) != history_league:
+                            continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
-                            if candidate == team and league_result.get("league"):
+                            if candidate == team:
                                 team_obj["mfq_last10_error"] = str(exc)[:240]
 
     for direction, result in output.items():
