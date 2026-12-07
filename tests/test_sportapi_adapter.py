@@ -9,6 +9,8 @@ sys.path.insert(0, str(ROOT / "research" / "data-hub"))
 
 from sportapi_adapter import (  # noqa: E402
     SportAPIError,
+    SportAPIRightsError,
+    sportapi_rights_authorized,
     fetch_games,
     game_route,
     games_route,
@@ -49,8 +51,18 @@ class SportAPIAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             game_route("NHL", 0, "game")
 
-    def test_missing_api_key_fails_before_network_request(self):
-        with patch.dict(os.environ, {}, clear=True):
+    def test_rights_gate_fails_before_api_key_check(self):
+        with patch.dict(os.environ, {"SPORTAPI_API_KEY": "test-key"}, clear=True):
+            self.assertFalse(sportapi_rights_authorized())
+            with self.assertRaisesRegex(SportAPIRightsError, "rights"):
+                fetch_games("NHL", "2026-12-03")
+
+    def test_missing_api_key_fails_before_network_request_after_rights_approval(self):
+        with patch.dict(
+            os.environ,
+            {"MFQ_ENABLE_SPORTAPI": "true", "MFQ_SPORTAPI_RIGHTS_CLEARED": "true"},
+            clear=True,
+        ):
             with self.assertRaisesRegex(SportAPIError, "not configured"):
                 fetch_games("NHL", "2026-12-03")
 
