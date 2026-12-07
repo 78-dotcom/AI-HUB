@@ -28,9 +28,9 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "result": "W",
             "score": "3-1",
             "independent_owner_count": 2,
-            "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
-            "corroborating_source_ids": ["source-openfootball", "source-openligadb"],
-            "corroborating_owner_keys": ["openfootball", "openligadb"],
+            "corroborating_upstream_owner_ids": ["374cea6d-db35-42c3-9e93-af7ca5da1b1a", "bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3"],
+            "corroborating_source_ids": ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"],
+            "corroborating_owner_keys": ["openfootball_project", "openligadb_project"],
             "entity_type": "team",
             "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
             "latest_collected_at_utc": "2026-11-21T00:00:00Z",
@@ -54,9 +54,9 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         row = self.row()
         row["independent_owner_count"] = 1
         row["corroborating_sources"] = ["OpenFootball"]
-        row["corroborating_upstream_owner_ids"] = ["owner-openfootball"]
-        row["corroborating_source_ids"] = ["source-openfootball"]
-        row["corroborating_owner_keys"] = ["openfootball"]
+        row["corroborating_upstream_owner_ids"] = ["374cea6d-db35-42c3-9e93-af7ca5da1b1a"]
+        row["corroborating_source_ids"] = ["beeabad2-f90b-4507-ab6a-53a9ff801f3e"]
+        row["corroborating_owner_keys"] = ["openfootball_project"]
         rpc.return_value = self.bundle([row])
         with self.assertRaises(ResearchDataError):
             load_research_evidence_bundle(
@@ -68,9 +68,9 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
     def test_rejects_verified_score_row_with_three_owners(self, rpc):
         row = self.row()
         row["independent_owner_count"] = 3
-        row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb", "owner-third"]
-        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb", "source-third"]
-        row["corroborating_owner_keys"] = ["openfootball", "openligadb", "third"]
+        row["corroborating_upstream_owner_ids"] = ["374cea6d-db35-42c3-9e93-af7ca5da1b1a", "bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3", "third-owner"]
+        row["corroborating_source_ids"] = ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9", "third-source"]
+        row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project", "third"]
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Third"]
         rpc.return_value = self.bundle([row])
         with self.assertRaises(ResearchDataError):
@@ -79,7 +79,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             )
 
     @patch("read_only_research_rpc._rpc")
-    def test_tennis_verified_history_accepts_player_entity_type(self, rpc):
+    def test_tennis_pair_without_reviewed_primary_control_roles_is_rejected(self, rpc):
         row = {
             "sport": "TENNIS", "competition": "ATP", "match_date": "2026-11-20",
             "entity_type": "player", "entity_name": "Player A", "opponent_name": "Player B",
@@ -94,9 +94,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         payload = self.bundle([], sport="TENNIS")
         payload["verified_entity_match_history"] = {"total": 1, "rows": [row]}
         rpc.return_value = payload
-        result = load_research_evidence_bundle("TENNIS", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
-        self.assertEqual(len(result["verified_entity_match_history"]), 1)
-        self.assertEqual(result["verified_entity_match_history"][0]["eligibility_status"], "verified_1plus1_research_only")
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle("TENNIS", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
 
     @patch("read_only_research_rpc._rpc")
     def test_team_sports_reject_non_team_verified_entity(self, rpc):
