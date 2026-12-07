@@ -247,6 +247,7 @@ def get_team_roster(sport: str, league: str, team_id: str) -> Any:
 
 def _nba_tricode(value: str) -> str:
     aliases = {
+        "TB": "TBL",
         "GS": "GSW",
         "NO": "NOP",
         "NY": "NYK",
@@ -279,7 +280,7 @@ def get_nba_official_scoreboard() -> list[dict[str, Any]]:
 
 
 def get_official_nhl_roster(team_abbrev: str) -> set[str]:
-    aliases = {"NJ": "NJD"}
+    aliases = {"NJ": "NJD", "TB": "TBL"}
     team = aliases.get(team_abbrev.upper(), team_abbrev.upper())
     url = f"https://api-web.nhle.com/v1/roster/{team}/current"
     request = urllib.request.Request(
