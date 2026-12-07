@@ -118,8 +118,10 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         source_ids = {str(r["source_id"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        # Exactly one primary and one independent control record: no third
-        # source is required, and extra rows must not silently alter the pair.
+        # Exactly two independent upstream records are required; a third
+        # source is not required and extra rows cannot silently alter the pair.
+        # The current registry has no explicit primary/control role field, so
+        # this gate validates pair cardinality, independence and agreement only.
         if (
             len(candidates) != 2
             or len(source_ids) != 2
