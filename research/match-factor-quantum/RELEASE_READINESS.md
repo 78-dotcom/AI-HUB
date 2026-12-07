@@ -1,109 +1,79 @@
 # Match-Factor — release readiness register
 
-Audit snapshot: 2026-12-07, after the three-source and source-rights repairs.
+Audit snapshot: 2026-12-07. This register reflects the current exact 1+1 evidence contract and the latest reviewed Production snapshot described in PR #76.
 
 ## Current release decision
 
 **NOT READY FOR PRODUCTION BETTING OR PUBLIC PICKS.**
 
-The Render research service is live and its protected read path is healthy, but no sport currently has a complete, verified last-20 sample. Probability calibration, market-specific backtests, and the end-to-end prediction gate are incomplete. The system must return NO BET rather than lower evidence requirements.
+The project has a protected research path and exact 1+1 verification gates, but historical coverage is incomplete, the football team-history bridge is not yet applied, model calibration and market-specific backtests are incomplete, and no rights-cleared odds-source pair is enabled. Every research bundle remains `prediction_eligible=false`. The system must return NO BET rather than weaken evidence requirements.
+
+## Mandatory evidence contract
+
+1. Every verified fact requires exactly **one primary source + one independent control source**.
+2. The pair must contain exactly two source records, two distinct upstream-owner IDs and two distinct registered owner keys.
+3. The two records must agree on canonical event/entity identity and required factual fields. Rights, registered-host and point-in-time checks remain mandatory.
+4. A third source is neither required nor counted. Candidate-source lists are pools, not collection requirements.
+5. Single-source records may remain raw/unverified, but are excluded from verified history, training, backtests, settlement and prediction evidence.
+6. Mirrors, aliases, republishers and multiple feeds from one upstream owner count as one owner.
+7. Odds snapshots retain both source records; the bookmaker quote must belong to that pair. Prediction archival remains disabled pending independent calibration approval.
 
 ## Readiness by area
 
-| Area | Current state | Release blocker |
+| Area | Current state | Remaining blocker |
 |---|---|---|
-| NHL | Legacy NHL read routes are now rights-gated; current rights-cleared history: 0 | Written permission for automated collection, storage and intended commercial/betting analysis; three independent source owners |
-| NBA | NBA.com paths require separate enablement and rights flags; current rights-cleared history: 0 | NBA.com terms prohibit gambling-related use without written permission; licensed alternative sources and three independent owners |
-| KHL | Webcaster adapter is fail-closed; current rights-cleared history: 0 | Documented automated/commercial rights and three independent source owners |
-| Football | OpenFootball and OpenLigaDB are active and commercially usable under their respective terms, but represent only two distinct owners; current rights-cleared entity history has 7,206 rows from one owner | A third independent rights-cleared owner; three-source match/entity agreement; current-season last-20 samples |
-| Tennis | AcesAPI terms permit commercial derived analysis on its free tier, but it is disabled pending a server-side key and lineage review; NC-only datasets are excluded | Three independent owners, point-in-time player history, surface/serve/return data and player availability |
-| NFL/NCAA | CFBD terms permit commercial derived analysis, but the source is disabled until a server-side key and adapter are configured; nflverse is not counted independently from NFL official data | Three independent source owners and current-season last-20 coverage |
-| Volleyball | A 2019 CC0 dataset lacks row-level owner mapping and is disabled; FIVB VIS is rights-gated | Current-season historical feed and three independent owners; written permission for restricted official content |
-| MLB | Retrosheet is one active owner; only one rights-cleared observation and no entity-history rows | Two additional independent rights-cleared owners and current-season game history |
-| Odds | One quote source is allowed for an odds snapshot; no odds snapshots are archived | Timestamped bookmaker prices, market/selection mapping, closing-line capture and source rights |
-| Historical data | 32,778 raw entity-history rows and 7,223 raw observations are stored; most are from disabled sources | Three-owner verified records, canonical keys, point-in-time completeness and current-season coverage |
-| Features | Protected `/api/research/last20` endpoint is deployed; it uses only three-source verified rows and always returns `prediction_eligible=false` | Complete 20-game windows plus verified opponent strength, lineup/injury/goalie, advanced player/team, schedule and sport-specific context |
-| Models | Poisson, NBA normal-score and tennis point-level prototypes exist; they are not a calibrated end-to-end pipeline | Calibration artifacts, uncertainty estimates, opponent adjustment and walk-forward validation per sport/market |
-| Backtesting | Metrics and leakage checks exist | Genuine archived pre-match forecasts and odds; sufficiently large out-of-sample samples and closing-line benchmarks |
-| Quantum | QUBO portfolio selection and classical/quantum simulators exist | No quantum advantage established; hardware runs, repeated benchmarks and cost/latency/quality comparison remain outstanding |
-| Portfolio risk | Flat 1% stake policy and risk prototypes exist | Verified correlation estimates, exposure caps, drawdown controls, market settlement and stress tests |
-| Product integration | Protected research API and Render service are live | Public-facing provenance/readiness UI, approved prediction workflow, operator controls and audit log |
-| Operations | Render service live; eight-direction RPC smoke passes; source rights fail closed | Recurring source discovery/slate workflow, ingestion scheduling, alerting, backups, retention and incident recovery |
-| Release | PR #76 remains Draft; service fixes are merged and deployed separately | Final review, merge of the migration/audit PR, current-head CI, paper-trading sign-off and rollback plan |
+| NHL | No verified event-fact or history rows. Official NHL automated collection remains rights-gated. | One rights-cleared primary/control pair, permitted collection/storage and current last-20 coverage. |
+| NBA | No verified event-fact or history rows. NBA.com remains disabled pending written permission for commercial/betting use. | Rights-cleared primary/control pair and current last-20 coverage. NBA.com must not be silently enabled. |
+| KHL | No verified event-fact or history rows. Webcaster adapter is fail-closed. | Documented automated/commercial rights and an independent rights-cleared pair. |
+| Major football | 294 verified final-score event facts from OpenFootball + OpenLigaDB (exact 1+1). Production team-history projection is still empty pending the forward bridge migration. | Review/apply the event-fact-to-team-history bridge; then build current 2026/27 last-20 windows and expand verified fields. |
+| Tennis | No verified event-fact or player-history rows. Non-commercial datasets are excluded; AcesAPI remains disabled pending credentials and source-level lineage. | Rights-cleared independent pair, player-level point-in-time history and surface/serve/return/availability data. |
+| NFL/NCAA | No verified pair. CFBD is registered as rights-cleared but disabled pending server-side credentials/adapter; nflverse lineage must not be conflated with NFL official data. | Enable only after credential/adapter checks and register an independent control owner. |
+| Volleyball | No verified pair. Candidate archives require row-level owner/rights checks; FIVB VIS remains permission-gated. | Rights-cleared pair and current-season match/player history. |
+| MLB | Retrosheet is one enabled rights-cleared owner; no verified pair or entity-history rows. | Independent control source and current-season history. |
+| Odds | No enabled rights-cleared odds-source pair; no odds snapshots archived. | Exactly two independent rights-cleared source records, timestamped prices and market/selection mapping. |
+| Historical data | 32,778 raw entity-history rows and 7,223 raw observations are recorded in the audit snapshot; many rows belong to disabled sources. | Provenance/rights-cleared exact 1+1 coverage, canonical keys and complete point-in-time history. |
+| Features | Last-20 feature builders enforce exact 1+1, cutoff and missingness. The protected research endpoint is not yet a production-ready prediction feed. | Deploy/verify the reviewed football bridge; connect complete last-20 history for all eight directions and sport-specific verified context. |
+| Models | Poisson, NBA normal-score and tennis point-level prototypes exist. | Versioned calibration, uncertainty, opponent adjustment and walk-forward validation per sport/market. |
+| Backtesting | Evaluation and leakage guards exist; no approved model/market backtest dataset is ready. | Genuine archived pre-match forecasts and odds, adequate out-of-sample samples and closing-line benchmarks. |
+| Portfolio risk | Flat 1% stake policy and risk prototypes exist. | Verified correlation/exposure estimates, drawdown controls, settlement and stress tests. |
+| Operations | Render research service and protected database components exist. | Verify the current deployed commit against the intended branch; recurring ingestion, monitoring, alerts, backups and recovery tests. |
+| Release | PR #76 remains Draft. | Complete bridge migration review, rights/coverage gates, current-head CI, independent release review and paper-trading sign-off. |
 
-## Active policy — mandatory
+## What is verified in Production
 
-1. **Three independent upstream owners** are required for verified facts, match history, score history and settlements. Exactly three distinct owner IDs must agree on canonical event/entity identity and required result fields.
-2. Mirrors, aliases, republishers and providers using the same upstream database count as one owner.
-3. All factual sources must be enabled, rights-cleared for the intended automated/commercial use, rights-reviewed, owner-mapped, host-matched and point-in-time valid.
-4. Odds snapshots are different: one bookmaker quote source is sufficient for a market-price observation. It does not corroborate factual match history.
-5. Prediction archival remains disabled until independent calibration approval and model/market backtests are complete.
-6. A row without three eligible owners remains raw/unverified and cannot be used for betting predictions. Never fall back to 1+1.
+- Source registry: 108 records; 4 enabled and rights-cleared records representing 3 distinct upstream owners (OpenFootball, OpenLigaDB and Retrosheet). Two OpenFootball records are one owner.
+- `mfq.verified_research_facts`: 294 rows, all FOOTBALL, each satisfying exact 1+1 (OpenFootball + OpenLigaDB).
+- NHL, NBA, KHL, TENNIS, AMERICAN_FOOTBALL, VOLLEYBALL and MLB: zero verified event-fact rows.
+- `mfq.verified_entity_match_history_1plus1`: 0 rows.
+- `mfq.verified_score_history`: 0 rows.
+- Existing football team-perspective history contains 7,206 rows from one upstream owner and cannot independently satisfy 1+1.
+- A read-only validation found 294 exact-pair event facts overlap with 294 OpenFootball canonical event keys. The existing team-perspective rows provide 588 rows across 18 Bundesliga teams; all 588/588 score strings and 588/588 W/D/L outcomes matched the independent event facts when oriented by `lineup_context.home_away`.
+- A read-only last-20 simulation produced 20 exact 1+1 matches for each of those 18 teams. This is 2025/26 history (latest match 2026-05-16), not current 2026/27 form. No production rows, views or staging records were changed by that simulation.
+- The football score-history view remains empty until a forward migration joins event facts to team-perspective rows and preserves both source records and complete provenance. Do not synthesize provider match IDs; use the canonical event key for the join.
+- No verified score history for the other seven directions.
+- No predictions, odds snapshots or settlements have been archived.
 
-The earlier 1+1 proposal was rejected and is retained only as an audit note in `REJECTED_1PLUS1_SOURCE_POLICY_PROPOSAL_2026-12-07.md`.
+## Database, archive and CI controls
 
-## What is actually verified now
-
-### Production database
-
-- Source registry: 108 records; 4 enabled; all 4 have documented rights clearance; 104 disabled pending rights, credentials or lineage review.
-- The four enabled rows represent only three distinct owners: OpenFootball, OpenLigaDB and Retrosheet. Two OpenFootball records count as one owner.
-- Rights-cleared raw football observations: 1,091 across three source IDs but only two owners.
-- Rights-cleared raw football entity history: 7,206 rows from one source ID/owner, dated 2024-08-15 through 2026-09-20.
-- Rights-cleared MLB observations: 1; no MLB entity-history sample.
-- NHL, NBA, KHL, tennis, NFL/NCAA and volleyball have zero current rights-cleared entity-history rows.
-- Verified facts: 0.
-- Verified entity-history rows: 0.
-- Verified score-history rows: 0.
-- Archived predictions, odds snapshots and settlements: 0.
-- The former 294 fact groups and 588 score rows had only two owners and are now excluded. They are not eligible training/backtest features.
-
-### Database and archive gates
-
-- Migration `20261207093816` originally reasserted three-owner verification, but later applied migrations `20261207100047` and `20261207100459` temporarily restored the rejected 1+1 policy and dropped the three-source view.
-- Forward migration `20261207101556` has now recreated the three-source views, read RPC and archive RPC; factual validation/settlement require at least three owners, while odds require exactly one quote source.
-- Applied migration `20261207094617` disables all sources without documented rights clearance.
-- Applied migration `20261207095534` registers SportAPI.ai as a disabled candidate with no owner mapping.
-- Production `mfq.verify_archive_sources` accepts one source only for odds and three for factual verification/settlement; two-owner requests are rejected.
-- `public.mfq_archive_rpc` uses three owners for validation and settlement, one for odds, and rejects prediction archival.
-- Supabase Edge Function `mfq-archive` is active at version 10.
-- Protected research RPC reads the three-source view. The legacy two-owner entity-history view is not exposed to `anon`.
-- Four raw tables permit `anon` SELECT only through the RLS policy that calls `mfq_archive_request_authorized()`; an invalid key sees zero rows. No client write access is granted.
-- Supabase security advisor has no WARN/ERROR findings. The missing odds foreign-key index was added; remaining unused-index notices are informational.
-
-### Render and CI
-
-- Render `mfq-quantum-lab` is live on the service branch.
-- Protected RPC startup smoke passes for all eight directions; every sport reports `prediction_eligible=false`.
-- Football returns 1,091 rights-cleared observations and 7,206 rights-cleared entity-history rows; verified counts remain zero. MLB returns one observation and no history.
-- Root health probe `HEAD /` returns HTTP 200.
-- Legacy `/api/read/nhl/*` routes return 403 before upstream access unless both NHL enablement and written-rights flags are true.
-- NHL/NBA official API paths require separate enablement and rights flags. SportAPI.ai requires both provider flags and remains disabled.
-- MFQ research CI passed: 103 tests plus 78 tests (run 47795644025).
-- Read-only adapter CI passed (run 47795643935).
-- Supabase Edge Function typecheck passed (run 47793493933).
-- Render-bound service regression suite passed: 128/128 repository tests and 143/143 research/service tests; the additional rights-gate suite also passed.
-
-### Discovery and automation
-
-- Tavily discovery has stored 62 candidate URLs from 30 domains; latest discovery timestamp is 2026-12-06 19:05 UTC.
-- These are discovery candidates, not verified sports facts.
-- There is no active recurring eight-direction collection schedule. The scheduled workflow file is not active until merged to the repository's default branch. Do not describe the system as performing an automated daily sweep.
-
-### Migration-history caveat
-
-Production history includes `20261207093147` and `20261207093310` two-source migrations whose original SQL was not retained in the repository. Explicit no-op markers preserve those version numbers; the applied forward migration `20261207093816` restores the current three-source policy. The unapplied draft migrations that would have restored 1+1 or dropped the three-source view were removed from the active migration directory.
+- Applied migrations include the global exact-1+1 enforcement and subsequent pair-agreement, source-type, provenance and source-specific match-ID hardening migrations recorded in PR #76.
+- The obsolete `verified_entity_match_history_3source` view has been dropped. The protected research RPC reads `verified_entity_match_history_1plus1`.
+- Protected readers independently validate exactly two source IDs, two upstream-owner IDs and two owner-registry keys.
+- Archive validation for factual evidence and settlement requires exactly two source records from two distinct upstream owners. Odds snapshots retain both records and require the bookmaker quote to belong to that pair.
+- Supabase Edge Function `mfq-archive` is active at version 12. Prediction archival remains disabled.
+- The earlier migration `20261207101556` temporarily reinstated the obsolete three-owner policy; it is superseded by the later applied exact-1+1 forward migrations. Never replay older migrations out of order or edit applied migration history in place.
+- Read-only adapter CI run `47773522917` passed all listed steps, including adapter, last-20, exact 1+1, FIVB/KHL adapter and compilation tests. Quantum simulator run `47769979297` also passed. These are branch test results, not proof that all Production integration and data coverage are complete.
+- PR #76 is still Draft and must not be described as merged or fully deployed.
 
 ## Remaining go-live acceptance criteria
 
-- Three independent, rights-cleared upstream owners per sport and enough current-season history for 20 completed matches per team/player.
-- Verified sport-specific inputs: opponent strength, injuries, confirmed lineups/goalies, surface/serve/return, shots/chances, special teams and schedule context where relevant.
-- Complete timestamped odds snapshots for supported markets and reliable settlement records.
-- Calibrated probability models with versioned artifacts, uncertainty estimates and independent review.
-- Chronological walk-forward backtests and prospective paper trading with predeclared sample sizes; compare to closing prices and simple baselines.
-- Portfolio exposure, correlation, drawdown and stress tests.
-- User-facing data timestamp, source provenance, missing-field warnings, probability, fair odds, price, EV, uncertainty and PASS status.
-- Recurring ingestion/discovery schedule, monitoring, alerts, backups, retention policy and recovery tests.
-- CI green on the final merge head, independent review, rollback plan and explicit paper-trading approval before any live execution.
+- Review and apply the forward football fact-to-team-history bridge migration; verify the view returns exactly two source records and two distinct owners per team-match.
+- Expand rights-cleared exact 1+1 coverage across all eight directions. No third-source threshold may be introduced.
+- Complete current-season last-20 windows for every team/player; never fill missing history with estimates or older stale windows.
+- Verify sport-specific inputs: opponent strength, injuries, confirmed lineups/goalies, tennis surface/serve/return, shots/chances, special teams and schedule context where relevant.
+- Register exactly two independent rights-cleared odds sources for each supported odds observation and preserve both records.
+- Calibrate probability models with versioned artifacts and uncertainty estimates; complete chronological walk-forward, market-specific backtests and prospective paper trading.
+- Complete portfolio exposure, correlation, drawdown and stress tests.
+- Expose timestamps, provenance, missing-field warnings, probability, fair odds, price, EV, uncertainty and PASS status to operators.
+- Complete monitoring, alerts, backups, retention and recovery tests; obtain independent review and explicit paper-trading approval before any live execution.
 
 No live betting picks or profitability claims are authorized until these gates pass.
