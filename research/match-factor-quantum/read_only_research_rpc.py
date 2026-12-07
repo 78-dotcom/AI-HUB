@@ -212,7 +212,7 @@ def load_research_evidence_bundle(
                         or len(unique_source_ids) != 2
                         or len(unique_owner_keys) != 2
                         or len(unique_source_names) != 2
-                        or not exact_primary_control(list(unique_source_ids))
+                        or not exact_primary_control(list(unique_source_ids), normalized)
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
@@ -222,7 +222,7 @@ def load_research_evidence_bundle(
                         raise ResearchDataError(f"{key} failed its exact-1+1-independent-upstream-owner provenance gate.")
                     item = dict(row)
                     item["corroborating_source_roles"] = [
-                        source_role(source_id) for source_id in sorted(unique_source_ids)
+                        source_role(source_id, normalized) for source_id in sorted(unique_source_ids)
                     ]
                     eligibility_status = "verified_1plus1_research_only"
                 else:
@@ -243,7 +243,7 @@ def load_research_evidence_bundle(
                     eligibility_status = "research_only_unverified"
                 if key == "entity_match_history":
                     item = dict(row)
-                    item["source_role"] = source_role(row.get("source_id"))
+                    item["source_role"] = source_role(row.get("source_id"), normalized)
                 elif key not in {"verified_score_history", "verified_entity_match_history"}:
                     item = dict(row)
                 item["_mfq_table"] = key
