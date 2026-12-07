@@ -93,6 +93,32 @@ class DataIngestionTests(unittest.TestCase):
                 raw = con.execute('SELECT raw_json FROM events').fetchone()[0]
             self.assertIn('Permissive terms', raw)
 
+    def test_normalized_csv_ingestion_accepts_all_eight_directions(self):
+        expected = {
+            'NHL', 'NBA', 'KHL', 'FOOTBALL', 'TENNIS',
+            'AMERICAN_FOOTBALL', 'VOLLEYBALL', 'MLB',
+        }
+        self.assertEqual(ingest.SPORTS, expected)
+        for sport in sorted(expected):
+            with tempfile.TemporaryDirectory() as td:
+                path = Path(td) / 'events.csv'
+                db = Path(td) / 'events.sqlite'
+                headers = [
+                    'source_event_id', 'start_time_utc', 'home_name', 'away_name',
+                    'source', 'license_name', 'license_url', 'rights_for_betting',
+                    'rights_for_storage', 'rights_for_public_commercial_use',
+                ]
+                self.write_csv(
+                    path, headers,
+                    [f'{sport}-event-1', '2026-12-03T19:00:00Z', 'Home', 'Away',
+                     'licensed-provider', 'Permissive terms', 'https://example.org/terms',
+                     'yes', 'yes', 'yes'],
+                )
+                self.assertEqual(ingest.import_normalized_csv(path, sport, db), 1)
+                with sqlite3.connect(db) as con:
+                    stored_sport = con.execute('SELECT sport FROM events').fetchone()[0]
+                self.assertEqual(stored_sport, sport)
+
     def test_snapshot_is_saved_and_event_upserted(self):
         with tempfile.TemporaryDirectory() as td:
             db = Path(td) / 'events.sqlite'
