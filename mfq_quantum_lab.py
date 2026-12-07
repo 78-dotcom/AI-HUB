@@ -75,16 +75,22 @@ def _archive_connection_smoke_check() -> None:
               "counts:", {key: result.get(key) for key in ("predictions", "odds_snapshots", "settlements")})
     except ArchiveClientError as exc:
         print("[archive] Supabase connection failed:", exc.status_code)
-    try:
-        bundle = load_research_evidence_bundle(
-            "NBA", datetime.now(timezone.utc).isoformat(),
-            page_size=1, max_rows_per_table=1,
-        )
-        print("[research] Supabase read-only RPC: OK; sample counts:",
-              bundle.get("counts", {}), "prediction_eligible:",
-              bundle.get("prediction_eligible"))
-    except ResearchDataError as exc:
-        print("[research] Supabase read-only RPC failed:", str(exc)[:240])
+    research_smoke = {}
+    for sport in ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
+                  "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"):
+        try:
+            bundle = load_research_evidence_bundle(
+                sport, datetime.now(timezone.utc).isoformat(),
+                page_size=1, max_rows_per_table=1,
+            )
+            research_smoke[sport] = {
+                "ok": True,
+                "counts": bundle.get("counts", {}),
+                "prediction_eligible": bundle.get("prediction_eligible"),
+            }
+        except ResearchDataError as exc:
+            research_smoke[sport] = {"ok": False, "error": str(exc)[:180]}
+    print("[research] Protected RPC eight-sport smoke:", research_smoke)
 
 
 class CandidateInput(BaseModel):
