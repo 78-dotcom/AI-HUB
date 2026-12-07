@@ -50,6 +50,7 @@ from read_only_research_rpc import ResearchDataError, load_research_evidence_bun
 from verified_history_features import (  # noqa: E402
     build_last20_entity_features,
     build_last20_verified_score_features,
+    choose_freshest_verified_history,
 )
 from sports_leader_mcp import (  # noqa: E402
     SportsLeaderMCPError, get_eight_direction_slates, get_game_odds, get_game_summary, get_slate,
@@ -262,20 +263,8 @@ def research_last20_features(
         verified_score_result = build_last20_verified_score_features(
             verified_scores, sport, entity_name, before_utc, n=20
         )
-        # Select the freshest verified window, not simply the largest/stalest
-        # sample. The 2025/26 Bundesliga view must not override newer current-
-        # season evidence from the raw 1+1 history gate.
-        def latest_match_date(features):
-            dates = [str(game.get("date") or "") for game in features.get("last_games", [])]
-            return max(dates) if dates else ""
-
-        score_latest = latest_match_date(verified_score_result)
-        raw_latest = latest_match_date(raw_result)
-        result = (
-            verified_score_result
-            if score_latest and score_latest >= raw_latest
-            else raw_result
-        )
+        # Select the freshest verified window, not simply the largest/stalest sample.
+        result = choose_freshest_verified_history(raw_result, verified_score_result)
         result["raw_history_rows_received"] = len(raw_history)
         result["raw_history_sample_size"] = raw_result["sample_size"]
         result["verified_score_history_rows_received"] = len(verified_scores)
