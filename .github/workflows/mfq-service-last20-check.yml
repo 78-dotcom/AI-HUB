@@ -52,6 +52,9 @@ jobs:
       - name: Test research RPC reader
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_read_only_research_rpc
+      - name: Test server-approved calibration and signed inference gates
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_hybrid_engine
       - name: Test FIVB VIS adapter
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_fivb_vis
@@ -59,4 +62,4 @@ jobs:
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_khl_webcaster
       - name: Compile MFQ service modules and tests
-        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/provenance_contract.py research/match-factor-quantum/source_roles.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/provenance_contract.py research/match-factor-quantum/source_roles.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py research/match-factor-quantum/hybrid_engine.py
