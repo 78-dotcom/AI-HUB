@@ -262,11 +262,18 @@ def research_last20_features(
         verified_score_result = build_last20_verified_score_features(
             verified_scores, sport, entity_name, before_utc, n=20
         )
-        # Prefer the pre-verified 1+1 score view whenever it has usable rows.
-        # It is a verified final-score-only source, not a complete feature pack.
+        # Select the freshest verified window, not simply the largest/stalest
+        # sample. The 2025/26 Bundesliga view must not override newer current-
+        # season evidence from the raw 1+1 history gate.
+        def latest_match_date(features):
+            dates = [str(game.get("date") or "") for game in features.get("last_games", [])]
+            return max(dates) if dates else ""
+
+        score_latest = latest_match_date(verified_score_result)
+        raw_latest = latest_match_date(raw_result)
         result = (
             verified_score_result
-            if verified_score_result["sample_size"] > 0
+            if score_latest and score_latest >= raw_latest
             else raw_result
         )
         result["raw_history_rows_received"] = len(raw_history)
