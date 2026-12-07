@@ -166,7 +166,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ), patch.object(
             client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
         ), patch.object(
-            client, "get_team_roster", return_value={"athletes": [{"name": "Sample Goalie"}]}
+            client, "get_official_nhl_roster", return_value={"samplegoalie"}
         ), patch.object(client.time, "sleep"):
             result = client.get_eight_direction_slates("20261207")
 
@@ -176,11 +176,12 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(len(nhl["away"]["mfq_last10_team_games"]["games"]), 10)
         self.assertEqual(result["enrichment"]["previews_ok"], 1)
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
-        self.assertEqual(result["enrichment"]["rosters_ok"], 2)
+        self.assertEqual(result["enrichment"]["rosters_ok"], 0)
+        self.assertEqual(result["enrichment"]["nhl_official_rosters_ok"], 2)
         self.assertEqual(result["enrichment"]["identity_flags"], 1)
-        self.assertEqual(nhl["home"]["mfq_identity_validation"]["probable_goalie"]["status"], "on_roster")
-        self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found")
-        self.assertIn("GOALIE_NOT_ON_TEAM_ROSTER", nhl["mfq_data_qc_flags"])
+        self.assertEqual(nhl["home"]["mfq_identity_validation"]["probable_goalie"]["status"], "on_official_roster")
+        self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found_on_official_roster")
+        self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
 
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
