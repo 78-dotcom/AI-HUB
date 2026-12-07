@@ -25,7 +25,7 @@ BEGIN
       'sports_api',
       'https://sportapi.ai/api',
       'registration',
-      'unverified',
+      'D_unverified',
       'Disabled candidate only; requires provider terms, commercial-use and upstream-lineage review.',
       'API key required. No verified rights evidence or independent upstream-owner mapping. Do not fetch, ingest, verify or use for predictions.',
       false,
