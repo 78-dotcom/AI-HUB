@@ -134,7 +134,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
 
 
     @patch("read_only_research_rpc._rpc")
-    def test_ignores_third_source_and_normalizes_to_primary_control_pair(self, rpc):
+    def test_rejects_third_source_instead_of_normalizing_to_primary_control_pair(self, rpc):
         row = self.row()
         row["independent_owner_count"] = 3
         row["corroborating_upstream_owner_ids"] = ["374cea6d-db35-42c3-9e93-af7ca5da1b1a", "bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3", "third-owner"]
@@ -142,17 +142,10 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project", "third"]
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Third"]
         rpc.return_value = self.bundle([row])
-        result = load_research_evidence_bundle(
-            "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
-        )
-        verified = result["verified_score_history"][0]
-        self.assertEqual(verified["independent_owner_count"], 2)
-        self.assertEqual(verified["corroborating_source_ids"], [
-            "3e3d66d5-4889-4202-86ed-5f12d73356d9",
-            "beeabad2-f90b-4507-ab6a-53a9ff801f3e",
-        ])
-        self.assertEqual(verified["corroborating_sources"], ["OpenFootball", "OpenLigaDB"])
-        self.assertEqual(verified["corroborating_source_roles"], ["control", "primary"])
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
+            )
 
     @patch("read_only_research_rpc._rpc")
     def test_tennis_pair_without_reviewed_primary_control_roles_is_rejected(self, rpc):
