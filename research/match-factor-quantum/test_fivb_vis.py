@@ -54,8 +54,8 @@ class FIVBVisTests(unittest.TestCase):
         self.assertEqual(result["matches"][0]["score"]["setsA"], 3)
         self.assertEqual(result["matches"][0]["score"]["setsB"], 1)
         self.assertFalse(result["matches"][0]["prediction_eligible"])
-        self.assertIn("FirstDate%22%3D%222026-12-07", captured["body"])
-        self.assertIn("LastDate%22%3D%222026-12-07", captured["body"])
+        self.assertIn("FirstDate%3D%222026-12-07", captured["body"])
+        self.assertIn("LastDate%3D%222026-12-07", captured["body"])
         self.assertEqual(captured["timeout"], 30)
 
     def test_invalid_date_is_rejected(self):
