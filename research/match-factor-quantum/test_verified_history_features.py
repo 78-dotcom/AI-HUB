@@ -157,6 +157,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         access_sql = access_migration.read_text(encoding="utf-8")
         self.assertEqual(access_sql.count("security_invoker = true"), 2)
         self.assertIn("GRANT SELECT ON mfq.verified_score_history TO anon", access_sql)
+        self.assertIn("when 'bayern munich' then 'bayern munchen'", access_sql)
+        self.assertIn("when 'hsv' then 'hamburger sv'", access_sql)
 
     def test_naive_timestamps_fail_closed(self):
         row = self.row(0, "primary", collected_at_utc="2026-11-03T00:00:00")
