@@ -9,9 +9,9 @@ The protected Supabase research RPC is live on Render service `mfq-quantum-lab`.
 | NHL | 241 | 11,236 |
 | NBA | 92 | 9,679 |
 | KHL | 37 | 835 |
-| Football | 1,386 | 7,248 |
+| Football | 1,387 | 7,248 |
 | Tennis | 35 | 10 |
-| American football | 19 | 0 |
+| American football (NFL + NCAA) | 81 | 2,190 |
 | Volleyball | 5,200 | 52 |
 | MLB | 35 | 1,528 |
 
@@ -25,7 +25,7 @@ The required historical-data standard is at least three genuinely independent up
 - **Zero** research fact groups remain at three owners after excluding explicitly provisional owner mappings.
 - The initial 29 football fact groups that appeared to have three owners were all Bundesliga final-score records for Borussia Mönchengladbach. Their third owner was `wikipedia_community`; the owner registry explicitly says its row-level independence review is provisional and it must not enter verified views. They therefore have only two eligible owner groups at present.
 - Football currently has 294 fact groups with two mapped owners, 382 with one owner, and 261 with no mapped owner.
-- Volleyball has 5,200 research observations, but 5,178 come from one UW-Madison-hosted 2019 NCAA women's dataset whose upstream owner is not yet mapped. This is not multi-source corroboration.
+- American football combines source labels `NFL` and `NCAA_FOOTBALL` into one Match-Factor direction; the RPC returns 81 observations and 2,190 history rows for that combined direction. Football also includes the legacy `MAJOR_FOOTBALL` observation label.\n- Volleyball has 5,200 research observations, but 5,178 come from one UW-Madison-hosted 2019 NCAA women's dataset whose upstream owner is not yet mapped. This is not multi-source corroboration.
 - `quality_status='cross_checked'` is not equivalent to the three-independent-owner standard. Several such groups have only one or two distinct owner mappings, or have missing lineage.
 
 ## Source-owner corrections
