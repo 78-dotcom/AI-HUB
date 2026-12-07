@@ -41,16 +41,16 @@ grant select on table mfq.research_observations, mfq.entity_match_history,
 
 drop policy if exists mfq_research_rpc_anon_select on mfq.research_observations;
 create policy mfq_research_rpc_anon_select on mfq.research_observations
-  for select to anon using (mfq.mfq_archive_request_authorized());
+  for select to anon using ((select mfq.mfq_archive_request_authorized()));
 drop policy if exists mfq_research_rpc_anon_select on mfq.entity_match_history;
 create policy mfq_research_rpc_anon_select on mfq.entity_match_history
-  for select to anon using (mfq.mfq_archive_request_authorized());
+  for select to anon using ((select mfq.mfq_archive_request_authorized()));
 drop policy if exists mfq_research_rpc_anon_select on mfq.research_sources;
 create policy mfq_research_rpc_anon_select on mfq.research_sources
-  for select to anon using (mfq.mfq_archive_request_authorized());
+  for select to anon using ((select mfq.mfq_archive_request_authorized()));
 drop policy if exists mfq_research_rpc_anon_select on mfq.source_owner_registry;
 create policy mfq_research_rpc_anon_select on mfq.source_owner_registry
-  for select to anon using (mfq.mfq_archive_request_authorized());
+  for select to anon using ((select mfq.mfq_archive_request_authorized()));
 
 create or replace function public.mfq_read_research_bundle(
   p_sport text,
@@ -159,3 +159,7 @@ $function$;
 
 revoke all on function public.mfq_read_research_bundle(text, timestamptz, integer, integer, text[], text[]) from public, anon, authenticated, service_role;
 grant execute on function public.mfq_read_research_bundle(text, timestamptz, integer, integer, text[], text[]) to anon;
+
+
+create index if not exists entity_match_history_sport_date_capture_idx
+  on mfq.entity_match_history (sport, match_date desc, collected_at_utc desc);
