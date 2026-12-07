@@ -41,6 +41,8 @@ class PrimaryControlContractTests(unittest.TestCase):
         self.assertEqual(result["independent_owner_count"], 2)
         self.assertEqual(result["corroborating_source_ids"], ["source-control", "source-primary"])
         self.assertEqual(result["corroborating_upstream_owner_ids"], ["owner-control", "owner-primary"])
+        self.assertEqual(result["primary_dependency_key"], "primary-feed-origin")
+        self.assertEqual(result["control_dependency_key"], "independent-feed-origin")
         self.assertEqual(result["verification_rule"], "exactly one primary plus one independent control with current rights and passing QC")
 
     def test_same_source_record_cannot_be_primary_and_control(self):
