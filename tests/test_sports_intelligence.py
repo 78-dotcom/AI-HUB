@@ -130,8 +130,8 @@ class SportsIntelligenceTests(unittest.TestCase):
             },
             "evidence_refs": {
                 key: [
-                    {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "url": f"https://primary.example/{key}"},
-                    {"source_id": "22222222-2222-4222-8222-222222222222", "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "url": f"https://control.example/{key}"},
+                    {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": f"https://primary.example/{key}"},
+                    {"source_id": "22222222-2222-4222-8222-222222222222", "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "captured_at_utc": "2027-01-01T17:30:00Z", "url": f"https://control.example/{key}"},
                 ]
                 for key in (
                     "statistics_form", "lineups_injuries", "tactics_opponent",
@@ -142,24 +142,24 @@ class SportsIntelligenceTests(unittest.TestCase):
 
         single_source = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
         single_source["evidence_refs"]["statistics_form"] = [
-            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "url": "https://primary.example/stats"}
+            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://primary.example/stats"}
         ]
         with self.assertRaisesRegex(ValidationError, "exactly one primary"):
             SportsIntelligenceRequest.model_validate({"candidates": [single_source]})
 
         same_owner = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
         same_owner["evidence_refs"]["statistics_form"] = [
-            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "url": "https://primary.example/stats"},
-            {"source_id": "33333333-3333-4333-8333-333333333333", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "url": "https://second-domain.example/check-stats"}
+            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://primary.example/stats"},
+            {"source_id": "33333333-3333-4333-8333-333333333333", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://second-domain.example/check-stats"}
         ]
         with self.assertRaisesRegex(ValidationError, "exactly one primary"):
             SportsIntelligenceRequest.model_validate({"candidates": [same_owner]})
 
         three_sources = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
         three_sources["evidence_refs"]["statistics_form"] = [
-            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "url": "https://primary.example/stats"},
-            {"source_id": "22222222-2222-4222-8222-222222222222", "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "url": "https://control.example/stats"},
-            {"source_id": "33333333-3333-4333-8333-333333333333", "upstream_owner_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "url": "https://extra.example/stats"},
+            {"source_id": "11111111-1111-4111-8111-111111111111", "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://primary.example/stats"},
+            {"source_id": "22222222-2222-4222-8222-222222222222", "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://control.example/stats"},
+            {"source_id": "33333333-3333-4333-8333-333333333333", "upstream_owner_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "captured_at_utc": "2027-01-01T17:30:00Z", "url": "https://extra.example/stats"},
         ]
         with self.assertRaisesRegex(ValidationError, "exactly one primary"):
             SportsIntelligenceRequest.model_validate({"candidates": [three_sources]})
