@@ -230,6 +230,15 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("count(h.lineup_context) in (0,2)", field_gate_sql)
         self.assertIn("count(h.venue_or_surface) = 2", field_gate_sql)
         self.assertIn("split_part(h.score", field_gate_sql)
+        factor_sql = (root / "supabase/migrations/20261207112139_mfq_validate_factor_source_types.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("when ''odds_movement'' then v_allowed_source_types := array[''odds'']", factor_sql)
+        self.assertIn("unsupported six-factor evidence kind", factor_sql)
+
+        edge_function = (root / "supabase/functions/mfq-archive/index.ts").read_text(encoding="utf-8")
+        self.assertIn("payload.evidence_pairs.length !== 6", edge_function)
+        self.assertIn("const requiredKinds = new Set", edge_function)
+        self.assertIn("evidence_kind: evidenceKind", edge_function)
+        self.assertIn("verified_evidence: verifiedEvidence", edge_function)
 
     def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
         root = Path(__file__).resolve().parents[2]
