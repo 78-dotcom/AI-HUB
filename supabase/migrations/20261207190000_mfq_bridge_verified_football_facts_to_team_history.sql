@@ -1,9 +1,10 @@
--- Bridge exact 1+1 event-level football score facts into team-perspective history.
+-- Bridge exact 1+1 event-level football score facts into a research-only team-perspective projection.
 -- The two evidence owners remain OpenFootball (primary) and OpenLigaDB (control).
 -- The team-perspective row is selected only from the OpenFootball member of that pair.
+-- This projection is score-only research evidence, NOT QC-verified model history.
 -- No synthetic OpenLigaDB match ID is created; provider-specific IDs remain source-specific.
 
-create or replace view mfq.verified_score_history as
+create or replace view mfq.research_score_history_1plus1 as
 with
 -- Versioned, sport-scoped allowlist matching research/match-factor-quantum/source_roles.py.
 -- Only this reviewed Primary + Control pair is admissible for this football bridge.
@@ -29,7 +30,7 @@ existing_history as (
         upper(result) as result,
         score,
         jsonb_build_object(
-            'data_scope', 'verified_final_score_only',
+            'data_scope', 'research_only_final_score_only',
             'xg_available', false,
             'shots_available', false,
             'player_metrics_available', false
@@ -218,7 +219,7 @@ bridged_history as (
             'shots_available', false,
             'player_metrics_available', false,
             'event_fact', fact_value,
-            'evidence_rule', 'exactly_one_primary_plus_one_independent_control'
+            'evidence_rule', 'research_only_exactly_one_primary_plus_one_independent_control'
         ) as stats,
         case
             when jsonb_typeof(lineup_context) = 'object' then lineup_context
@@ -256,7 +257,7 @@ do $$
 begin
     if exists (
         select 1
-        from mfq.verified_score_history
+        from mfq.research_score_history_1plus1
         where independent_owner_count <> 2
            or cardinality(corroborating_source_ids) <> 2
            or cardinality(corroborating_upstream_owner_ids) <> 2
@@ -270,7 +271,7 @@ begin
 
     if exists (
         select canonical_event_key, canonical_entity_key
-        from mfq.verified_score_history
+        from mfq.research_score_history_1plus1
         group by canonical_event_key, canonical_entity_key
         having count(*) > 1
     ) then
