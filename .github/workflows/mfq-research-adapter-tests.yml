@@ -32,6 +32,10 @@ jobs:
           missing = sorted(required - names)
           print("sports-leader MCP tools discovered:", len(names))
           print("all tool names:", sorted(names))
+          selected = {"get_probables", "get_lineups", "get_team_game_stats", "get_team_stats", "get_injuries", "get_market_odds", "get_game_preview", "get_player_game_logs"}
+          for tool in list_tools():
+              if tool.get("name") in selected:
+                  print("tool schema:", tool["name"], json.dumps(tool.get("inputSchema", {}), default=str))
           print("required tools:", sorted(required & names))
           catalog = list_sports_and_leagues()
           print("sports and leagues catalog:", json.dumps(catalog, default=str)[:12000])
