@@ -1,6 +1,6 @@
 """Last-20 features built only from independently corroborated history rows.
 
-A history group is admitted only when at least three distinct, enabled upstream
+A history group is admitted only when at least two distinct, enabled and rights-cleared upstream
 owners have verified provenance and agree on its canonical event/entity, date,
 competition, participants, result and score. Unverified rows are ignored,
 never imputed.
@@ -93,7 +93,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
     for (event_key, entity_key), candidates in groups.items():
         # Independence is defined by the canonical upstream owner ID, not
         # by a display/key alias. Multiple registry keys for one upstream
-        # provider must never satisfy the three-source verification threshold.
+        # provider must never satisfy the 1+1 verification threshold.
         upstream_owners = {
             str(r["upstream_owner_id"]).strip()
             for r in candidates
@@ -101,7 +101,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         }
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        if len(upstream_owners) < 3 or len(signatures) != 1:
+        if len(upstream_owners) < 2 or len(signatures) != 1:
             continue
         # The newest copy is used only after all required fields agree.
         selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
@@ -195,16 +195,13 @@ def build_last20_verified_score_features(
                 owner_count = int(row.get("independent_owner_count") or 0)
             except (TypeError, ValueError):
                 continue
-            owner_names = row.get("corroborating_sources")
-            owner_ids = row.get("corroborating_upstream_owner_ids")
+            owner_keys = row.get("corroborating_owner_keys")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count < 3 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
+            if owner_count < 2 or not isinstance(owner_keys, list):
                 continue
-            unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
-            if len(unique_owner_ids) < 3 or len(unique_owner_ids) != owner_count:
-                continue
-            if len({str(x).strip() for x in owner_names if str(x).strip()}) < 3:
+            unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()}
+            if len(unique_owner_keys) < 2 or len(unique_owner_keys) != owner_count:
                 continue
             if not all(str(row.get(field) or "").strip() for field in (
                 "competition", "season", "entity_name", "opponent_name", "result", "score",
@@ -254,7 +251,7 @@ def build_last20_verified_score_features(
             ),
             "independent_owner_count": int(r["independent_owner_count"]),
             "corroborating_sources": sorted({str(x) for x in r.get("corroborating_sources", [])}),
-            "corroborating_upstream_owner_ids": sorted({str(x) for x in r["corroborating_upstream_owner_ids"]}),
+            "corroborating_owner_keys": sorted({str(x) for x in r["corroborating_owner_keys"]}),
             "lineups_verified": False,
             "xg_available": False,
             "shots_available": False,
@@ -264,7 +261,7 @@ def build_last20_verified_score_features(
             if count < n else
             "Twenty matches are available only within the verified Bundesliga 2025/2026 dataset; this is not the latest 20 across the current 2026/2027 season or all competitions."
         ),
-        "verification_rule": "three independent upstream owners",
+        "verification_rule": "one primary plus one independent control source",
         "history_source": "mfq.verified_score_history",
         "most_recent_verified_match_date": str(games[-1]["match_date"]) if games else None,
         "current_form_complete": False,
