@@ -10,6 +10,7 @@ import hmac
 import math
 import os
 import sys
+from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from pathlib import Path
 from typing import Any
@@ -74,6 +75,16 @@ def _archive_connection_smoke_check() -> None:
               "counts:", {key: result.get(key) for key in ("predictions", "odds_snapshots", "settlements")})
     except ArchiveClientError as exc:
         print("[archive] Supabase connection failed:", exc.status_code)
+    try:
+        bundle = load_research_evidence_bundle(
+            "NBA", datetime.now(timezone.utc).isoformat(),
+            page_size=1, max_rows_per_table=1,
+        )
+        print("[research] Supabase read-only RPC: OK; sample counts:",
+              bundle.get("counts", {}), "prediction_eligible:",
+              bundle.get("prediction_eligible"))
+    except ResearchDataError as exc:
+        print("[research] Supabase read-only RPC failed:", str(exc)[:240])
 
 
 class CandidateInput(BaseModel):
