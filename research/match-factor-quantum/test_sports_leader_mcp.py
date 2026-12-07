@@ -131,6 +131,37 @@ class SportsLeaderMCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.get_slate("basketball", "nba", "2026-12-07")
 
+    def test_eight_direction_plan_covers_all_directions_and_flags_provider_gaps(self):
+        catalog = {
+            "leagues": [
+                {"sport": "hockey", "league": "nhl"},
+                {"sport": "basketball", "league": "nba"},
+                {"sport": "football", "league": "nfl"},
+                {"sport": "football", "league": "college-football"},
+                {"sport": "baseball", "league": "mlb"},
+                {"sport": "soccer", "league": "eng.1"},
+                {"sport": "soccer", "league": "esp.1"},
+                {"sport": "soccer", "league": "ger.1"},
+                {"sport": "soccer", "league": "ita.1"},
+                {"sport": "soccer", "league": "fra.1"},
+                {"sport": "soccer", "league": "uefa.champions"},
+                {"sport": "tennis", "league": "atp"},
+                {"sport": "tennis", "league": "wta"},
+            ]
+        }
+        with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
+            client, "get_slate", return_value={"events": []}
+        ):
+            result = client.get_eight_direction_slates("20261207")
+
+        directions = result["sports_directions"]
+        self.assertEqual(len(directions), 8)
+        self.assertEqual(directions["KHL"]["status"], "not_supported_by_provider")
+        self.assertEqual(directions["VOLLEYBALL"]["status"], "not_supported_by_provider")
+        self.assertEqual(len(directions["FOOTBALL"]["leagues"]), 6)
+        self.assertEqual(len(directions["AMERICAN_FOOTBALL"]["leagues"]), 2)
+        self.assertFalse(result["prediction_eligible"])
+
     def test_endpoint_requires_https_mcp_path(self):
         with patch.dict(os.environ, {"SPORTS_LEADER_MCP_URL": "http://example.com"}):
             with self.assertRaises(client.SportsLeaderMCPError):
