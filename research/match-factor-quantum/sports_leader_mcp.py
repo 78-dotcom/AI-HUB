@@ -172,6 +172,32 @@ def get_game_summary(sport: str, league: str, event_id: str) -> Any:
     })
 
 
+def get_game_preview(
+    sport: str,
+    league: str,
+    event_id: str,
+    include: list[str] | None = None,
+) -> Any:
+    return call_tool("get_game_preview", {
+        "sport": sport,
+        "league": league,
+        "eventId": event_id,
+        "include": include or ["injuries", "probables", "lineups", "markets"],
+    })
+
+
+def get_team_game_stats(league: str, team: str, limit: int = 10) -> Any:
+    if league not in {"mlb", "nba", "nfl", "nhl", "cfb", "cbb"}:
+        raise ValueError(f"Team game stats are not supported for {league}.")
+    return call_tool("get_team_game_stats", {
+        "league": league,
+        "team": team,
+        "limit": min(max(int(limit), 1), 10),
+        "sort": "game_date",
+        "order": "desc",
+    })
+
+
 EIGHT_DIRECTION_SLATE_PLAN = {
     "NHL": [("hockey", "nhl")],
     "NBA": [("basketball", "nba")],
@@ -268,6 +294,93 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
                     "prediction_eligible": False,
                 })
 
+    preview_tasks: dict[Any, tuple[dict[str, Any], dict[str, Any], str, str, str]] = {}
+    team_history_tasks: dict[Any, tuple[str, str]] = {}
+    for direction, result in output.items():
+        for league_result in result.get("leagues", []):
+            if league_result.get("status") != "ok":
+                continue
+            raw = league_result.get("data")
+            games = raw.get("games", []) if isinstance(raw, dict) else []
+            league = league_result["league"]
+            sport = league_result["sport"]
+            history_league = {
+                ("NHL", "nhl"): "nhl",
+                ("NBA", "nba"): "nba",
+                ("AMERICAN_FOOTBALL", "nfl"): "nfl",
+                ("AMERICAN_FOOTBALL", "college-football"): "cfb",
+                ("MLB", "mlb"): "mlb",
+            }.get((direction, league))
+            for game in games if isinstance(games, list) else []:
+                if not isinstance(game, dict) or not game.get("eventId"):
+                    continue
+                event_id = str(game["eventId"])
+                preview_tasks[event_id] = (game, league_result, sport, league, event_id)
+                if history_league:
+                    for side in ("home", "away"):
+                        team_obj = game.get(side) or {}
+                        team = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
+                        if team:
+                            team_history_tasks[(history_league, team)] = (history_league, team)
+
+    enrichment: dict[str, Any] = {
+        "previews_requested": len(preview_tasks),
+        "previews_ok": 0,
+        "team_histories_requested": len(team_history_tasks),
+        "team_histories_ok": 0,
+    }
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {
+            pool.submit(
+                get_game_preview, sport, league, event_id,
+                ["injuries", "probables", "lineups", "markets"],
+            ): ("preview", key)
+            for key, (game, league_result, sport, league, event_id) in preview_tasks.items()
+        }
+        futures.update({
+            pool.submit(get_team_game_stats, league, team, 10): ("history", key)
+            for key, (league, team) in team_history_tasks.items()
+        })
+        for future in as_completed(futures):
+            kind, key = futures[future]
+            try:
+                result_data = future.result()
+                if kind == "preview":
+                    game, _, _, _, _ = preview_tasks[key]
+                    game["mfq_provider_preview"] = result_data
+                    game["mfq_preview_prediction_eligible"] = False
+                    enrichment["previews_ok"] += 1
+                else:
+                    league, team = key
+                    team_history = result_data
+                    for _, (game, league_result, _, _, _) in preview_tasks.items():
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
+                            game_league = {
+                                ("NHL", "nhl"): "nhl",
+                                ("NBA", "nba"): "nba",
+                                ("AMERICAN_FOOTBALL", "nfl"): "nfl",
+                                ("AMERICAN_FOOTBALL", "college-football"): "cfb",
+                                ("MLB", "mlb"): "mlb",
+                            }.get((next((d for d, section in output.items() if league_result in section.get("leagues", [])), ""), league_result.get("league")))
+                            if candidate == team and game_league == league:
+                                team_obj["mfq_last10_team_games"] = team_history
+                                team_obj["mfq_last10_prediction_eligible"] = False
+                    enrichment["team_histories_ok"] += 1
+            except (SportsLeaderMCPError, ValueError) as exc:
+                if kind == "preview":
+                    game, _, _, _, _ = preview_tasks[key]
+                    game["mfq_provider_preview_error"] = str(exc)[:240]
+                else:
+                    league, team = key
+                    for _, (game, league_result, _, _, _) in preview_tasks.items():
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
+                            if candidate == team and league_result.get("league"):
+                                team_obj["mfq_last10_error"] = str(exc)[:240]
+
     for direction, result in output.items():
         leagues = result.get("leagues", [])
         if result["status"] == "not_supported_by_provider":
@@ -282,5 +395,6 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
         "provider": "match-factor-sports-data",
         "date": date,
         "sports_directions": output,
+        "enrichment": enrichment,
         "prediction_eligible": False,
     }
