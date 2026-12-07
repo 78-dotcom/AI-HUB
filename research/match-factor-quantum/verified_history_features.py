@@ -18,6 +18,19 @@ AGREEMENT_FIELDS = (
     "sport", "competition", "match_date", "entity_type", "entity_name",
     "opponent_name", "result", "score", "venue_or_surface",
 )
+SPORT_ALIASES = {
+    "FOOTBALL": {"FOOTBALL", "MAJOR_FOOTBALL", "SOCCER"},
+    "AMERICAN_FOOTBALL": {"AMERICAN_FOOTBALL", "AMERICAN_FOOTBALL_NFL_NCAA", "NFL", "NCAA_FOOTBALL"},
+    "MLB": {"MLB", "BASEBALL"},
+}
+
+
+def _normalize_sport_label(value: Any) -> str:
+    label = str(value or "").strip().upper()
+    for canonical, aliases in SPORT_ALIASES.items():
+        if label in aliases:
+            return canonical
+    return label
 
 
 def _utc(value: Any) -> datetime:
@@ -28,7 +41,7 @@ def _utc(value: Any) -> datetime:
 
 
 def _field_signature(row: dict[str, Any]) -> tuple[str, ...]:
-    return tuple(str(row.get(field) or "").strip() for field in AGREEMENT_FIELDS)
+    return tuple(_normalize_sport_label(row.get(field)) if field == "sport" else str(row.get(field) or "").strip() for field in AGREEMENT_FIELDS)
 
 
 def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
@@ -49,11 +62,11 @@ def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
     """Return one row per canonical entity-match group after three-source verification."""
     cutoff = _utc(cutoff_utc)
-    sport_key = sport.strip().upper()
+    sport_key = _normalize_sport_label(sport)
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
     for row in rows:
-        if str(row.get("sport", "")).upper() != sport_key:
+        if _normalize_sport_label(row.get("sport")) != sport_key:
             continue
         if row.get("prediction_eligible") is not False:
             continue
