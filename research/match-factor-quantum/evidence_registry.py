@@ -70,6 +70,7 @@ def validate_registered_evidence(candidate: Any) -> None:
             502,
         )
     actual_by_kind = {}
+    actual_names_by_kind = {}
     for item in verified:
         if not isinstance(item, dict):
             raise ArchiveClientError("Malformed source registry verification result", 502)
@@ -80,6 +81,10 @@ def validate_registered_evidence(candidate: Any) -> None:
         actual_by_kind[kind] = {
             str(source.get("source_id")): str(source.get("upstream_owner_id"))
             for source in sources if isinstance(source, dict)
+        }
+        actual_names_by_kind[kind] = {
+            str(source.get("name", "")).strip()
+            for source in sources if isinstance(source, dict) and str(source.get("name", "")).strip()
         }
     if set(actual_by_kind) != set(REQUIRED_EVIDENCE_KINDS):
         raise ArchiveClientError(
@@ -92,3 +97,8 @@ def validate_registered_evidence(candidate: Any) -> None:
                 f"{evidence_kind} source IDs or upstream-owner IDs do not match the registry",
                 422,
             )
+    if candidate.market_odds and candidate.market_bookmaker not in actual_names_by_kind.get("odds_movement", set()):
+        raise ArchiveClientError(
+            "market_bookmaker must match one of the registered odds-source owners",
+            422,
+        )
