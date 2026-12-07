@@ -258,7 +258,8 @@ BEGIN
 END
 $migration$;
 
--- Keep prediction archival disabled until calibration is independently audited and approved.\n-- Replace the archive RPC's historical 1-source odds and 3-source fact calls.
+-- Keep prediction archival disabled until calibration is independently audited and approved.
+-- Replace the archive RPC's historical 1-source odds and 3-source fact calls.
 -- Odds must persist the same 1+1 pair supplied by the caller.
 DO $migration$
 DECLARE
