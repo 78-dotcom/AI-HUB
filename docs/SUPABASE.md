@@ -1,62 +1,60 @@
-# Supabase free PostgreSQL setup
+# Supabase account storage for AI HUB
 
-AI HUB uses ordinary PostgreSQL through SQLAlchemy/psycopg. Supabase is the initial
-managed PostgreSQL host; the application does not depend on Supabase-specific
-database features, so the same schema can be moved to another PostgreSQL host later.
+The deployed AI HUB web app uses Supabase PostgreSQL through the server-side
+Edge Function `aihub-db`. It does **not** connect to Supabase directly through
+SQLAlchemy and does not use `DATABASE_URL` for current account persistence.
 
-## Create the free project
+## Runtime architecture
 
-1. Sign in at https://supabase.com and create a new project on the Free plan.
-2. Choose a region close to the application server (for the current Render deployment,
-   Frankfurt is a sensible first choice if available).
-3. Save the database password in a password manager. Do not put it in GitHub or chat.
-4. In the Supabase dashboard open **SQL Editor**, create a query, paste the contents
-   of `supabase/migrations/20261104140000_initial_schema.sql`, and run it.
-5. In **Project Settings → Database → Connection string**, select the URI format.
-   Prefer the session pooler or direct connection when supported by the hosting network.
-   If using the transaction pooler, use its pooler connection string and test it with
-   the deployed app. Replace the password placeholder locally.
+1. The Render web service calls `/functions/v1/aihub-db` using the Supabase
+   URL and anon/publishable key plus a private `AI_HUB_DB_BRIDGE_TOKEN`.
+2. The Edge Function requires a valid Supabase JWT and a 64-character bridge
+   token. It hashes the bridge token and checks the active, expiring record in
+   `public.ai_hub_migration_auth`.
+3. Only after authorization does the function execute the narrowly scoped
+   account operations using its server-side database connection.
+4. The browser never receives the bridge token or database credential.
 
-## Configure the application
+## Required Render environment variables
 
-Set these secrets in the web service's environment settings (never commit them):
+Set these on the AI-HUB web service (never commit values):
 
-- `DATABASE_URL`: PostgreSQL connection URI from Supabase. The app accepts
-  `postgresql://` and normalizes it for psycopg 3.
-- `HUB_SIGNUP_CODE`: a long, random invitation code. Keep registration closed
-  until the database is configured and the app is ready for invited testers.
+- `SUPABASE_URL` — project URL.
+- `SUPABASE_ANON_KEY` — anon/publishable key used for the Edge Function request.
+- `AI_HUB_DB_BRIDGE_TOKEN` — private 64-character hexadecimal bridge token.
+- `HUB_SIGNUP_CODE` — invitation code; registration remains disabled without it.
+- `HUB_SESSION_SECRET` — signing key for the private preview session.
 
-The existing account endpoints become available when both values are present. Account-owned
-chat history is saved to PostgreSQL after each successful model response and loaded
-from the server when the user signs in. Restart/redeploy the web service after adding them.
+The Supabase Edge Function also requires its server-side `SUPABASE_DB_URL`
+secret. The database stores only the SHA-256 hash of the bridge token in
+`ai_hub_migration_auth`; do not store the raw token in a database table.
 
-## What the initial schema contains
+## Account tables and operations
 
-- `users` and `account_sessions`: the existing invitation-only account system.
-- `conversations` and `messages`: server-side chat history, integrated with the web chat.
-- `user_preferences`: language and selected-model preferences.
-- `usage_events`: per-request provider/model/token/cost records for future quotas
-  and transparent usage accounting.
+The `aihub-db` function supports account creation and lookup, session
+creation/validation/revocation, conversation and message persistence,
+preferences, usage-event recording, and a transactional rollback self-test.
+The deployed application uses these operations through `accounts.py` and
+`conversations.py`.
 
-The web chat writes conversation and message records for signed-in individual accounts.
-The app also synchronizes language/model preferences and records provider-reported
-input/output token usage. Monetary cost is deliberately reported as unavailable until
-verified provider pricing is configured. Billing/subscriptions are not included until
-product limits and payment rules are defined.
+## Verification
 
-## Free-tier and migration notes
+- `GET /api/auth/status` reports whether the account-storage bridge responds
+  and whether invitation-only registration is enabled.
+- At application startup, the backend runs the bridge CRUD/rollback self-test.
+- Supabase Edge Function logs should show successful requests to
+  `/functions/v1/aihub-db`.
+- Confirm that test account creation, login, chat persistence, preferences and
+  usage records work before enabling additional users.
 
-Free plans have provider-specific quotas, inactivity/pause rules, and backup limits
-that can change. Treat this as development/early-access infrastructure, not the
-only copy of production data. Before public launch, enable a paid plan or move to
-managed PostgreSQL with automated backups and verify a restore.
-
-To migrate later, export PostgreSQL with `pg_dump`, restore into the target
-PostgreSQL service, update only `DATABASE_URL`, and verify row counts and login/chat
-flows. Keep application SQL portable and avoid relying on Supabase-only extensions.
+The Render resource `AI-HUB-DB` is a retired, suspended legacy database and is
+not required for this architecture. The legacy `DATABASE_URL` path in
+`accounts.py` is intentionally disabled. Do not follow old instructions that
+recommend reconnecting that Render PostgreSQL instance.
 
 ## Security
 
-The app connects from its trusted backend using a server-side database credential.
-Never expose the database URI, database password, or provider API keys to browser
-JavaScript or a mobile app. Do not enable unrestricted public database access.
+Keep `AI_HUB_DB_BRIDGE_TOKEN`, `SUPABASE_DB_URL`, and any provider credentials
+in the hosting platform's secret manager. Do not expose them in browser code,
+mobile clients, GitHub, or chat. The Edge Function must remain JWT-protected,
+and the bridge token must remain private.
