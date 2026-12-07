@@ -6,6 +6,14 @@ The read-only database audit and a fresh GitHub Actions run on the deployed `mfq
 
 This report is diagnostic only. It does not promote any source, train a model, produce betting picks, or alter Production.
 
+**Policy supersession note — 2026-12-07:** The current user rule requires three
+genuinely independent upstream owners for every fact admitted to verified
+history, training or backtesting. The `cross-checked` labels and source counts
+in this earlier diagnostic are legacy labels, not proof of three-source
+verification. A current database check found 294 score-fact groups with exactly
+two upstream owners and zero with three; all 588 associated team-perspective
+rows are therefore excluded from verified training/backtest samples.
+
 ## 1. Read-only Supabase snapshot
 
 Project: `qklegntwetagsgdctrlr`.
