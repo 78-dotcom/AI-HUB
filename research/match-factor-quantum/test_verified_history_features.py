@@ -1,0 +1,70 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from verified_history_features import verified_history_rows, build_last20_entity_features
+
+
+class VerifiedHistoryFeatureTests(unittest.TestCase):
+    def row(self, i=0, owner="primary", **changes):
+        base = {
+            "sport": "NHL",
+            "competition": "NHL",
+            "match_date": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).date().isoformat(),
+            "entity_type": "team",
+            "entity_name": "Team A",
+            "opponent_name": f"Opponent {i}",
+            "result": "W" if i % 2 == 0 else "L",
+            "score": "3-2" if i % 2 == 0 else "2-4",
+            "venue_or_surface": "home",
+            "canonical_event_key": f"event-{i}",
+            "canonical_entity_key": f"entity-{i}",
+            "owner_key": owner,
+            "source_id": f"source-{owner}",
+            "source_url": f"https://{owner}.example/game/{i}",
+            "collected_at_utc": (datetime(2026, 11, 2, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
+            "prediction_eligible": False,
+        }
+        base.update(changes)
+        return base
+
+    def test_requires_two_independent_owners_and_exact_agreement(self):
+        rows = [self.row(0, "primary"), self.row(0, "control")]
+        self.assertEqual(len(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z")), 1)
+        self.assertEqual(len(verified_history_rows(rows[:1], "NHL", "2026-12-01T00:00:00Z")), 0)
+        conflict = self.row(0, "control", score="4-2")
+        self.assertEqual(len(verified_history_rows([rows[0], conflict], "NHL", "2026-12-01T00:00:00Z")), 0)
+
+    def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
+        a = self.row(0, "primary")
+        b = self.row(0, "control")
+        b["collected_at_utc"] = "2026-12-02T00:00:00Z"
+        self.assertEqual(len(verified_history_rows([a, b], "NHL", "2026-12-01T00:00:00Z")), 0)
+        b = self.row(0, "control", prediction_eligible=True)
+        self.assertEqual(len(verified_history_rows([a, b], "NHL", "2026-12-01T00:00:00Z")), 0)
+
+    def test_last20_window_and_no_imputation(self):
+        rows = []
+        for i in range(23):
+            rows.extend([self.row(i, "primary"), self.row(i, "control")])
+        result = build_last20_entity_features(rows, "NHL", "Team A", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 20)
+        self.assertEqual(result["last_games"][0]["date"], "2026-11-04")
+        self.assertEqual(result["last_games"][-1]["date"], "2026-11-23")
+        self.assertEqual(result["score_sample_size"], 20)
+        self.assertIsNone(result["data_warning"])
+
+    def test_real_short_history_is_reported(self):
+        rows = [self.row(0, "primary"), self.row(0, "control")]
+        result = build_last20_entity_features(rows, "NHL", "Team A", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 1)
+        self.assertIsNotNone(result["data_warning"])
+        self.assertFalse(result["prediction_eligible"])
+
+    def test_naive_timestamps_fail_closed(self):
+        row = self.row(0, "primary", collected_at_utc="2026-11-03T00:00:00")
+        with self.assertRaises(ValueError):
+            verified_history_rows([row], "NHL", "2026-12-01T00:00:00Z")
+
+
+if __name__ == "__main__":
+    unittest.main()
