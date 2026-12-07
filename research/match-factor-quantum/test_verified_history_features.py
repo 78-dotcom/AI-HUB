@@ -239,6 +239,9 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("const requiredKinds = new Set", edge_function)
         self.assertIn("evidence_kind: evidenceKind", edge_function)
         self.assertIn("verified_evidence: verifiedEvidence", edge_function)
+        policy_migration = (root / "supabase/migrations/20261207113502_mfq_correct_policy_provenance_note.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("user confirmed the exact 1+1 evidence policy", policy_migration)
+        self.assertNotIn("three genuinely independent sources as mandatory", policy_migration)
 
     def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
         root = Path(__file__).resolve().parents[2]
