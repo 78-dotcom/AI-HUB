@@ -228,6 +228,34 @@ def get_team_roster(sport: str, league: str, team_id: str) -> Any:
     })
 
 
+def get_official_nhl_roster(team_abbrev: str) -> set[str]:
+    aliases = {"NJ": "NJD"}
+    team = aliases.get(team_abbrev.upper(), team_abbrev.upper())
+    url = f"https://api-web.nhle.com/v1/roster/{team}/current"
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json", "User-Agent": "MatchFactorResearch/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
+        raise SportsLeaderMCPError(f"Official NHL roster unavailable for {team}.") from exc
+    names: set[str] = set()
+    for group in ("forwards", "defensemen", "goalies"):
+        for player in payload.get(group, []) if isinstance(payload, dict) else []:
+            first = player.get("firstName", {})
+            last = player.get("lastName", {})
+            first_name = first.get("default", "") if isinstance(first, dict) else str(first or "")
+            last_name = last.get("default", "") if isinstance(last, dict) else str(last or "")
+            full_name = " ".join(part for part in (first_name, last_name) if part).strip()
+            if full_name:
+                names.add(_normalize_person_name(full_name))
+    if not names:
+        raise SportsLeaderMCPError(f"Official NHL roster for {team} contained no player names.")
+    return names
+
+
 def get_teams(sport: str, league: str) -> Any:
     return call_tool("get_teams", {"sport": sport, "league": league})
 
@@ -240,9 +268,16 @@ def _normalize_person_name(value: str) -> str:
 def _collect_names(value: Any) -> set[str]:
     names: set[str] = set()
     if isinstance(value, dict):
-        name = value.get("name")
-        if isinstance(name, str) and name.strip():
-            names.add(_normalize_person_name(name))
+        for key in ("name", "fullName", "displayName"):
+            name = value.get(key)
+            if isinstance(name, str) and name.strip():
+                names.add(_normalize_person_name(name))
+        first = value.get("firstName")
+        last = value.get("lastName")
+        first_name = first.get("default", "") if isinstance(first, dict) else str(first or "")
+        last_name = last.get("default", "") if isinstance(last, dict) else str(last or "")
+        if first_name or last_name:
+            names.add(_normalize_person_name(" ".join(part for part in (first_name, last_name) if part)))
         for child in value.values():
             names.update(_collect_names(child))
     elif isinstance(value, list):
