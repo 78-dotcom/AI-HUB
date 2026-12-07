@@ -1,15 +1,44 @@
 import sys
 import unittest
+from unittest.mock import patch
 from pydantic import ValidationError
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 
-from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid
+from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid, _sign_inference_record, _verify_inference_record
 
 
 class HybridEngineTests(unittest.TestCase):
+    TEST_SIGNING_SECRET = "test-only-inference-signing-secret-32-bytes-minimum"
+
+    def signed_request(self, request, secret=None):
+        secret = secret or self.TEST_SIGNING_SECRET
+        for candidate in request.candidates:
+            candidate.inference_record_id = f"test-inference-{candidate.id}"
+            candidate.inference_signature = _sign_inference_record(
+                candidate.model_dump(), secret
+            )
+        return request
+
+    def approved_registry(self, request):
+        approvals = {}
+        for candidate in request.candidates:
+            provenance = candidate.probability_provenance.model_dump()
+            key = (candidate.sport, candidate.market, provenance["model_version"])
+            approvals[key] = provenance
+        return approvals
+
+    def analyze_with_server_approved_calibrations(self, request, approvals=None, enabled=True):
+        request = self.signed_request(request)
+        if approvals is None:
+            approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", enabled), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            return analyze_hybrid(request)
+
     def make_request(self):
         sports = ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"]
         candidates = []
@@ -75,7 +104,7 @@ class HybridEngineTests(unittest.TestCase):
         )
 
     def test_all_five_sports_flow_through_one_hybrid_portfolio(self):
-        result = analyze_hybrid(self.make_request())
+        result = self.analyze_with_server_approved_calibrations(self.make_request())
         self.assertEqual(result["status"], "ANALYZED")
         self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"})
         self.assertTrue(all(result["coverage"][sport]["submitted"] == 1 for sport in result["coverage"]))
@@ -93,7 +122,7 @@ class HybridEngineTests(unittest.TestCase):
         rows = [item.model_dump() for item in request.candidates]
         for row in rows:
             row["odds"] = 1.1
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
             candidates=rows, max_picks=2,
         ))
         self.assertEqual(result["status"], "NO_BET")
@@ -108,7 +137,7 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 0.01 if index == 0 else 0.5
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
             candidates=rows, max_picks=3, risk_aversion=1.0,
             reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
         ))
@@ -128,7 +157,7 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 1.0
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
             candidates=rows, max_picks=3, risk_aversion=1.0,
             reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
         ))
@@ -185,6 +214,110 @@ class HybridEngineTests(unittest.TestCase):
         rows[0]["probability_provenance"]["calibration_sample_size"] = 99
         with self.assertRaises(ValidationError):
             HybridAnalyzeRequest(candidates=rows, max_picks=1)
+
+    def test_client_declared_metadata_without_server_approval_forces_no_bet(self):
+        request = self.make_request()
+        result = self.analyze_with_server_approved_calibrations(
+            request, approvals={}, enabled=True
+        )
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(row["probability_gate"] == "INCOMPLETE" for row in result["candidates"]))
+        self.assertTrue(all("No server-approved" in row["probability_gate_reason"] for row in result["candidates"]))
+
+    def test_disabled_server_switch_forces_no_bet_even_with_matching_registry(self):
+        request = self.make_request()
+        result = self.analyze_with_server_approved_calibrations(
+            request, enabled=False
+        )
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all("switch is disabled" in row["probability_gate_reason"] for row in result["candidates"]))
+
+    def test_mismatched_server_approved_artifact_metadata_forces_no_bet(self):
+        request = self.make_request()
+        approvals = self.approved_registry(request)
+        for approval in approvals.values():
+            approval["calibration_artifact_sha256"] = "b" * 64
+        result = self.analyze_with_server_approved_calibrations(
+            request, approvals=approvals, enabled=True
+        )
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+
+    def test_validation_market_must_match_candidate_market(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        for row in rows:
+            row["probability_provenance"]["validation_market"] = "totals"
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
+            candidates=rows, max_picks=3, reads=4, sweeps=20,
+            qaoa_grid_size=4, qaoa_shots=128, seed=17,
+        ))
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(
+            "validation market does not match" in row["probability_gate_reason"]
+            for row in result["candidates"]
+        ))
+
+    def test_missing_server_signed_inference_forces_no_bet(self):
+        request = self.make_request()
+        approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all("Missing server-signed inference" in row["probability_gate_reason"] for row in result["candidates"]))
+
+    def test_tampering_with_probability_after_signing_forces_no_bet(self):
+        request = self.signed_request(self.make_request())
+        approvals = self.approved_registry(request)
+        for candidate in request.candidates:
+            candidate.classical_probability = 0.99
+        tampered_row = request.candidates[0].model_dump()
+        self.assertEqual(tampered_row["classical_probability"], 0.99)
+        with patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            verified, verify_reason = _verify_inference_record(tampered_row)
+        self.assertFalse(verified, verify_reason)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertIn("signature does not match", result["candidates"][0]["probability_gate_reason"])
+
+    def test_tampering_with_evidence_after_signing_forces_no_bet(self):
+        request = self.signed_request(self.make_request())
+        approvals = self.approved_registry(request)
+        for candidate in request.candidates:
+            candidate.evidence_refs["lineups_injuries"] = "fabricated-source"
+        tampered_row = request.candidates[0].model_dump()
+        self.assertEqual(tampered_row["evidence_refs"]["lineups_injuries"], "fabricated-source")
+        with patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            verified, verify_reason = _verify_inference_record(tampered_row)
+        self.assertFalse(verified, verify_reason)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertIn("signature does not match", result["candidates"][0]["probability_gate_reason"])
+
+    def test_missing_server_signing_secret_forces_no_bet(self):
+        request = self.signed_request(self.make_request())
+        approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", ""):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all("signing secret is not configured" in row["probability_gate_reason"] for row in result["candidates"]))
 
 
 if __name__ == "__main__":

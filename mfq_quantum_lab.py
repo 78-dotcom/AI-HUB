@@ -38,7 +38,13 @@ from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
 from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
 from sportapi_adapter import create_sportapi_router  # noqa: E402
-from hybrid_engine import create_hybrid_router  # noqa: E402
+from hybrid_engine import (  # noqa: E402
+    APPROVED_CALIBRATIONS,
+    CALIBRATION_DEPLOYMENT_ENABLED,
+    INFERENCE_SIGNING_SECRET,
+    SPORTS as PROBABILITY_MODEL_CODE_SPORTS,
+    create_hybrid_router,
+)
 from classical_engine import create_classical_router  # noqa: E402
 from probability_engine import create_probability_router  # noqa: E402
 from sports_intelligence import create_sports_intelligence_router  # noqa: E402
@@ -264,7 +270,7 @@ def research_last20_features(
     before_utc: str,
     x_mfq_research_access: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Build a strict last-20 window from three-source corroborated history only."""
+    """Build a strict last-20 window from exact 1+1 corroborated history only."""
     expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
     if not expected or not x_mfq_research_access or not hmac.compare_digest(
         expected, x_mfq_research_access
@@ -425,8 +431,19 @@ def status() -> dict[str, Any]:
         "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
         "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
         "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
-        "hybrid_engine": "six-factor evidence gate + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
+        "hybrid_engine": "six-factor evidence gate + server-approved calibration registry and deployment switch + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
         "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "probability_model_code_sports": list(PROBABILITY_MODEL_CODE_SPORTS),
+        "prediction_eligible_sports": sorted({
+            sport for sport, _market, _model_version in APPROVED_CALIBRATIONS
+        }) if CALIBRATION_DEPLOYMENT_ENABLED and len(INFERENCE_SIGNING_SECRET) >= 32 else [],
+        "research_only_sports": ["AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "calibration_gate": {
+            "server_deployment_switch_enabled": CALIBRATION_DEPLOYMENT_ENABLED,
+            "server_approved_artifact_count": len(APPROVED_CALIBRATIONS),
+            "server_inference_signing_configured": len(INFERENCE_SIGNING_SECRET) >= 32,
+            "client_supplied_metadata_alone_is_sufficient": False,
+        },
         "limits": {
             "max_candidates": 30,
             "exact_solver_candidates": 18,

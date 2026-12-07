@@ -7,6 +7,10 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import hashlib
+import hmac
+import json
+import os
 from threading import BoundedSemaphore
 from typing import Any
 
@@ -23,6 +27,114 @@ from quantum_optimizer import (
 )
 
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+
+# Calibration approval is a server-side release control, never client supplied.
+# Empty by default: no declared metadata can make a candidate eligible until a
+# reviewed artifact is added here and the deployment switch is explicitly enabled.
+CALIBRATION_DEPLOYMENT_ENABLED = os.getenv(
+    "MFQ_CALIBRATION_DEPLOYMENT_ENABLED", "false"
+).strip().lower() in {"1", "true", "yes"}
+APPROVED_CALIBRATIONS: dict[tuple[str, str, str], dict[str, Any]] = {}
+INFERENCE_SIGNING_SECRET = os.getenv("MFQ_INFERENCE_SIGNING_SECRET", "").strip()
+
+_CALIBRATION_MATCH_FIELDS = (
+    "source",
+    "model_version",
+    "calibration_method",
+    "calibration_sample_size",
+    "validation_market",
+    "calibration_artifact_sha256",
+    "validation_brier_score",
+    "validation_log_loss",
+    "validation_window_start_utc",
+    "validation_window_end_utc",
+    "calibrated_at_utc",
+)
+
+
+def _inference_payload_value(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return value
+
+
+def _canonical_inference_payload(row: dict[str, Any]) -> bytes:
+    provenance = row.get("probability_provenance") or {}
+    payload = {
+        "schema_version": "mfq-inference-v1",
+        "candidate_id": row.get("id"),
+        "inference_record_id": row.get("inference_record_id"),
+        "sport": row.get("sport"),
+        "event_id": row.get("event_id"),
+        "event_start_utc": _inference_payload_value(row.get("event_start_utc")),
+        "captured_at_utc": _inference_payload_value(row.get("captured_at_utc")),
+        "market": row.get("market"),
+        "selection": row.get("selection"),
+        "odds": float(row.get("odds")),
+        "classical_probability": float(row.get("classical_probability")),
+        "probability_uncertainty": float(row.get("probability_uncertainty") or 0.0),
+        "variance": float(row.get("variance")),
+        "correlations": row.get("correlations") or {},
+        "factors": row.get("factors") or {},
+        "upset_scenario": row.get("upset_scenario") or {},
+        "evidence_refs": row.get("evidence_refs") or {},
+        "probability_provenance": {
+            field: _inference_payload_value(provenance.get(field))
+            for field in _CALIBRATION_MATCH_FIELDS
+        },
+    }
+    return json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    ).encode("utf-8")
+
+
+def _sign_inference_record(row: dict[str, Any], secret: str) -> str:
+    """Trusted server-side inference helper; never expose as a public signing endpoint."""
+    if len(secret) < 32:
+        raise ValueError("inference signing secret must contain at least 32 characters")
+    return hmac.new(
+        secret.encode("utf-8"), _canonical_inference_payload(row), hashlib.sha256
+    ).hexdigest()
+
+
+def _verify_inference_record(row: dict[str, Any]) -> tuple[bool, str]:
+    secret = INFERENCE_SIGNING_SECRET
+    signature = str(row.get("inference_signature") or "")
+    record_id = str(row.get("inference_record_id") or "")
+    if not record_id or not signature:
+        return False, "Missing server-signed inference record ID or signature."
+    if len(secret) < 32:
+        return False, "Server inference signing secret is not configured."
+    try:
+        expected = _sign_inference_record(row, secret)
+    except (TypeError, ValueError, OverflowError):
+        return False, "Inference payload cannot be canonicalized."
+    if not hmac.compare_digest(expected, signature.lower()):
+        return False, "Inference signature does not match the submitted probability snapshot."
+    return True, "Probability snapshot is bound to a valid server-signed inference record."
+
+
+def _calibration_approval(row: dict[str, Any]) -> tuple[bool, str]:
+    provenance = row.get("probability_provenance")
+    if not provenance:
+        return False, "Missing calibration artifact metadata."
+    if not CALIBRATION_DEPLOYMENT_ENABLED:
+        return False, "Server calibration deployment switch is disabled."
+    sport = str(row.get("sport") or "").upper()
+    market = str(row.get("market") or "").strip().lower()
+    model_version = str(provenance.get("model_version") or "").strip()
+    approval = APPROVED_CALIBRATIONS.get((sport, market, model_version))
+    if approval is None:
+        return False, "No server-approved calibration artifact exists for this sport/market/model."
+    if provenance.get("validation_market") != market:
+        return False, "Calibration validation market does not match the candidate market."
+    for field in _CALIBRATION_MATCH_FIELDS:
+        if provenance.get(field) != approval.get(field):
+            return False, f"Calibration metadata field {field} does not match the server-approved artifact."
+    inference_ok, inference_reason = _verify_inference_record(row)
+    if not inference_ok:
+        return False, inference_reason
+    return True, "Matches the server-approved calibration artifact and server-signed inference record."
 
 
 class ProbabilityProvenance(BaseModel):
@@ -68,6 +180,8 @@ class HybridCandidate(BaseModel):
     classical_probability: float = Field(gt=0.001, lt=0.999)
     probability_uncertainty: float = Field(default=0.0, ge=0, lt=0.5)
     probability_provenance: ProbabilityProvenance | None = None
+    inference_record_id: str | None = Field(default=None, min_length=1, max_length=128)
+    inference_signature: str | None = Field(default=None, pattern=r"^[a-fA-F0-9]{64}$")
     variance: float = Field(gt=0, le=10)
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
@@ -122,16 +236,13 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 evidence_refs=row.get("evidence_refs") or {},
             ))
         classical_ready = bool(classical and classical["evidence_complete"])
-        probability_ready = row.get("probability_provenance") is not None
+        probability_ready, probability_reason = _calibration_approval(row)
         evaluated.append({
             **row,
             "classical_assessment": classical,
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
             "probability_gate": "READY" if probability_ready else "INCOMPLETE",
-            "probability_gate_reason": (
-                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
-                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
-            ),
+            "probability_gate_reason": probability_reason,
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
@@ -281,6 +392,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 "odds": row["odds"],
                 "classical_probability": row["classical_probability"],
                 "probability_provenance": row["probability_provenance"],
+                "inference_record_id": row["inference_record_id"],
                 "fair_odds": row["fair_odds"],
                 "classical_ev": row["classical_ev"],
                 "conservative_ev": row["conservative_ev"],
@@ -305,9 +417,9 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "trials": cardinality_trials,
             "chosen_cardinality": selected_count,
         },
-        "classical_probability_source": "operator-supplied probability with declared calibration artifact metadata; independent artifact verification is not performed by this service; unchanged by QAOA",
+        "classical_probability_source": "server-approved calibration artifact plus server-signed inference snapshot; probabilities are unchanged by QAOA",
         "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
-        "classical_value_gate": "complete six-factor evidence AND declared calibration artifact metadata/metrics AND positive conservative EV required; independent artifact audit remains a release gate",
+        "classical_value_gate": "complete six-factor evidence AND exact server-approved calibration registry match AND valid server-signed inference snapshot AND deployment switch enabled AND positive conservative EV required",
         "portfolio": selected_rows,
         "solver_comparison": {
             "exact_classical": exact,
