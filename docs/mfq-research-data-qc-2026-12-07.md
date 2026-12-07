@@ -68,6 +68,7 @@ The raw entity-history table contains rows for several other directions, but tho
 - `20261207110916_mfq_tighten_exact_pair_field_agreement` — rejects one-null/one-populated optional values and enforces team score/result consistency.
 - `20261207112139_mfq_validate_factor_source_types` — validates each six-factor evidence pair against its factor-specific source types.
 - `20261207112308_mfq_allow_independent_community_controls` — permits registered, rights-cleared community sources as factual controls; odds movement remains restricted to odds sources.
+- `20261207113502_mfq_correct_policy_provenance_note` — removes stale contradictory provenance text and records the user-confirmed exact 1+1 policy.
 
 The earlier `20261207101556` migration temporarily restored the rejected three-owner rule. It remains in migration history as an applied historical migration and is superseded by the forward migrations above. Applied migrations are not edited in place.
 
