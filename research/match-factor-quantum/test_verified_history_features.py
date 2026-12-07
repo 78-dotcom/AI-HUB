@@ -68,6 +68,16 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
             [],
         )
 
+    def test_owner_aliases_for_same_upstream_provider_do_not_count_as_independent(self):
+        primary = self.row(0, "primary", upstream_owner_id="same-upstream-provider")
+        alias = self.row(0, "control", upstream_owner_id="same-upstream-provider")
+        self.assertEqual(
+            verified_history_rows(
+                [primary, alias], "NHL", "2026-12-01T00:00:00Z"
+            ),
+            [],
+        )
+
     def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
         a = self.row(0, "primary")
         b = self.row(0, "control")
