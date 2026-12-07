@@ -278,7 +278,8 @@ class HybridEngineTests(unittest.TestCase):
         request.candidates[0].classical_probability = 0.99
         tampered_row = request.candidates[0].model_dump()
         self.assertEqual(tampered_row["classical_probability"], 0.99)
-        verified, verify_reason = _verify_inference_record(tampered_row)
+        with patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            verified, verify_reason = _verify_inference_record(tampered_row)
         self.assertFalse(verified, verify_reason)
         with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
             "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
