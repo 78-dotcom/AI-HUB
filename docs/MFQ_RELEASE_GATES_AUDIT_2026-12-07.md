@@ -208,17 +208,17 @@ The 294 fact-level rows do not constitute verified team/player match history and
 
 ### PR #86 — exact pair semantics
 
-The RPC reader now requires exactly two unique source IDs, two unique upstream-owner IDs, two owner-registry keys and two source names, plus exactly one reviewed Primary and one reviewed Control. It rejects a third source rather than normalizing it away. The versioned source-role registry currently contains only the reviewed FOOTBALL pair; other sports intentionally fail closed until their own pair is reviewed. Service/last-20 and quantum simulator CI both pass at head `bdde23097bd7ff1f346188045b9187254e1954be` (see branch head before merge; verify current SHA at review time).
+The RPC reader now requires exactly two unique source IDs, two unique upstream-owner IDs, two owner-registry keys and two source names, plus exactly one reviewed Primary and one reviewed Control. It rejects a third source rather than normalizing it away. The versioned source-role registry currently contains only the reviewed FOOTBALL pair; other sports intentionally fail closed until their own pair is reviewed. Service/last-20 and quantum simulator CI both pass at head `53ae2fbbfc2af4a9d093bbad73540827b51eabc3` (see branch head before merge; verify current SHA at review time).
 
 ### PR #87 — role + QC enforcement at the application boundary
 
-The reader now cross-checks the exact source-role registry against the returned primary/control fields and validates current rights, distinct dependency keys, QC audit identity/policy, non-expired passing status, sample reconciliation, discrepancy threshold and zero unresolved material discrepancies. The feature builder also rejects rows without that contract. Integrated tests cover missing/expired QC and role mismatch. Service/last-20 and quantum simulator CI both pass at head `70656a68b9594ac9b1bf8f6454e2fa32e2f422f5`.
+The reader now cross-checks the exact source-role registry against the returned primary/control fields and validates current rights, distinct dependency keys, QC audit identity/policy, non-expired passing status, sample reconciliation, discrepancy threshold and zero unresolved material discrepancies. The feature builder also rejects rows without that contract. Integrated tests cover missing/expired QC and role mismatch. Service/last-20 and quantum simulator CI both pass at head `5b55f7af59bd33cadc04702a58170525f403e51e`.
 
 The live Supabase views/RPC still do not emit the required Primary/Control + dependency + QC fields. This is intentionally a fail-closed mismatch: current live verified history is empty, so no production rows become model-eligible. Do not weaken the Python contract to accept the legacy view.
 
 ### PR #88 — score-only research bridge separated from model-verified history
 
-The proposed football bridge now creates `mfq.research_score_history_1plus1`, not `mfq.verified_score_history`. It therefore cannot promote score-only rows without QC into the model-verified history path. The isolated PostgreSQL 16 fixture includes a sentinel verified-history object and asserts it remains empty; negative cases reject duplicate Primary observations, an unregistered purported Control and a missing Control. SQL migration test and quantum simulator CI pass at head `52dcc70741d24005ff25eb686d9b0d56c4e8f7f9`.
+The proposed football bridge now creates `mfq.research_score_history_1plus1`, not `mfq.verified_score_history`. It therefore cannot promote score-only rows without QC into the model-verified history path. The isolated PostgreSQL 16 fixture includes a sentinel verified-history object and asserts it remains empty; negative cases reject duplicate Primary observations, an unregistered purported Control and a missing Control. SQL migration test and quantum simulator CI pass at head `5f3d8994c49b3079d0c83b05b2e43ed271017a6c`.
 
 ### Remaining blockers
 
