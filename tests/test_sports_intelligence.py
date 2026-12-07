@@ -191,7 +191,14 @@ class SportsIntelligenceTests(unittest.TestCase):
         self.assertEqual(len(validated.candidates), 1)
         self.assertEqual(len(validated.candidates[0].evidence_refs["statistics_form"]), 2)
 
-        candidate_model = validated.candidates[0]
+        candidate_model = SportsIntelligenceRequest.model_validate({
+            "candidates": [{
+                **candidate,
+                "market_odds": {"home": 1.8, "away": 2.2},
+                "market_bookmaker": "Pinnacle",
+                "market_source": "https://primary.example/odds",
+            }]
+        }).candidates[0]
         verified_evidence = [
             {
                 "evidence_kind": kind,
@@ -199,6 +206,7 @@ class SportsIntelligenceTests(unittest.TestCase):
                     {
                         "source_id": str(reference.source_id),
                         "upstream_owner_id": str(reference.upstream_owner_id),
+                        "name": "Pinnacle" if str(reference.source_id) == "11111111-1111-4111-8111-111111111111" else "ControlBook",
                     }
                     for reference in references
                 ],
@@ -226,6 +234,14 @@ class SportsIntelligenceTests(unittest.TestCase):
             return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": mismatched},
         ):
             with self.assertRaises(ArchiveClientError):
+                validate_registered_evidence(candidate_model)
+
+        candidate_model.market_bookmaker = "UnregisteredBook"
+        with patch("evidence_registry.archive_configured", return_value=True), patch(
+            "evidence_registry.archive_call",
+            return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": verified_evidence},
+        ):
+            with self.assertRaisesRegex(ArchiveClientError, "market_bookmaker"):
                 validate_registered_evidence(candidate_model)
 
 if __name__ == "__main__":
