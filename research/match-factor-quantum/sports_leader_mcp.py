@@ -12,6 +12,7 @@ import urllib.request
 from typing import Any
 
 from fivb_vis import FIVBVisError, fetch_fivb_matches
+from khl_webcaster import KHLWebcasterError, fetch_khl_matches
 
 DEFAULT_MCP_URL = "https://match-factor-sports-data.onrender.com/mcp"
 PROTOCOL_VERSION = "2026-07-28"
@@ -990,6 +991,38 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             game["mfq_league_membership_error"] = str(exc)[:240]
 
     try:
+        khl_result = fetch_khl_matches(date)
+        khl_matches = khl_result["matches"]
+        output["KHL"] = {
+            "status": "ok" if khl_matches else "no_games_in_scope",
+            "source": khl_result["source"],
+            "source_url": khl_result["source_url"],
+            "scope_note": khl_result["scope"],
+            "season": khl_result["season"],
+            "stage_id": khl_result["stage_id"],
+            "tournament_id": khl_result["tournament_id"],
+            "leagues": [{
+                "sport": "hockey",
+                "league": "KHL",
+                "status": "ok" if khl_matches else "no_games",
+                "data": {"gameCount": len(khl_matches), "games": khl_matches},
+            }],
+        }
+        enrichment["khl_webcaster_status"] = output["KHL"]["status"]
+        enrichment["khl_webcaster_matches"] = len(khl_matches)
+    except KHLWebcasterError as exc:
+        output["KHL"] = {
+            "status": "source_unavailable",
+            "source": "KHL Webcaster official",
+            "source_url": "https://khl.api.webcaster.pro/api/khl_mobile/events_v2.json",
+            "scope_note": "KHL regular-season Webcaster schedule; internal research only",
+            "error": str(exc)[:240],
+            "leagues": [],
+        }
+        enrichment["khl_webcaster_status"] = "source_unavailable"
+        enrichment["khl_webcaster_matches"] = 0
+
+    try:
         fivb_result = fetch_fivb_matches(date)
         fivb_matches = fivb_result["matches"]
         output["VOLLEYBALL"] = {
@@ -1020,7 +1053,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
 
     for direction, result in output.items():
         leagues = result.get("leagues", [])
-        if result.get("source") == "FIVB VIS official":
+        if result.get("source") in {"FIVB VIS official", "KHL Webcaster official"}:
             continue
         if result["status"] == "not_supported_by_provider":
             continue
