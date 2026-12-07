@@ -59,6 +59,7 @@
 - Live-схема не содержит таблиц primary/control assignments, scope-level source-rights reviews, source-QC audits или QC quarantine.
 - В live `research_sources` отсутствует поле `source_role`.
 - Текущий `verified_entity_match_history_1plus1` проверяет два разных upstream owner ID и совпадение полей, но не проверяет назначение ролей primary/control и QC audit.
+- Конкретный пример зависимости: источник Wikipedia для сезона Borussia Mönchengladbach отключён и не rights-cleared; его `verification_basis` прямо указывает, что таблица матчей построчно ссылается на Kicker. Его нельзя считать независимым control для Kicker только из-за отдельного owner ID. Live-схема и draft primary/control assignment framework не имеют полноценного структурированного dependency-group/derivation gate, который автоматически выявляет такую перепечатку.
 - 294 `verified_research_facts` не образуют verified last-20 history: `verified_score_history` остаётся пустым.
 - Текущий `mfq_read_research_bundle` читает legacy views. Нельзя считать, что наличие новой view или SQL-функции автоматически подключает её к Python adapter.
 
