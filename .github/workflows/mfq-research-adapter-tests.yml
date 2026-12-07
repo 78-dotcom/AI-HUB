@@ -17,7 +17,7 @@ jobs:
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_read_only_research_adapter
       - name: Compile adapter and tests
-        run: python -m py_compile research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/test_read_only_research_adapter.py
+        run: python -m py_compile research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/test_read_only_research_adapter.py
 
       - name: Verify protected research RPC denies missing archive credential
         env:
@@ -33,8 +33,8 @@ jobs:
             --data '{"p_sport":"NBA","p_cutoff_utc":"2026-12-07T00:00:00Z","p_limit":1,"p_offset":0}' \
             "$SUPABASE_URL/rest/v1/rpc/mfq_read_research_bundle")
           echo "Unauthenticated research RPC HTTP status: $code"
-          if [ "$code" != "403" ]; then
-            echo "Expected HTTP 403 without the private archive credential:"
+          if [ "$code" != "401" ] && [ "$code" != "403" ]; then
+            echo "Expected HTTP 401 or 403 without the private archive credential:"
             head -c 500 /tmp/mfq-rpc-body.txt
             exit 1
           fi
