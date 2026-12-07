@@ -75,8 +75,8 @@ SELECT
   max(o.observed_at_utc) AS latest_observed_at_utc,
   min(o.canonical_event_key) AS canonical_event_key,
   min(o.canonical_fact_key) AS canonical_fact_key,
-  array_agg(DISTINCT s.upstream_owner_id::text ORDER BY s.upstream_owner_id::text)
-    AS corroborating_upstream_owner_ids
+  array_agg(DISTINCT own.owner_key ORDER BY own.owner_key)
+    AS corroborating_owner_keys
 FROM mfq.research_observations o
 JOIN mfq.research_sources s ON s.source_id = o.source_id
 JOIN mfq.source_owner_registry own ON own.upstream_owner_id = s.upstream_owner_id
@@ -133,7 +133,7 @@ SELECT
   f.latest_observed_at_utc AS latest_collected_at_utc,
   h.canonical_event_key,
   h.canonical_entity_key,
-  f.corroborating_upstream_owner_ids
+  f.corroborating_owner_keys
 FROM mfq.entity_match_history h
 JOIN mfq.research_sources source
   ON source.source_id = h.source_id
@@ -142,6 +142,10 @@ JOIN mfq.research_sources source
  AND source.rights_cleared IS TRUE
  AND source.rights_reviewed_at_utc IS NOT NULL
  AND NULLIF(btrim(source.rights_notes), '') IS NOT NULL
+JOIN mfq.source_owner_registry source_owner
+  ON source_owner.upstream_owner_id = source.upstream_owner_id
+ AND NULLIF(btrim(source_owner.owner_key), '') IS NOT NULL
+ AND NULLIF(btrim(source_owner.verification_basis), '') IS NOT NULL
 JOIN mfq.verified_research_facts f
   ON f.canonical_event_key = h.canonical_event_key
  AND f.sport = 'FOOTBALL'
@@ -152,7 +156,7 @@ WHERE h.sport = 'FOOTBALL'
   AND h.entity_type = 'team'
   AND h.canonical_event_key IS NOT NULL
   AND h.canonical_entity_key IS NOT NULL
-  AND source.upstream_owner_id::text = ANY(f.corroborating_upstream_owner_ids)
+  AND source_owner.owner_key = ANY(f.corroborating_owner_keys)
   AND h.score ~ '^[0-9]+-[0-9]+$'
   AND (
     h.score = (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
