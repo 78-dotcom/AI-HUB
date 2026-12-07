@@ -16,7 +16,7 @@ For every fact admitted to a verified historical view, model-training sample, ba
 - If the control source is missing, dependent, or disagrees, retain the primary record only in raw research with status `single_source` / `unverified`; exclude it from verified views, model training and backtests until reconciled.
 - Preserve source ID, upstream owner/family, URL, licence/rights review, capture timestamp, event timestamp and field-level lineage.
 
-One source may therefore be stored for research, but it is never treated as verified. Rights, freshness, canonical identity, exact agreement and point-in-time cutoffs remain mandatory.
+One source may therefore be stored for research, but it is never treated as verified. Rights, freshness, canonical identity, exact agreement and point-in-time cutoffs remain mandatory. Per-sport source lists are candidate pools only: choose one primary and one independent control for each fact; do not fetch or require every listed candidate.
 
 ## Fixed eight-direction source stack
 
