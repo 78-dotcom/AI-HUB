@@ -144,7 +144,7 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 1.0
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_verified_test_fixtures(HybridAnalyzeRequest(
             candidates=rows, max_picks=3, risk_aversion=1.0,
             reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
         ))
