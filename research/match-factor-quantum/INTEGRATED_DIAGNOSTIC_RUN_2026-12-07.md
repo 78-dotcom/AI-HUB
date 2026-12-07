@@ -13,7 +13,7 @@ The earlier three-owner gate was incorrect and has been superseded. The
 source-count requirement, but they do not by themselves prove team-perspective
 scores for both participating teams. The old score view's 236/588 mismatch
 finding remains a data-quality warning: verified team-score history must be
-built only from two independent entity-history records that agree on the
+built only from three independent entity-history records that agree on the
 canonical entity, result and team-perspective score. Do not infer home/away
 orientation from sorted canonical keys or event-level home/away score facts.
 Until such entity-level pairs exist, the verified team-score view must remain
