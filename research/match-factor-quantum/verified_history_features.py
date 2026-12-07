@@ -1,6 +1,6 @@
-"""Last-20 features built only from independently corroborated history rows.
+"""Last-20 features built only from three-source, rights-cleared history rows.
 
-A history group is admitted only when at least two distinct, enabled upstream
+A history group is admitted only when at least three distinct, enabled and rights-cleared upstream
 owners have verified provenance and agree on its canonical event/entity, date,
 competition, participants, result and score. Unverified rows are ignored,
 never imputed.
@@ -12,6 +12,7 @@ import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 AGREEMENT_FIELDS = (
     "sport", "competition", "match_date", "entity_type", "entity_name",
@@ -30,8 +31,23 @@ def _field_signature(row: dict[str, Any]) -> tuple[str, ...]:
     return tuple(str(row.get(field) or "").strip() for field in AGREEMENT_FIELDS)
 
 
+def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
+    source_url = str(row.get("source_url") or "").strip()
+    base_url = str(row.get("base_url") or "").strip()
+    try:
+        source = urlparse(source_url)
+        base = urlparse(base_url)
+    except ValueError:
+        return False
+    if source.scheme != "https" or not source.hostname or base.scheme not in {"https", "http"} or not base.hostname:
+        return False
+    source_host = source.hostname.lower().removeprefix("www.")
+    base_host = base.hostname.lower().removeprefix("www.")
+    return source_host == base_host or source_host.endswith("." + base_host) or (base_host == "github.com" and source_host == "raw.githubusercontent.com")
+
+
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
-    """Return one row per canonical entity-match group after 1+1 verification."""
+    """Return one row per canonical entity-match group after three-source verification."""
     cutoff = _utc(cutoff_utc)
     sport_key = sport.strip().upper()
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -48,12 +64,17 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         verification_basis = str(row.get("verification_basis") or "").strip()
         source_id = str(row.get("source_id") or "").strip()
         source_url = str(row.get("source_url") or "").strip()
-        # Disabled sources and incomplete ownership provenance must never
+        rights_reviewed_at = str(row.get("rights_reviewed_at_utc") or "").strip()
+        rights_notes = str(row.get("rights_notes") or "").strip()
+        # Disabled, unlicensed or undocumented-rights sources must never
         # corroborate a match, even if their rows happen to agree.
-        if row.get("source_enabled") is not True:
+        if row.get("source_enabled") is not True or row.get("source_rights_cleared") is not True:
             continue
         if not (event_key and entity_key and owner and upstream_owner_id
-                and verification_basis and source_id and source_url):
+                and verification_basis and source_id and source_url
+                and rights_reviewed_at and rights_notes):
+            continue
+        if not _source_url_matches_base_url(row):
             continue
         try:
             captured = _utc(row.get("collected_at_utc"))
@@ -65,7 +86,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         required_fields = AGREEMENT_FIELDS[:-1]
         if any(not str(row.get(field) or "").strip() for field in required_fields):
             continue
-        # Venue is optional for team sports when both owners agree it is absent;
+        # Venue is optional for team sports when all three owners agree it is absent;
         # tennis surface is a material condition and must always be known.
         if sport_key == "TENNIS" and not str(row.get("venue_or_surface") or "").strip():
             continue
@@ -75,7 +96,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
     for (event_key, entity_key), candidates in groups.items():
         # Independence is defined by the canonical upstream owner ID, not
         # by a display/key alias. Multiple registry keys for one upstream
-        # provider must never satisfy the 1+1 verification threshold.
+        # provider must never satisfy the three-source verification threshold.
         upstream_owners = {
             str(r["upstream_owner_id"]).strip()
             for r in candidates
@@ -83,7 +104,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         }
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        if len(upstream_owners) < 2 or len(signatures) != 1:
+        if len(upstream_owners) < 3 or len(signatures) != 1:
             continue
         # The newest copy is used only after all required fields agree.
         selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
@@ -153,7 +174,7 @@ def build_last20_verified_score_features(
     rows: list[dict[str, Any]], sport: str, entity_name: str,
     before_utc: str, n: int = 20,
 ) -> dict[str, Any]:
-    """Build last-20 from the pre-verified 1+1 final-score view."""
+    """Build last-20 from the pre-verified three-source final-score view."""
     if n < 1:
         raise ValueError("n must be >= 1")
     cutoff = _utc(before_utc)
@@ -177,12 +198,16 @@ def build_last20_verified_score_features(
                 owner_count = int(row.get("independent_owner_count") or 0)
             except (TypeError, ValueError):
                 continue
-            owners = row.get("corroborating_sources")
+            owner_names = row.get("corroborating_sources")
+            owner_ids = row.get("corroborating_upstream_owner_ids")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count < 2 or not isinstance(owners, list):
+            if owner_count < 3 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
                 continue
-            if len({str(x).strip() for x in owners if str(x).strip()}) < 2:
+            unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
+            if len(unique_owner_ids) < 3 or len(unique_owner_ids) != owner_count:
+                continue
+            if len({str(x).strip() for x in owner_names if str(x).strip()}) < 3:
                 continue
             if not all(str(row.get(field) or "").strip() for field in (
                 "competition", "season", "entity_name", "opponent_name", "result", "score",
@@ -231,7 +256,8 @@ def build_last20_verified_score_features(
                 if isinstance(r.get("lineup_context"), dict) else None
             ),
             "independent_owner_count": int(r["independent_owner_count"]),
-            "corroborating_sources": sorted({str(x) for x in r["corroborating_sources"]}),
+            "corroborating_sources": sorted({str(x) for x in r.get("corroborating_sources", [])}),
+            "corroborating_upstream_owner_ids": sorted({str(x) for x in r["corroborating_upstream_owner_ids"]}),
             "lineups_verified": False,
             "xg_available": False,
             "shots_available": False,
@@ -241,7 +267,7 @@ def build_last20_verified_score_features(
             if count < n else
             "Twenty matches are available only within the verified Bundesliga 2025/2026 dataset; this is not the latest 20 across the current 2026/2027 season or all competitions."
         ),
-        "verification_rule": "one primary plus one independent control source",
+        "verification_rule": "three independent upstream owners",
         "history_source": "mfq.verified_score_history",
         "most_recent_verified_match_date": str(games[-1]["match_date"]) if games else None,
         "current_form_complete": False,
@@ -270,11 +296,18 @@ def build_last20_entity_features(
     if n < 1:
         raise ValueError("n must be >= 1")
     verified = verified_history_rows(rows, sport, before_utc)
-    entity = entity_name.strip().casefold()
-    selected = [
-        r for r in verified
-        if str(r.get("entity_name", "")).strip().casefold() == entity
-    ]
+    if sport.strip().upper() == "FOOTBALL":
+        entity = _normalize_football_team(entity_name)
+        selected = [
+            r for r in verified
+            if _normalize_football_team(r.get("entity_name")) == entity
+        ]
+    else:
+        entity = entity_name.strip().casefold()
+        selected = [
+            r for r in verified
+            if str(r.get("entity_name", "")).strip().casefold() == entity
+        ]
     selected.sort(key=lambda r: (str(r.get("match_date")), str(r.get("canonical_event_key"))))
     games = selected[-n:]
 
@@ -311,11 +344,12 @@ def build_last20_entity_features(
             "venue_or_surface": r.get("venue_or_surface"),
             "independent_owner_count": r["independent_owner_count"],
             "corroborating_owner_keys": r["corroborating_owner_keys"],
+            "corroborating_upstream_owner_ids": r["corroborating_upstream_owner_ids"],
         } for r in games],
         "data_warning": (
             "Fewer than requested verified completed matches; no missing games were imputed."
             if count < n else None
         ),
-        "verification_rule": "one primary plus one independent control source",
+        "verification_rule": "three independent upstream owners",
         "prediction_eligible": False,
     }
