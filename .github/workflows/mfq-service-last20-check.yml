@@ -6,6 +6,7 @@ on:
       - fix/mfq-service-last20-rights-2026-12-07
       - fix/mfq-nhl-legacy-route-rights-gate-2026-12-07
       - mfq-quantum-lab-service
+      - mfq/exact-1plus1-history-gate
     paths:
       - "mfq_quantum_lab.py"
       - "research/match-factor-quantum/**"
@@ -43,7 +44,7 @@ jobs:
       - name: Test feature engineering
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_features
-      - name: Test three-source last-20 feature gate
+      - name: Test exact 1+1 last-20 feature gate
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_verified_history_features
       - name: Test research RPC reader
@@ -56,4 +57,4 @@ jobs:
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_khl_webcaster
       - name: Compile MFQ service modules and tests
-        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/source_roles.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py

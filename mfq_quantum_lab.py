@@ -264,7 +264,7 @@ def research_last20_features(
     before_utc: str,
     x_mfq_research_access: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Build a strict last-20 window from three-source corroborated history only."""
+    """Build a strict last-20 window from 1+1 corroborated history only."""
     expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
     if not expected or not x_mfq_research_access or not hmac.compare_digest(
         expected, x_mfq_research_access
