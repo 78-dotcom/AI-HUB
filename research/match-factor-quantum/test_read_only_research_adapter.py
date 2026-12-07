@@ -4,45 +4,51 @@ import unittest
 from unittest.mock import patch
 
 import read_only_research_adapter as adapter
+import read_only_research_rpc as rpc
 
 
-def observation(**changes):
-    row = {
-        "observation_id": "obs-1", "sport": "NBA", "competition": "NBA",
-        "event_name": "A vs B", "subject": "A", "fact_type": "team_last20_form",
-        "fact_value": {"games": []}, "confidence": "provisional",
-        "source_id": "source-1", "source_url": "https://example.test/data",
-        "observed_at_utc": "2026-12-06T10:00:00Z", "valid_for_utc": None,
-        "notes": None, "created_at_utc": "2026-12-06T10:00:00Z",
-        "canonical_event_key": "NBA:2026-12-08:A:B", "canonical_fact_key": "NBA:A:form",
+def sample_bundle(sport="NBA", cutoff="2026-12-07T00:00:00+00:00"):
+    return {
+        "sport_filter": sport,
+        "cutoff_utc": cutoff,
+        "limit": 1,
+        "offset": 0,
+        "prediction_eligible": False,
+        "research_observations": {
+            "total": 1,
+            "rows": [{
+                "observation_id": "obs-1", "sport": sport.lower(),
+                "fact_type": "team_form", "fact_value": {"wins": 7},
+                "source_id": "src-1", "source_url": "https://source.example/data",
+                "observed_at_utc": "2026-12-06T10:00:00+00:00",
+                "canonical_event_key": None, "canonical_fact_key": None,
+                "prediction_eligible": False,
+            }],
+        },
+        "entity_match_history": {
+            "total": 1,
+            "rows": [{
+                "history_id": "hist-1", "sport": sport,
+                "entity_name": "Team A", "match_date": "2026-12-05",
+                "source_id": "src-2", "source_url": "https://source.example/history",
+                "collected_at_utc": "2026-12-06T11:00:00+00:00",
+                "canonical_event_key": None, "canonical_entity_key": None,
+                "prediction_eligible": False,
+            }],
+        },
     }
-    row.update(changes)
-    return row
 
 
-def history(**changes):
-    row = {
-        "history_id": "hist-1", "sport": "NBA", "competition": "NBA",
-        "season": "2026", "match_id": "match-1", "match_date": "2026-12-01",
-        "entity_type": "team", "entity_name": "A", "opponent_name": "B",
-        "opponent_strength": {}, "venue_or_surface": "home", "result": "W",
-        "score": "110-100", "stats": {}, "lineup_context": {},
-        "source_id": "source-1", "source_url": "https://example.test/history",
-        "collected_at_utc": "2026-12-06T10:00:00Z", "quality_status": "single_source",
-        "notes": None, "canonical_event_key": "NBA:2026-12-01:A:B",
-        "canonical_entity_key": "NBA:TEAM:A",
-    }
-    row.update(changes)
-    return row
-
-
-class Response:
+class FakeResponse:
     def __init__(self, value):
         self.value = value
+
     def __enter__(self):
         return self
+
     def __exit__(self, *args):
         return False
+
     def read(self):
         return json.dumps(self.value).encode("utf-8")
 
@@ -51,123 +57,164 @@ class ReadOnlyResearchAdapterTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {
             "SUPABASE_URL": "https://example.supabase.co",
-            "SUPABASE_SERVICE_ROLE_KEY": "server-only-test-key",
+            "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test",
+            "MFQ_ARCHIVE_KEY": "private-test-archive-secret",
         })
         self.env.start()
         self.addCleanup(self.env.stop)
 
-    def test_observations_are_read_via_https_get_and_schema_header(self):
+    def test_rpc_uses_post_public_schema_and_private_archive_header(self):
         seen = {}
+
         def fake_open(request, timeout):
             seen["method"] = request.get_method()
             seen["url"] = request.full_url
             seen["headers"] = {k.lower(): v for k, v in request.header_items()}
-            return Response([observation()])
-        with patch.object(adapter.urllib.request, "urlopen", fake_open):
-            rows = adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z")
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(seen["method"], "GET")
-        self.assertIn("/rest/v1/research_observations?", seen["url"])
-        self.assertEqual(seen["headers"]["accept-profile"], "mfq")
-        self.assertIn("sport=ilike.NBA", seen["url"])
-        self.assertFalse(rows[0]["prediction_eligible"])
-        self.assertEqual(rows[0]["eligibility_status"], "research_only_unverified")
+            seen["body"] = json.loads(request.data.decode("utf-8"))
+            return FakeResponse(sample_bundle())
 
-    def test_entity_history_requires_both_event_and_capture_cutoffs(self):
-        seen = {}
-        def fake_open(request, timeout):
-            seen["url"] = request.full_url
-            return Response([history()])
-        with patch.object(adapter.urllib.request, "urlopen", fake_open):
-            rows = adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z")
-        self.assertEqual(len(rows), 1)
-        self.assertIn("match_date=lt.2026-12-07", seen["url"])
-        self.assertIn("collected_at_utc=lt.", seen["url"])
-        self.assertIn("sport=ilike.NBA", seen["url"])
-        self.assertFalse(rows[0]["prediction_eligible"])
+        with patch.object(rpc.urllib.request, "urlopen", fake_open):
+            bundle = adapter.load_research_evidence_bundle(
+                "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+            )
 
-    def test_lowercase_legacy_sport_rows_are_accepted(self):
+        self.assertEqual(seen["method"], "POST")
+        self.assertTrue(seen["url"].endswith("/rest/v1/rpc/mfq_read_research_bundle"))
+        self.assertEqual(seen["headers"]["content-profile"], "public")
+        self.assertEqual(seen["headers"]["x-mfq-archive-key"], "private-test-archive-secret")
+        self.assertEqual(seen["body"]["p_sport"], "NBA")
+        self.assertEqual(bundle["sport"], "NBA")
+        self.assertFalse(bundle["prediction_eligible"])
+
+    def test_all_rows_are_research_only_and_provenance_is_retained(self):
         with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([observation(sport="nba")]),
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(sample_bundle()),
         ):
-            rows = adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z")
-        self.assertEqual(len(rows), 1)
+            bundle = adapter.load_research_evidence_bundle(
+                "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+            )
 
-    def test_missing_canonical_keys_are_retained_but_flagged(self):
-        with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([
-                history(canonical_event_key=None, canonical_entity_key=None)
-            ]),
-        ):
-            rows = adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z")
-        self.assertFalse(rows[0]["canonical_identity_complete"])
-        self.assertFalse(rows[0]["prediction_eligible"])
+        for table in ("research_observations", "entity_match_history"):
+            row = bundle[table][0]
+            self.assertFalse(row["prediction_eligible"])
+            self.assertEqual(row["eligibility_status"], "research_only_unverified")
+            self.assertEqual(row["_mfq_table"], table)
+            self.assertTrue(row["source_id"])
+            self.assertTrue(row["source_url"])
 
-    def test_rejects_post_cutoff_observations_even_if_server_filter_is_wrong(self):
+    def test_compatibility_functions_return_their_dataset(self):
         with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([
-                observation(observed_at_utc="2026-12-07T00:00:00Z")
-            ]),
+            adapter, "_load_bundle",
+            return_value={
+                "research_observations": [{"id": "obs"}],
+                "entity_match_history": [{"id": "hist"}],
+            },
         ):
-            with self.assertRaises(adapter.ResearchDataError):
-                adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z")
+            self.assertEqual(
+                adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z"),
+                [{"id": "obs"}],
+            )
+            self.assertEqual(
+                adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z"),
+                [{"id": "hist"}],
+            )
 
-    def test_rejects_history_captured_after_target(self):
+    def test_lowercase_legacy_sport_label_is_accepted(self):
         with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([
-                history(collected_at_utc="2026-12-07T00:00:00Z")
-            ]),
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(sample_bundle()),
         ):
-            with self.assertRaises(adapter.ResearchDataError):
-                adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z")
+            bundle = adapter.load_research_evidence_bundle(
+                "nba", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+            )
+        self.assertEqual(bundle["sport"], "NBA")
 
-    def test_rejects_history_with_post_target_match_date(self):
+    def test_rejects_post_cutoff_observation(self):
+        payload = sample_bundle()
+        payload["research_observations"]["rows"][0]["observed_at_utc"] = "2026-12-07T00:00:00+00:00"
         with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([history(match_date="2026-12-07")]),
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
         ):
-            with self.assertRaises(adapter.ResearchDataError):
-                adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z")
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
+
+    def test_rejects_history_captured_at_or_after_cutoff(self):
+        payload = sample_bundle()
+        payload["entity_match_history"]["rows"][0]["collected_at_utc"] = "2026-12-07T00:00:00+00:00"
+        with patch.object(
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
+        ):
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
+
+    def test_rejects_event_on_cutoff_date(self):
+        payload = sample_bundle()
+        payload["entity_match_history"]["rows"][0]["match_date"] = "2026-12-07"
+        with patch.object(
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
+        ):
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
 
     def test_rejects_missing_provenance(self):
+        payload = sample_bundle()
+        payload["research_observations"]["rows"][0]["source_url"] = None
         with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([observation(source_url=None)]),
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
         ):
-            with self.assertRaises(adapter.ResearchDataError):
-                adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z")
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
 
-    def test_never_marks_single_source_as_prediction_eligible(self):
+    def test_rejects_bundle_marked_prediction_eligible(self):
+        payload = sample_bundle()
+        payload["prediction_eligible"] = True
         with patch.object(
-            adapter.urllib.request, "urlopen",
-            lambda request, timeout: Response([history(quality_status="single_source")]),
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
         ):
-            rows = adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z")
-        self.assertFalse(rows[0]["prediction_eligible"])
-        self.assertEqual(rows[0]["eligibility_status"], "research_only_unverified")
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
 
     def test_missing_credentials_fail_closed(self):
-        with patch.dict(os.environ, {"SUPABASE_URL": "", "SUPABASE_SERVICE_ROLE_KEY": ""}):
-            with self.assertRaises(adapter.ResearchDataError):
-                adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z")
-
-    def test_bundle_is_explicitly_research_only(self):
-        with patch.object(adapter, "load_research_observations", return_value=[observation()]), \
-             patch.object(adapter, "load_entity_match_history", return_value=[history()]):
-            bundle = adapter.load_research_evidence_bundle("NBA", "2026-12-07T00:00:00Z")
-        self.assertFalse(bundle["prediction_eligible"])
-        self.assertEqual(bundle["status"], "research_only")
-        self.assertEqual(len(bundle["research_observations"]), 1)
+        with patch.dict(os.environ, {
+            "SUPABASE_URL": "", "SUPABASE_PUBLISHABLE_KEY": "", "MFQ_ARCHIVE_KEY": ""
+        }):
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
 
     def test_invalid_cutoff_and_sport_are_rejected(self):
-        with self.assertRaises(adapter.ResearchDataError):
-            adapter.load_research_observations("NBA", "2026-12-07")
+        with self.assertRaises(rpc.ResearchDataError):
+            adapter.load_research_evidence_bundle("NBA", "2026-12-07")
         with self.assertRaises(ValueError):
-            adapter.load_research_observations("HOCKEY", "2026-12-07T00:00:00Z")
+            adapter.load_research_evidence_bundle("HOCKEY", "2026-12-07T00:00:00Z")
+
+    def test_rejects_wrong_sport_in_response(self):
+        payload = sample_bundle(sport="NHL")
+        with patch.object(
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
+        ):
+            with self.assertRaises(rpc.ResearchDataError):
+                adapter.load_research_evidence_bundle(
+                    "NBA", "2026-12-07T00:00:00Z", page_size=1, max_rows_per_table=1
+                )
 
 
 if __name__ == "__main__":
