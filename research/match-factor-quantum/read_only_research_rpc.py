@@ -14,7 +14,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
-from source_roles import exact_primary_control, source_role
+from source_roles import exact_primary_control, source_metadata, source_role
 
 RPC_NAME = "mfq_read_research_bundle"
 MAX_PAGE_SIZE = 500
@@ -206,17 +206,41 @@ def load_research_evidence_bundle(
                     )
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
                     if (
-                        owner_count != 2
-                        or not all(isinstance(value, list) for value in (owner_ids, source_ids, owner_keys, source_names))
-                        or any(len(value) != 2 for value in (owner_ids, source_ids, owner_keys, source_names))
-                        or len(unique_owner_ids) != 2
-                        or len(unique_owner_ids) != owner_count
-                        or len(unique_source_ids) != 2
-                        or len(unique_owner_keys) != 2
-                        or len(unique_source_names) != 2
+                        not all(isinstance(value, list) for value in (owner_ids, source_ids, owner_keys, source_names))
+                        or owner_count != len(unique_owner_ids)
+                        or len(owner_ids) != len(unique_owner_ids)
+                        or len(source_ids) != len(unique_source_ids)
+                        or len(owner_keys) != len(unique_owner_keys)
+                        or len(source_names) != len(unique_source_names)
+                    ):
+                        raise ResearchDataError(f"{key} contains malformed or duplicate provenance arrays.")
+                    reviewed = {
+                        source_id: source_metadata(source_id, normalized)
+                        for source_id in unique_source_ids
+                    }
+                    primary_ids = [
+                        source_id for source_id, meta in reviewed.items()
+                        if meta and meta["role"] == "primary"
+                    ]
+                    control_ids = [
+                        source_id for source_id, meta in reviewed.items()
+                        if meta and meta["role"] == "control"
+                    ]
+                    if len(primary_ids) != 1 or len(control_ids) != 1:
+                        raise ResearchDataError(f"{key} does not contain exactly one reviewed primary and one reviewed control.")
+                    pair_source_ids = sorted((primary_ids[0], control_ids[0]))
+                    pair_metadata = [reviewed[source_id] for source_id in pair_source_ids]
+                    pair_owner_ids = sorted({meta["upstream_owner_id"] for meta in pair_metadata})
+                    pair_owner_keys = sorted({meta["owner_key"] for meta in pair_metadata})
+                    pair_source_names = sorted({meta["source_name"] for meta in pair_metadata})
+                    if (
+                        len(pair_owner_ids) != 2
+                        or len(pair_owner_keys) != 2
+                        or not set(pair_owner_ids).issubset(unique_owner_ids)
+                        or not set(pair_owner_keys).issubset(unique_owner_keys)
                         or not exact_primary_control(
-                            list(unique_source_ids), normalized,
-                            owner_ids=list(unique_owner_ids), owner_keys=list(unique_owner_keys),
+                            pair_source_ids, normalized,
+                            owner_ids=pair_owner_ids, owner_keys=pair_owner_keys,
                         )
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
@@ -226,8 +250,15 @@ def load_research_evidence_bundle(
                     ):
                         raise ResearchDataError(f"{key} failed its exact-1+1-independent-upstream-owner provenance gate.")
                     item = dict(row)
+                    # Normalize to the designated pair only. Any other source
+                    # candidates are intentionally excluded from the evidence.
+                    item["independent_owner_count"] = 2
+                    item["corroborating_source_ids"] = pair_source_ids
+                    item["corroborating_upstream_owner_ids"] = pair_owner_ids
+                    item["corroborating_owner_keys"] = pair_owner_keys
+                    item["corroborating_sources"] = pair_source_names
                     item["corroborating_source_roles"] = [
-                        source_role(source_id, normalized) for source_id in sorted(unique_source_ids)
+                        reviewed[source_id]["role"] for source_id in pair_source_ids
                     ]
                     eligibility_status = "verified_1plus1_research_only"
                 else:
