@@ -108,25 +108,8 @@ SELECT
   h.entity_type,
   h.entity_name,
   h.opponent_name,
-  CASE
-    WHEN mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3) THEN
-      CASE
-        WHEN (f.fact_value ->> 'home_score')::integer > (f.fact_value ->> 'away_score')::integer THEN 'W'
-        WHEN (f.fact_value ->> 'home_score')::integer = (f.fact_value ->> 'away_score')::integer THEN 'D'
-        ELSE 'L'
-      END
-    ELSE
-      CASE
-        WHEN (f.fact_value ->> 'away_score')::integer > (f.fact_value ->> 'home_score')::integer THEN 'W'
-        WHEN (f.fact_value ->> 'away_score')::integer = (f.fact_value ->> 'home_score')::integer THEN 'D'
-        ELSE 'L'
-      END
-  END AS result,
-  CASE
-    WHEN mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
-      THEN (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
-    ELSE (f.fact_value ->> 'away_score') || '-' || (f.fact_value ->> 'home_score')
-  END AS score,
+  upper(h.result) AS result,
+  h.score,
   jsonb_build_object(
     'data_scope', 'verified_final_score_only',
     'xg_available', false,
@@ -136,9 +119,9 @@ SELECT
   jsonb_build_object(
     'home_away',
     CASE
-      WHEN mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
-        THEN 'home'
-      ELSE 'away'
+      WHEN lower(coalesce(h.venue_or_surface, '')) IN ('home', 'away')
+        THEN lower(h.venue_or_surface)
+      ELSE NULL
     END,
     'lineups_verified', false
   ) AS lineup_context,
@@ -162,27 +145,21 @@ JOIN mfq.verified_research_facts f
  AND f.competition = h.competition
  AND f.fact_type = 'final_score_after_90'
  AND f.independent_owner_count >= 3
-CROSS JOIN LATERAL (
-  SELECT substring(h.canonical_event_key, '^mfq:v1:event:(.*)$')::jsonb AS parts
-) event_parts
 WHERE h.sport = 'FOOTBALL'
   AND h.entity_type = 'team'
   AND h.canonical_event_key IS NOT NULL
   AND h.canonical_entity_key IS NOT NULL
   AND source.upstream_owner_id::text = ANY(f.corroborating_upstream_owner_ids)
+  AND h.score ~ '^[0-9]+-[0-9]+$'
   AND (
-    (
-      mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
-      AND mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts ->> 4)
-      AND h.score = (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
-    )
-    OR
-    (
-      mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 4)
-      AND mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
-      AND h.score = (f.fact_value ->> 'away_score') || '-' || (f.fact_value ->> 'home_score')
-    )
-  );
+    h.score = (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
+    OR h.score = (f.fact_value ->> 'away_score') || '-' || (f.fact_value ->> 'home_score')
+  )
+  AND upper(h.result) = CASE
+    WHEN split_part(h.score, '-', 1)::integer > split_part(h.score, '-', 2)::integer THEN 'W'
+    WHEN split_part(h.score, '-', 1)::integer = split_part(h.score, '-', 2)::integer THEN 'D'
+    ELSE 'L'
+  END;
 
 COMMENT ON VIEW mfq.verified_research_facts IS
 'Facts requiring three independent rights-cleared upstream owners with exact field agreement.';
