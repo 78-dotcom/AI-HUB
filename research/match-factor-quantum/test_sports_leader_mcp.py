@@ -38,6 +38,18 @@ class SportsLeaderMCPTests(unittest.TestCase):
         })
         self.env.start()
         self.addCleanup(self.env.stop)
+        self.fivb = patch.object(
+            client,
+            "fetch_fivb_matches",
+            return_value={
+                "matches": [],
+                "source": "FIVB VIS official",
+                "source_url": "https://www.fivb.org/VisSDK/VisWebService/Requests.html",
+                "scope": "FIVB-organized competitions",
+            },
+        )
+        self.fivb.start()
+        self.addCleanup(self.fivb.stop)
 
     def test_decodes_json_rpc_response(self):
         payload = {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "get_slate"}]}}
@@ -325,7 +337,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         directions = result["sports_directions"]
         self.assertEqual(len(directions), 8)
         self.assertEqual(directions["KHL"]["status"], "not_supported_by_provider")
-        self.assertEqual(directions["VOLLEYBALL"]["status"], "not_supported_by_provider")
+        self.assertEqual(directions["VOLLEYBALL"]["status"], "no_matches_in_fivb_scope")
         self.assertEqual(len(directions["FOOTBALL"]["leagues"]), 6)
         self.assertEqual(len(directions["AMERICAN_FOOTBALL"]["leagues"]), 2)
         self.assertFalse(result["prediction_eligible"])
