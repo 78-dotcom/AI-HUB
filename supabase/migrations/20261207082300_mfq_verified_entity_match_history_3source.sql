@@ -50,5 +50,8 @@ having count(distinct s.upstream_owner_id) >= 3
    and count(distinct h.score) = 1
    and count(distinct h.venue_or_surface) <= 1;
 
+comment on view mfq.verified_entity_match_history is
+'Legacy two-source corroboration only. Not eligible under the current three-independent-source policy; use mfq.verified_entity_match_history_3source for verified history.';
+
 comment on view mfq.verified_entity_match_history_3source is
 'Historical entity results verified by at least three independent enabled upstream owners with exact agreement on canonical identity, date, competition, entity/opponent, result and score. Not prediction-eligible until the feature pipeline validates its point-in-time window.';
