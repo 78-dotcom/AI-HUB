@@ -124,7 +124,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         )
         self.assertEqual(result["sample_size"], 20)
         self.assertEqual(result["wins"], 20)
-        self.assertEqual(result["verification_rule"], "exactly one primary plus one independent control with current rights and passing QC")
+        self.assertEqual(result["verification_rule"], "exactly one primary plus one independent control with distinct dependency lineage, current rights and passing QC")
         self.assertFalse(result["prediction_eligible"])
         self.assertFalse(result["current_form_complete"])
 
