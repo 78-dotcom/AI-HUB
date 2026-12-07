@@ -49,8 +49,14 @@ function timestamp(value: unknown, name: string): number {
 }
 
 function sourceEvidence(value: unknown, minSources: number, cutoffMs: number) {
-  if (minSources !== 2 || !Array.isArray(value) || value.length !== 2) {
-    throw new Error("data_sources must contain exactly one primary and one independent control source");
+  if (![1, 3].includes(minSources) || !Array.isArray(value)) {
+    throw new Error("source evidence must be an array with a supported minimum source count");
+  }
+  if (minSources === 1 && value.length !== 1) {
+    throw new Error("odds snapshots require exactly one bookmaker quote source");
+  }
+  if (minSources === 3 && (value.length < 3 || value.length > 10)) {
+    throw new Error("factual evidence requires at least three independent sources (maximum 10 records)");
   }
   const evidence = value.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
@@ -68,7 +74,10 @@ function sourceEvidence(value: unknown, minSources: number, cutoffMs: number) {
     };
   });
   const sourceIds = new Set(evidence.map((source) => source.source_id));
-  if (sourceIds.size !== 2) throw new Error("primary and control source records must be distinct");
+  if (sourceIds.size !== evidence.length) throw new Error("source evidence records must use distinct source IDs");
+  if (minSources === 3 && sourceIds.size < 3) {
+    throw new Error("factual evidence requires at least three distinct source records");
+  }
   return evidence;
 }
 
@@ -140,7 +149,7 @@ async function archivePrediction(payload: Record<string, unknown>) {
   if (predicted >= kickoff || now >= kickoff) throw new Error("prediction must be archived before kickoff");
   if (predicted > now + 30_000) throw new Error("prediction_time_utc cannot be in the future");
   const probs = probabilities(payload.probabilities);
-  const sources = sourceEvidence(payload.data_sources, 2, predicted);
+  const sources = sourceEvidence(payload.data_sources, 3, predicted);
   const hash = payload.feature_snapshot_sha256 == null ? null : requiredString(payload.feature_snapshot_sha256, "feature_snapshot_sha256", 64);
   if (hash !== null && !SHA256_RE.test(hash)) throw new Error("feature_snapshot_sha256 must be a SHA-256 hex digest");
   const notes = typeof payload.notes === "string" ? payload.notes.slice(0, 4000) : "";
@@ -179,9 +188,9 @@ async function archiveOdds(payload: Record<string, unknown>) {
   if (!UUID_RE.test(idempotencyKey)) throw new Error("idempotency_key must be a UUID");
   const captured = timestamp(payload.captured_at_utc, "captured_at_utc");
   if (captured > Date.now() + 30_000) throw new Error("captured_at_utc cannot be in the future");
-  const sources = sourceEvidence(payload.data_sources, 2, captured);
-  if (!sources.some((source) => source.source_id === sourceId && source.url === parsedSourceUrl.toString())) {
-    throw new Error("primary odds source must be included in the 1+1 source pair");
+  const sources = sourceEvidence(payload.data_sources, 1, captured);
+  if (sources[0].source_id !== sourceId || sources[0].url !== parsedSourceUrl.toString()) {
+    throw new Error("odds source must match the single quote-source evidence record");
   }
   if (!isRecord(payload.odds)) throw new Error("odds must be a complete outcome object");
   for (const raw of Object.values(payload.odds)) {
@@ -212,7 +221,7 @@ async function archiveSettlement(payload: Record<string, unknown>) {
   const rule = requiredString(payload.settlement_rule, "settlement_rule", 500);
   const settled = timestamp(payload.settled_at_utc, "settled_at_utc");
   if (settled > Date.now() + 30_000) throw new Error("settled_at_utc cannot be in the future");
-  const sources = sourceEvidence(payload.data_sources, 2, settled);
+  const sources = sourceEvidence(payload.data_sources, 3, settled);
   const { data, error } = await admin.rpc("mfq_archive_rpc", {
     p_action: "settlement",
     p_payload: {
@@ -233,7 +242,7 @@ async function validateSources(payload: Record<string, unknown>) {
   if (!SPORTS.has(sport)) throw new Error("unsupported sport for source validation");
   const cutoff = timestamp(payload.cutoff_utc, "cutoff_utc");
   if (cutoff > Date.now() + 30_000) throw new Error("cutoff_utc cannot be in the future");
-  const sources = sourceEvidence(payload.data_sources, 2, cutoff);
+  const sources = sourceEvidence(payload.data_sources, 3, cutoff);
   const { data, error } = await admin.rpc("mfq_archive_rpc", {
     p_action: "validate_sources",
     p_payload: {
