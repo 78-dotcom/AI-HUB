@@ -173,7 +173,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         nhl = result["sports_directions"]["NHL"]["leagues"][0]["data"]["games"][0]
         self.assertIn("mfq_provider_preview", nhl)
         self.assertEqual(len(nhl["home"]["mfq_last20_team_games"]["games"]), 20)
-        self.assertEqual(len(nhl["away"]["mfq_last10_team_games"]["games"]), 10)
+        self.assertEqual(len(nhl["away"]["mfq_last20_team_games"]["games"]), 20)
         self.assertEqual(result["enrichment"]["previews_ok"], 1)
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
         self.assertEqual(result["enrichment"]["rosters_ok"], 0)
@@ -183,7 +183,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found_on_official_roster")
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
 
-    def test_soccer_last10_schedule_rows_receive_historical_game_summaries(self):
+    def test_soccer_last20_schedule_rows_receive_historical_game_summaries(self):
         historical = {
             "id": "historic-1",
             "date": "2026-12-01T19:00Z",
@@ -212,11 +212,11 @@ class SportsLeaderMCPTests(unittest.TestCase):
 
         football_game = result["sports_directions"]["FOOTBALL"]["leagues"][0]["data"]["games"][0]
         self.assertEqual(
-            football_game["home"]["mfq_last10_team_games"][0]["mfq_game_summary"]["score"],
+            football_game["home"]["mfq_last20_team_games"][0]["mfq_game_summary"]["score"],
             "2-1",
         )
         self.assertEqual(
-            football_game["away"]["mfq_last10_team_games"][0]["mfq_game_summary"]["score"],
+            football_game["away"]["mfq_last20_team_games"][0]["mfq_game_summary"]["score"],
             "2-1",
         )
         self.assertEqual(result["enrichment"]["soccer_game_summaries_requested"], 1)
@@ -270,7 +270,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
             names = client.get_official_nhl_roster("NYI")
         self.assertIn("ilyasorokin", names)
 
-    def test_last10_rows_keep_only_completed_games_before_cutoff(self):
+    def test_last20_rows_keep_only_completed_games_before_cutoff(self):
         rows = [
             {"date": "2026-12-05T00:00:00Z", "status": {"type": {"state": "post", "completed": True}}, "score": "3-1"},
             {"date": "2026-12-06T00:00:00Z", "status": {"type": {"state": "in", "completed": False}}},
