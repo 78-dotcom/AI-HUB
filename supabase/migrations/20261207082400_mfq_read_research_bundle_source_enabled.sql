@@ -52,6 +52,7 @@ begin
            p.observed_at_utc, p.valid_for_utc, p.notes,
            p.canonical_event_key, p.canonical_fact_key,
            s.source_name, s.source_type, s.reliability_tier, s.enabled as source_enabled,
+           s.rights_cleared as source_rights_cleared, s.base_url, s.rights_reviewed_at_utc, s.rights_notes,
            s.upstream_owner_id, own.owner_key, own.owner_name, own.verification_basis, own.notes as owner_notes,
            (p.canonical_event_key is not null and p.canonical_fact_key is not null) as canonical_identity_complete,
            false as prediction_eligible
@@ -87,6 +88,7 @@ begin
            p.collected_at_utc, p.quality_status, p.notes,
            p.canonical_event_key, p.canonical_entity_key,
            s.source_name, s.source_type, s.reliability_tier, s.enabled as source_enabled,
+           s.rights_cleared as source_rights_cleared, s.base_url, s.rights_reviewed_at_utc, s.rights_notes,
            s.upstream_owner_id, own.owner_key, own.owner_name, own.verification_basis, own.notes as owner_notes,
            (p.canonical_event_key is not null and p.canonical_entity_key is not null) as canonical_identity_complete,
            false as prediction_eligible
