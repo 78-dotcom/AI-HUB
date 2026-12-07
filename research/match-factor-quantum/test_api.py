@@ -39,6 +39,22 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14, 16, 18, 20])
         self.assertEqual(payload["limits"]["dual_backend_qubits"], 18)
         self.assertEqual(payload["limits"]["sparse_validation_qubits"], 20)
+        self.assertEqual(
+            set(payload["supported_sports"]),
+            {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"},
+        )
+        self.assertEqual(
+            set(payload["prediction_model_sports"]),
+            {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"},
+        )
+        self.assertEqual(
+            set(payload["unsupported_prediction_model_sports"]),
+            {"AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"},
+        )
+        self.assertFalse(payload["prediction_eligible"])
+        self.assertTrue(payload["research_only"])
+        self.assertEqual(payload["limits"]["max_betting_recommendations"], 3)
+        self.assertIn("deployed_commit", payload)
 
     def test_self_test_all_checks_pass(self):
         response = self.client.get("/api/quantum/self-test")
