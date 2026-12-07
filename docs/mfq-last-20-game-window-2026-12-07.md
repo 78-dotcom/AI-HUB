@@ -42,6 +42,8 @@ The full database contains 32,778 raw entity-history rows and 7,223 raw research
 
 No sport currently has a complete 20-match verified sample. The probability models are not yet connected to a calibrated, rights-cleared, three-source feature pipeline. Every bundle remains `prediction_eligible=false`; the system must return NO BET rather than lower the evidence threshold.
 
+Production migration history briefly regressed to 1+1 through applied versions `20261207100047` and `20261207100459`. Forward migration `20261207101556` has restored the three-source views and archive/read RPC rules. The two historical versions are preserved only as no-op source-control markers; do not replay their former SQL.
+
 ## Source and archive status
 
 - Source registry: 108 records; 4 enabled and rights-cleared; 104 disabled pending rights, credentials or provenance review.
