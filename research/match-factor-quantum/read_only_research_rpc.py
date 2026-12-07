@@ -173,7 +173,7 @@ def load_research_evidence_bundle(
                     raise ResearchDataError(f"{key} contains post-cutoff evidence.")
                 if str(row.get("sport", "")).upper() not in SPORT_LABELS.get(normalized, {normalized}):
                     raise ResearchDataError(f"{key} contains a row for another sport.")
-                if key in {"entity_match_history", "verified_score_history"}:
+                if key in {"entity_match_history", "verified_score_history", "verified_entity_match_history"}:
                     try:
                         event_date = date.fromisoformat(str(row.get("match_date"))[:10])
                     except (TypeError, ValueError) as exc:
