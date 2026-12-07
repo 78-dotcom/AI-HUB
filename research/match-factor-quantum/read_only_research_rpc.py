@@ -214,7 +214,10 @@ def load_research_evidence_bundle(
                         or len(unique_source_ids) != 2
                         or len(unique_owner_keys) != 2
                         or len(unique_source_names) != 2
-                        or not exact_primary_control(\n                            list(unique_source_ids), normalized,\n                            owner_ids=list(unique_owner_ids), owner_keys=list(unique_owner_keys),\n                        )
+                        or not exact_primary_control(
+                            list(unique_source_ids), normalized,
+                            owner_ids=list(unique_owner_ids), owner_keys=list(unique_owner_keys),
+                        )
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
@@ -245,7 +248,9 @@ def load_research_evidence_bundle(
                     eligibility_status = "research_only_unverified"
                 if key == "entity_match_history":
                     item = dict(row)
-                    item["source_role"] = source_role(\n                        row.get("source_id"), normalized, row.get("upstream_owner_id")\n                    )
+                    item["source_role"] = source_role(
+                        row.get("source_id"), normalized, row.get("upstream_owner_id")
+                    )
                 elif key not in {"verified_score_history", "verified_entity_match_history"}:
                     item = dict(row)
                 item["_mfq_table"] = key
