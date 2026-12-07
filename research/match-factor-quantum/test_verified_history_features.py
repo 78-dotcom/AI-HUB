@@ -199,6 +199,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertNotIn("s.owner_key", rpc_sql)
         self.assertIn("own.owner_key", rpc_sql)
         self.assertIn("'verified_score_history'", rpc_sql)
+        self.assertIn("verified_entity_match_history_3source", rpc_sql)
         self.assertIn("SET statement_timeout TO '10s'", rpc_sql)
         self.assertIn("no_rights_cleared_owner_mapped_source_for_sport", rpc_sql)
         self.assertIn("IF 'FOOTBALL' = ANY(v_sport_labels)", rpc_sql)
@@ -228,6 +229,14 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("v_settled, 3,", archive_sql)
         self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
         self.assertIn("source->>'upstream_owner_id'", archive_sql)
+
+        client_path = root / "research/match-factor-quantum/read_only_research_rpc.py"
+        client_sql = client_path.read_text(encoding="utf-8")
+        self.assertIn("corroborating_upstream_owner_ids", client_sql)
+        self.assertIn("owner_count < 3", client_sql)
+        self.assertIn("verified_3source_research_only", client_sql)
+        self.assertIn("rights_reviewed_at_utc", client_sql)
+        self.assertNotIn("1+1", client_sql)
 
         edge_function = root / "supabase/functions/mfq-archive/index.ts"
         edge_sql = edge_function.read_text(encoding="utf-8")
