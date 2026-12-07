@@ -183,6 +183,37 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found_on_official_roster")
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
 
+    def test_nba_slate_matches_official_nba_com_scoreboard_aliases(self):
+        game = {
+            "eventId": "nba-event-1",
+            "home": {"id": "home-id", "abbrev": "NO"},
+            "away": {"id": "away-id", "abbrev": "GS"},
+        }
+        catalog = {"leagues": [{"sport": "basketball", "league": "nba"}]}
+        roster = {"athletes": [{"name": f"Player {i}"} for i in range(6)]}
+        official = [{
+            "gameId": "0022600001",
+            "gameTimeUTC": "2026-12-08T01:00:00Z",
+            "homeTeam": {"teamTricode": "NOP"},
+            "awayTeam": {"teamTricode": "GSW"},
+        }]
+        with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
+            client, "get_slate", return_value={"gameCount": 1, "games": [game]}
+        ), patch.object(
+            client, "get_game_preview", return_value={"injuries": {}}
+        ), patch.object(
+            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
+        ), patch.object(
+            client, "get_team_roster", return_value=roster
+        ), patch.object(
+            client, "get_nba_official_scoreboard", return_value=official
+        ), patch.object(client.time, "sleep"):
+            result = client.get_eight_direction_slates("20261207")
+
+        nba_game = result["sports_directions"]["NBA"]["leagues"][0]["data"]["games"][0]
+        self.assertEqual(nba_game["mfq_nba_official_scoreboard_validation"]["status"], "match")
+        self.assertEqual(result["enrichment"]["nba_official_scoreboard_status"], "ok")
+
     def test_official_nhl_roster_parses_first_and_last_names(self):
         payload = {
             "forwards": [],
