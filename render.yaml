@@ -5,7 +5,7 @@ services:
     plan: free
     region: oregon
     branch: main
-    autoDeploy: true
+    autoDeployTrigger: checksPass
     healthCheckPath: /api/health
     dockerfilePath: ./Dockerfile
     dockerContext: .
