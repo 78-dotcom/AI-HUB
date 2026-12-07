@@ -63,7 +63,7 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=25) as response:
+        with urllib.request.urlopen(request, timeout=90) as response:
             payload = _decode_response(
                 response.read(),
                 response.headers.get("Content-Type", "application/json"),
