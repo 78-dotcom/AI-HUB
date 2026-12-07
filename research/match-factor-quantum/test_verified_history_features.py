@@ -232,6 +232,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("v_settled, 3,", archive_sql)
         self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
         self.assertIn("source->>'upstream_owner_id'", archive_sql)
+        self.assertIn("prediction archival is disabled until calibration is independently audited and approved", archive_sql)
 
         client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
         self.assertIn("corroborating_upstream_owner_ids", client_sql)
