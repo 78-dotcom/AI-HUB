@@ -96,7 +96,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         alias = self.row(0, "control", upstream_owner_id="upstream-a")
         self.assertEqual(verified_history_rows([primary, alias], "NHL", "2026-12-01T00:00:00Z"), [])
         independent = self.row(0, "third", upstream_owner_id="upstream-b")
-        self.assertEqual(len(verified_history_rows([primary, alias, independent], "NHL", "2026-12-01T00:00:00Z")), 1)
+        self.assertEqual(verified_history_rows([primary, alias, independent], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
         rows = self.two_owner_rows(0)
@@ -216,7 +216,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertNotIn("event_parts.parts", access_sql)
 
         history_sql = (root / "supabase/migrations/20261207100000_mfq_global_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("having count(distinct s.upstream_owner_id) >= 2", history_sql)
+        self.assertIn("having count(distinct s.upstream_owner_id) = 2", history_sql)
         self.assertIn("verified_entity_match_history_1plus1", history_sql)
         self.assertIn("s.rights_cleared is true", history_sql)
 
@@ -227,7 +227,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
         archive_sql = (root / "supabase/migrations/20261207100000_mfq_global_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
         self.assertIn("verify_archive_sources", archive_sql)
-        self.assertIn("exactly 2", archive_sql)
+        self.assertIn("jsonb_array_length(p_sources) <> 2", archive_sql)
+        self.assertIn("v_distinct_owners <> 2", archive_sql)
 
         client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
         self.assertIn("corroborating_upstream_owner_ids", client_sql)
