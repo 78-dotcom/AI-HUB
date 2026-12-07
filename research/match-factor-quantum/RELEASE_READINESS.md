@@ -131,7 +131,7 @@ CI snapshot on the last pre-three-source code head
   Its deployed code still requires only two sources for prediction, settlement
   and validation; the Draft branch has been changed to three. Production
   `mfq.verify_archive_sources` currently permits minimums 1 or 2, while pending
-  migration 20261207082750 changes this to 1 for bookmaker quotes or 3 for
+  migration 20261207082550 changes this to 1 for bookmaker quotes or 3 for
   verified facts. Production
   `public.mfq_archive_rpc` does not yet implement that action; migration
   `20261207082600` is pending. No post-deployment calls to the new action were
