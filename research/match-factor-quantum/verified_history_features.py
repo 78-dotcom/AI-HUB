@@ -12,7 +12,8 @@ import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Any
-from urllib.parse import urlparse
+
+from provenance_contract import ProvenanceContractError, validate_primary_control_qc
 
 AGREEMENT_FIELDS = (
     "sport", "competition", "match_date", "entity_type", "entity_name",
@@ -60,77 +61,65 @@ def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
 
 
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
-    """Return one row per canonical entity-match group after three-source verification."""
+    """Return only server-produced rows with a valid primary/control pair and QC audit.
+
+    Raw per-source observations are deliberately not assembled into a verified
+    pair here. The database role-aware view must supply the explicit primary,
+    control, rights and QC fields.
+    """
     cutoff = _utc(cutoff_utc)
     sport_key = _normalize_sport_label(sport)
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    groups: dict[tuple[str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
 
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         if _normalize_sport_label(row.get("sport")) != sport_key:
             continue
         if row.get("prediction_eligible") is not False:
             continue
         event_key = str(row.get("canonical_event_key") or "").strip()
         entity_key = str(row.get("canonical_entity_key") or "").strip()
-        owner = str(row.get("owner_key") or "").strip()
-        upstream_owner_id = str(row.get("upstream_owner_id") or "").strip()
-        verification_basis = str(row.get("verification_basis") or "").strip()
-        source_id = str(row.get("source_id") or "").strip()
-        source_url = str(row.get("source_url") or "").strip()
-        rights_reviewed_at = str(row.get("rights_reviewed_at_utc") or "").strip()
-        rights_notes = str(row.get("rights_notes") or "").strip()
-        # Disabled, unlicensed or undocumented-rights sources must never
-        # corroborate a match, even if their rows happen to agree.
-        if row.get("source_enabled") is not True or row.get("source_rights_cleared") is not True:
-            continue
-        if not (event_key and entity_key and owner and upstream_owner_id
-                and verification_basis and source_id and source_url
-                and rights_reviewed_at and rights_notes):
-            continue
-        if not _source_url_matches_base_url(row):
+        if not event_key or not entity_key:
             continue
         try:
-            captured = _utc(row.get("collected_at_utc"))
+            provenance = validate_primary_control_qc(row, cutoff)
+            captured = _utc(row.get("latest_collected_at_utc"))
             match_day = date.fromisoformat(str(row.get("match_date"))[:10])
-        except (TypeError, ValueError):
+        except (ProvenanceContractError, TypeError, ValueError):
             continue
         if captured >= cutoff or match_day >= cutoff.date():
             continue
-        required_fields = AGREEMENT_FIELDS[:-1]
+        required_fields = (
+            "sport", "competition", "match_date", "entity_type", "entity_name",
+            "opponent_name", "result", "score", "canonical_event_key",
+            "canonical_entity_key",
+        )
         if any(not str(row.get(field) or "").strip() for field in required_fields):
             continue
-        # Venue is optional for team sports when all three owners agree it is absent;
-        # tennis surface is a material condition and must always be known.
+        allowed_entity_types = {"player", "athlete", "individual"} if sport_key == "TENNIS" else {"team"}
+        if str(row.get("entity_type") or "").strip().lower() not in allowed_entity_types:
+            continue
+        # Surface is a material tennis condition. The role-aware SQL view must
+        # expose it before tennis history can be used.
         if sport_key == "TENNIS" and not str(row.get("venue_or_surface") or "").strip():
             continue
-        groups[(event_key, entity_key)].append(row)
+        groups[(event_key, entity_key)].append((row, provenance))
 
     verified: list[dict[str, Any]] = []
     for (event_key, entity_key), candidates in groups.items():
-        # Independence is defined by the canonical upstream owner ID, not
-        # by a display/key alias. Multiple registry keys for one upstream
-        # provider must never satisfy the three-source verification threshold.
-        upstream_owners = {
-            str(r["upstream_owner_id"]).strip()
-            for r in candidates
-            if str(r.get("upstream_owner_id") or "").strip()
-        }
-        owner_keys = {str(r["owner_key"]).strip() for r in candidates}
-        signatures = {_field_signature(r) for r in candidates}
-        if len(upstream_owners) < 3 or len(signatures) != 1:
+        # The database view should return exactly one aggregated row for each
+        # event/entity pair. Duplicate rows are ambiguous and fail closed.
+        if len(candidates) != 1:
             continue
-        # The newest copy is used only after all required fields agree.
-        selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
+        selected, provenance = candidates[0]
         item = dict(selected)
-        item["independent_owner_count"] = len(upstream_owners)
-        item["corroborating_owner_keys"] = sorted(owner_keys)
-        item["corroborating_upstream_owner_ids"] = sorted(upstream_owners)
+        item.update(provenance)
         item["canonical_event_key"] = event_key
         item["canonical_entity_key"] = entity_key
         verified.append(item)
 
     return verified
-
 
 def _normalize_football_team(value: Any) -> str:
     text = unicodedata.normalize("NFKD", str(value or ""))
@@ -187,56 +176,49 @@ def build_last20_verified_score_features(
     rows: list[dict[str, Any]], sport: str, entity_name: str,
     before_utc: str, n: int = 20,
 ) -> dict[str, Any]:
-    """Build last-20 from the pre-verified three-source final-score view."""
+    """Build a score-only last-20 window from primary/control QC-verified rows."""
     if n < 1:
         raise ValueError("n must be >= 1")
     cutoff = _utc(before_utc)
-    sport_key = sport.strip().upper()
+    sport_key = _normalize_sport_label(sport)
     target = _normalize_football_team(entity_name)
-    selected: list[dict[str, Any]] = []
+    selected: list[tuple[dict[str, Any], dict[str, Any]]] = []
 
     if sport_key == "FOOTBALL":
         for row in rows:
             if not isinstance(row, dict) or row.get("prediction_eligible") is not False:
                 continue
-            if str(row.get("sport", "")).upper() != "FOOTBALL":
+            if _normalize_sport_label(row.get("sport")) != "FOOTBALL":
                 continue
             if str(row.get("entity_type", "")).lower() != "team":
                 continue
             if _normalize_football_team(row.get("entity_name")) != target:
                 continue
             try:
+                provenance = validate_primary_control_qc(row, cutoff)
                 captured = _utc(row.get("latest_collected_at_utc"))
                 match_day = date.fromisoformat(str(row.get("match_date"))[:10])
-                owner_count = int(row.get("independent_owner_count") or 0)
-            except (TypeError, ValueError):
+            except (ProvenanceContractError, TypeError, ValueError):
                 continue
-            owner_names = row.get("corroborating_sources")
-            owner_ids = row.get("corroborating_upstream_owner_ids")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count < 3 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
-                continue
-            unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
-            if len(unique_owner_ids) < 3 or len(unique_owner_ids) != owner_count:
-                continue
-            if len({str(x).strip() for x in owner_names if str(x).strip()}) < 3:
-                continue
             if not all(str(row.get(field) or "").strip() for field in (
-                "competition", "season", "entity_name", "opponent_name", "result", "score",
-                "canonical_event_key", "canonical_entity_key",
+                "competition", "season", "entity_name", "opponent_name", "result",
+                "score", "canonical_event_key", "canonical_entity_key",
             )):
                 continue
-            selected.append(row)
+            selected.append((row, provenance))
 
-    selected.sort(key=lambda r: (str(r.get("match_date")), str(r.get("canonical_event_key"))))
+    selected.sort(key=lambda pair: (
+        str(pair[0].get("match_date")), str(pair[0].get("canonical_event_key"))
+    ))
     games = selected[-n:]
-    wins = sum(str(r.get("result", "")).upper() in {"W", "WIN", "WON"} for r in games)
-    draws = sum(str(r.get("result", "")).upper() in {"D", "DRAW", "TIE"} for r in games)
-    losses = sum(str(r.get("result", "")).upper() in {"L", "LOSS", "LOST"} for r in games)
+    wins = sum(str(r.get("result", "")).upper() in {"W", "WIN", "WON"} for r, _ in games)
+    draws = sum(str(r.get("result", "")).upper() in {"D", "DRAW", "TIE"} for r, _ in games)
+    losses = sum(str(r.get("result", "")).upper() in {"L", "LOSS", "LOST"} for r, _ in games)
     scores = []
-    for row in games:
-        match = re.fullmatch(r"\s*(\d+)\s*[-:]\s*(\d+)\s*", str(row.get("score", "")))
+    for row, _ in games:
+        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", str(row.get("score", "")))
         if match:
             scores.append((int(match.group(1)), int(match.group(2))))
 
@@ -254,40 +236,42 @@ def build_last20_verified_score_features(
         "mean_score_for": round(sum(x[0] for x in scores) / len(scores), 3) if scores else None,
         "mean_score_against": round(sum(x[1] for x in scores) / len(scores), 3) if scores else None,
         "score_sample_size": len(scores),
-        "competition_scope": sorted({str(r.get("competition")) for r in games}),
-        "season_scope": sorted({str(r.get("season")) for r in games}),
+        "competition_scope": sorted({str(r.get("competition")) for r, _ in games}),
+        "season_scope": sorted({str(r.get("season")) for r, _ in games}),
         "last_games": [{
-            "date": str(r["match_date"]),
-            "opponent": r["opponent_name"],
-            "result": r["result"],
-            "score": r["score"],
-            "competition": r["competition"],
-            "season": r["season"],
-            "venue_or_surface": None,
-            "home_away": (
-                (r.get("lineup_context") or {}).get("home_away")
-                if isinstance(r.get("lineup_context"), dict) else None
-            ),
-            "independent_owner_count": int(r["independent_owner_count"]),
-            "corroborating_sources": sorted({str(x) for x in r.get("corroborating_sources", [])}),
-            "corroborating_upstream_owner_ids": sorted({str(x) for x in r["corroborating_upstream_owner_ids"]}),
+            "date": str(row["match_date"]),
+            "opponent": row["opponent_name"],
+            "result": row["result"],
+            "score": row["score"],
+            "competition": row["competition"],
+            "season": row["season"],
+            "primary_source_id": provenance["corroborating_source_ids"][1],
+            "control_source_id": provenance["corroborating_source_ids"][0],
+            "primary_upstream_owner_id": provenance["corroborating_upstream_owner_ids"][1],
+            "control_upstream_owner_id": provenance["corroborating_upstream_owner_ids"][0],
+            "qc_audit_id": provenance["qc_audit_id"],
+            "qc_policy_version": provenance["qc_policy_version"],
+            "qc_sample_size": row["qc_sample_size"],
+            "qc_discrepancy_count": row["qc_discrepancy_count"],
             "lineups_verified": False,
             "xg_available": False,
             "shots_available": False,
-        } for r in games],
+        } for row, provenance in games],
         "data_warning": (
-            "Fewer than requested verified completed matches; no missing games were imputed."
+            "Fewer than requested primary/control QC-verified completed matches; no missing games were imputed."
             if count < n else
-            "Twenty matches are available only within the verified Bundesliga 2025/2026 dataset; this is not the latest 20 across the current 2026/2027 season or all competitions."
+            "Score-only history is not a complete performance model: opponent strength, xG, shots, player metrics and verified lineups are unavailable."
         ),
-        "verification_rule": "three independent upstream owners",
-        "history_source": "mfq.verified_score_history",
-        "most_recent_verified_match_date": str(games[-1]["match_date"]) if games else None,
+        "verification_rule": "exactly one primary plus one independent control with current rights and passing QC",
+        "history_source": "server-verified primary/control QC history",
+        "most_recent_verified_match_date": str(games[-1][0]["match_date"]) if games else None,
         "current_form_complete": False,
-        "scope_warning": "This verified history currently covers Bundesliga (Germany), season 2025/2026 only; current-season 2026/2027 results and cup competitions are not included.",
+        "scope_warning": (
+            "Score-only history does not contain opponent-strength, xG, shots, player metrics "
+            "or verified lineups; it remains research-only."
+        ),
         "prediction_eligible": False,
     }
-
 
 def choose_freshest_verified_history(
     raw_result: dict[str, Any], verified_score_result: dict[str, Any]
@@ -305,11 +289,11 @@ def choose_freshest_verified_history(
 def build_last20_entity_features(
     rows: list[dict[str, Any]], sport: str, entity_name: str, before_utc: str, n: int = 20,
 ) -> dict[str, Any]:
-    """Build entity form from verified history only, strictly before cutoff."""
+    """Build entity form only from server-verified primary/control QC history."""
     if n < 1:
         raise ValueError("n must be >= 1")
     verified = verified_history_rows(rows, sport, before_utc)
-    if sport.strip().upper() == "FOOTBALL":
+    if _normalize_sport_label(sport) == "FOOTBALL":
         entity = _normalize_football_team(entity_name)
         selected = [
             r for r in verified
@@ -329,14 +313,13 @@ def build_last20_entity_features(
     losses = sum(str(r.get("result", "")).upper() in {"L", "LOSS", "LOST"} for r in games)
     scores = []
     for row in games:
-        # Only parse unambiguous single-period numeric score formats.
-        match = re.fullmatch(r"\s*(\d+)\s*[-:]\s*(\d+)\s*", str(row.get("score", "")))
+        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", str(row.get("score", "")))
         if match:
             scores.append((int(match.group(1)), int(match.group(2))))
 
     count = len(games)
     return {
-        "sport": sport.strip().upper(),
+        "sport": _normalize_sport_label(sport),
         "entity_name": entity_name,
         "before_utc": _utc(before_utc).isoformat(),
         "lookback": n,
@@ -356,13 +339,17 @@ def build_last20_entity_features(
             "competition": r["competition"],
             "venue_or_surface": r.get("venue_or_surface"),
             "independent_owner_count": r["independent_owner_count"],
-            "corroborating_owner_keys": r["corroborating_owner_keys"],
-            "corroborating_upstream_owner_ids": r["corroborating_upstream_owner_ids"],
+            "primary_source_id": r["primary_source_id"],
+            "control_source_id": r["control_source_id"],
+            "primary_upstream_owner_id": r["primary_upstream_owner_id"],
+            "control_upstream_owner_id": r["control_upstream_owner_id"],
+            "qc_audit_id": r["qc_audit_id"],
+            "qc_policy_version": r["qc_policy_version"],
         } for r in games],
         "data_warning": (
-            "Fewer than requested verified completed matches; no missing games were imputed."
+            "Fewer than requested primary/control QC-verified completed matches; no missing games were imputed."
             if count < n else None
         ),
-        "verification_rule": "three independent upstream owners",
+        "verification_rule": "exactly one primary plus one independent control with current rights and passing QC",
         "prediction_eligible": False,
     }
