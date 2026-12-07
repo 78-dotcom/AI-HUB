@@ -141,6 +141,16 @@ oriented_team_rows as (
      and history_source.rights_cleared is true
      and history_source.rights_reviewed_at_utc is not null
      and nullif(btrim(history_source.rights_notes), '') is not null
+     and nullif(btrim(history_source.base_url), '') is not null
+     and h.source_url ~ '^https://[^/:?#]+'
+     and (
+         lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\\.', '')) =
+             lower(regexp_replace(substring(history_source.base_url from '^https?://([^/:?#]+)'), '^www\\.', ''))
+         or lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\\.', '')) like
+             ('%.' || lower(regexp_replace(substring(history_source.base_url from '^https?://([^/:?#]+)'), '^www\\.', '')))
+         or lower(regexp_replace(substring(history_source.base_url from '^https?://([^/:?#]+)'), '^www\\.', '')) = 'github.com'
+            and lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\\.', '')) = 'raw.githubusercontent.com'
+     )
     join mfq.source_owner_registry history_owner
       on history_owner.upstream_owner_id = history_source.upstream_owner_id
      and history_owner.owner_key = 'openfootball_project'
