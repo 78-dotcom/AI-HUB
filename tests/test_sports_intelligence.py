@@ -101,7 +101,7 @@ class SportsIntelligenceTests(unittest.TestCase):
             SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
 
 
-    def test_complete_six_factor_evidence_requires_two_distinct_sources(self):
+    def test_each_six_factor_fact_requires_exactly_one_primary_and_one_control(self):
         candidate = {
             "id": "nhl-crosscheck",
             "sport": "NHL",
@@ -129,26 +129,38 @@ class SportsIntelligenceTests(unittest.TestCase):
                 "favorite_not_scoring_first_risk": 4,
             },
             "evidence_refs": {
-                "statistics_form": "https://one-source.example/stats",
-                "lineups_injuries": "https://one-source.example/lineups",
-                "tactics_opponent": "https://one-source.example/tactics",
-                "motivation_psychology": "https://one-source.example/news",
-                "fatigue_schedule": "https://one-source.example/schedule",
-                "odds_movement": "https://one-source.example/odds",
+                key: [f"https://primary.example/{key}", f"https://control.example/{key}"]
+                for key in (
+                    "statistics_form", "lineups_injuries", "tactics_opponent",
+                    "motivation_psychology", "fatigue_schedule", "odds_movement",
+                )
             },
         }
-        with self.assertRaisesRegex(ValidationError, "two distinct HTTPS source domains"):
-            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
 
-        candidate["evidence_refs"]["statistics_form"] = "last-10 verified"
-        candidate["evidence_refs"]["odds_movement"] = "https://second-source.example/odds"
-        with self.assertRaisesRegex(ValidationError, "valid HTTPS URL"):
-            SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
+        single_source = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
+        single_source["evidence_refs"]["statistics_form"] = ["https://primary.example/stats"]
+        with self.assertRaisesRegex(ValidationError, "exactly one primary"):
+            SportsIntelligenceRequest.model_validate({"candidates": [single_source]})
 
-        candidate["evidence_refs"]["statistics_form"] = "https://second-source.example/stats"
+        same_owner = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
+        same_owner["evidence_refs"]["statistics_form"] = [
+            "https://primary.example/stats", "https://www.primary.example/check-stats"
+        ]
+        with self.assertRaisesRegex(ValidationError, "exactly one primary"):
+            SportsIntelligenceRequest.model_validate({"candidates": [same_owner]})
+
+        three_sources = {**candidate, "evidence_refs": dict(candidate["evidence_refs"])}
+        three_sources["evidence_refs"]["statistics_form"] = [
+            "https://primary.example/stats",
+            "https://control.example/stats",
+            "https://extra.example/stats",
+        ]
+        with self.assertRaisesRegex(ValidationError, "exactly one primary"):
+            SportsIntelligenceRequest.model_validate({"candidates": [three_sources]})
+
         validated = SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
         self.assertEqual(len(validated.candidates), 1)
-
+        self.assertEqual(len(validated.candidates[0].evidence_refs["statistics_form"]), 2)
 
 if __name__ == "__main__":
     unittest.main()
