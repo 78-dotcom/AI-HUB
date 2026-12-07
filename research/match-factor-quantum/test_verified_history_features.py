@@ -30,6 +30,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
             "verification_basis": f"Verified upstream owner for {owner}",
             "source_enabled": True,
             "source_rights_cleared": True,
+            "rights_reviewed_at_utc": "2026-10-01T00:00:00Z",
+            "rights_notes": "Commercial use reviewed; attribution retained.",
             "source_id": f"source-{owner}",
             "source_url": f"{base_url}/game/{i}",
             "base_url": base_url,
@@ -58,6 +60,11 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         disabled = self.row(0, "third", source_enabled=False)
         self.assertEqual(verified_history_rows([rows[0], rows[1], disabled], "NHL", "2026-12-01T00:00:00Z"), [])
         unlicensed = self.row(0, "third", source_rights_cleared=False)
+        self.assertEqual(verified_history_rows([rows[0], rows[1], unlicensed], "NHL", "2026-12-01T00:00:00Z"), [])
+        missing_rights_review = self.row(0, "third", rights_reviewed_at_utc="")
+        self.assertEqual(verified_history_rows([rows[0], rows[1], missing_rights_review], "NHL", "2026-12-01T00:00:00Z"), [])
+        missing_rights_notes = self.row(0, "third", rights_notes="")
+        self.assertEqual(verified_history_rows([rows[0], rows[1], missing_rights_notes], "NHL", "2026-12-01T00:00:00Z"), [])
         self.assertEqual(verified_history_rows([rows[0], rows[1], unlicensed], "NHL", "2026-12-01T00:00:00Z"), [])
         missing_basis = self.row(0, "third", verification_basis="")
         self.assertEqual(verified_history_rows([rows[0], rows[1], missing_basis], "NHL", "2026-12-01T00:00:00Z"), [])
@@ -186,6 +193,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         rpc_sql = rpc_migration.read_text(encoding="utf-8")
         self.assertEqual(rpc_sql.count("s.enabled as source_enabled"), 2)
         self.assertEqual(rpc_sql.count("s.rights_cleared as source_rights_cleared"), 2)
+        self.assertEqual(rpc_sql.count("s.rights_reviewed_at_utc"), 2)
+        self.assertEqual(rpc_sql.count("s.rights_notes"), 2)
         self.assertEqual(rpc_sql.count("s.base_url"), 2)
         self.assertNotIn("s.owner_key", rpc_sql)
         self.assertIn("own.owner_key", rpc_sql)
