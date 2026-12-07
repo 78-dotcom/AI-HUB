@@ -350,6 +350,6 @@ def build_last20_entity_features(
             "Fewer than requested verified completed matches; no missing games were imputed."
             if count < n else None
         ),
-        "verification_rule": "one primary plus one independent control source",
+        "verification_rule": "three independent upstream owners",
         "prediction_eligible": False,
     }
