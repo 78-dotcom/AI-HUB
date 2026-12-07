@@ -208,6 +208,23 @@ def get_game_preview(
     })
 
 
+def get_team_schedule(sport: str, league: str, team_id: str) -> Any:
+    return call_tool("get_team", {
+        "sport": sport,
+        "league": league,
+        "teamId": str(team_id),
+        "view": "schedule",
+    })
+
+
+def get_athlete_gamelog(sport: str, league: str, athlete_id: str) -> Any:
+    return call_tool("get_athlete_gamelog", {
+        "sport": sport,
+        "league": league,
+        "athleteId": str(athlete_id),
+    })
+
+
 def get_team_game_stats(league: str, team: str, limit: int = 10) -> Any:
     if league not in {"mlb", "nba", "nfl", "nhl", "cfb", "cbb"}:
         raise ValueError(f"Team game stats are not supported for {league}.")
@@ -317,6 +334,55 @@ def _collect_names(value: Any) -> set[str]:
         for child in value:
             names.update(_collect_names(child))
     return names
+
+
+def _extract_rows(value: Any) -> list[dict[str, Any]]:
+    if isinstance(value, list):
+        return [row for row in value if isinstance(row, dict)]
+    if isinstance(value, dict):
+        for key in ("events", "games", "rows", "items", "results"):
+            rows = value.get(key)
+            if isinstance(rows, list):
+                return [row for row in rows if isinstance(row, dict)]
+    return []
+
+
+def _row_date_key(row: dict[str, Any]) -> str:
+    for key in ("date", "gameDate", "startDate", "eventDate", "game_date"):
+        value = row.get(key)
+        if isinstance(value, str):
+            digits = re.sub(r"[^0-9]", "", value)
+            if len(digits) >= 8:
+                return digits[:8]
+    return ""
+
+
+def _row_is_completed(row: dict[str, Any]) -> bool:
+    status = row.get("status")
+    if isinstance(status, dict):
+        status_type = status.get("type") or {}
+        completed = status_type.get("completed")
+        state = str(status_type.get("state") or status.get("state") or "").lower()
+        if completed is True or state in {"post", "final", "completed"}:
+            return True
+        if completed is False or state in {"pre", "in", "scheduled"}:
+            return False
+    if isinstance(status, str):
+        value = status.lower()
+        if "final" in value or "complete" in value or value == "post":
+            return True
+        if "scheduled" in value or value == "pre":
+            return False
+    return any(row.get(key) is not None for key in ("result", "score", "opponent", "opponentName"))
+
+
+def _last10_completed_rows(value: Any, cutoff_date: str) -> list[dict[str, Any]]:
+    rows = [
+        row for row in _extract_rows(value)
+        if _row_date_key(row) and _row_date_key(row) < cutoff_date and _row_is_completed(row)
+    ]
+    rows.sort(key=_row_date_key, reverse=True)
+    return rows[:10]
 
 
 def _collect_team_ids(value: Any) -> set[str]:
