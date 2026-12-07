@@ -48,7 +48,7 @@ SELECT
   min(h.score) AS score,
   h.canonical_event_key,
   h.canonical_entity_key,
-  count(DISTINCT s.upstream_owner_id)::integer AS independent_owner_count,
+  count(DISTINCT s.upstream_owner_id) AS independent_owner_count,
   array_agg(DISTINCT own.owner_key ORDER BY own.owner_key) AS corroborating_owner_keys,
   array_agg(DISTINCT s.upstream_owner_id::text ORDER BY s.upstream_owner_id::text) AS corroborating_upstream_owner_ids,
   array_agg(DISTINCT s.source_name ORDER BY s.source_name) AS corroborating_sources,
