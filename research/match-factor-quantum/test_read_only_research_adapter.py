@@ -130,6 +130,22 @@ class ReadOnlyResearchAdapterTests(unittest.TestCase):
             )
         self.assertEqual(bundle["sport"], "NBA")
 
+    def test_american_football_accepts_nfl_and_ncaa_history_labels(self):
+        payload = sample_bundle(sport="AMERICAN_FOOTBALL")
+        payload["research_observations"]["rows"][0]["sport"] = "NFL"
+        payload["entity_match_history"]["rows"][0]["sport"] = "NCAA_FOOTBALL"
+        with patch.object(
+            rpc.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(payload),
+        ):
+            bundle = adapter.load_research_evidence_bundle(
+                "AMERICAN_FOOTBALL", "2026-12-07T00:00:00Z",
+                page_size=1, max_rows_per_table=1,
+            )
+        self.assertEqual(bundle["sport"], "AMERICAN_FOOTBALL")
+        self.assertEqual(bundle["research_observations"][0]["sport"], "NFL")
+        self.assertEqual(bundle["entity_match_history"][0]["sport"], "NCAA_FOOTBALL")
+
     def test_rejects_post_cutoff_observation(self):
         payload = sample_bundle()
         payload["research_observations"]["rows"][0]["observed_at_utc"] = "2026-12-07T00:00:00+00:00"
