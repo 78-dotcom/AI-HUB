@@ -7,10 +7,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 
-from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid
+from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid, _sign_inference_record
 
 
 class HybridEngineTests(unittest.TestCase):
+    TEST_SIGNING_SECRET = "test-only-inference-signing-secret-32-bytes-minimum"
+
+    def signed_request(self, request, secret=None):
+        secret = secret or self.TEST_SIGNING_SECRET
+        for candidate in request.candidates:
+            candidate.inference_record_id = f"test-inference-{candidate.id}"
+            candidate.inference_signature = _sign_inference_record(
+                candidate.model_dump(), secret
+            )
+        return request
+
     def approved_registry(self, request):
         approvals = {}
         for candidate in request.candidates:
@@ -19,11 +30,13 @@ class HybridEngineTests(unittest.TestCase):
             approvals[key] = provenance
         return approvals
 
-    def analyze_with_server_approved_calibrations(self, request):
-        approvals = self.approved_registry(request)
-        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+    def analyze_with_server_approved_calibrations(self, request, approvals=None, enabled=True):
+        request = self.signed_request(request)
+        if approvals is None:
+            approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", enabled), patch.dict(
             "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
-        ):
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
             return analyze_hybrid(request)
 
     def make_request(self):
@@ -204,10 +217,9 @@ class HybridEngineTests(unittest.TestCase):
 
     def test_client_declared_metadata_without_server_approval_forces_no_bet(self):
         request = self.make_request()
-        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
-            "hybrid_engine.APPROVED_CALIBRATIONS", {}, clear=True
-        ):
-            result = analyze_hybrid(request)
+        result = self.analyze_with_server_approved_calibrations(
+            request, approvals={}, enabled=True
+        )
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["portfolio"], [])
         self.assertTrue(all(row["probability_gate"] == "INCOMPLETE" for row in result["candidates"]))
@@ -215,11 +227,9 @@ class HybridEngineTests(unittest.TestCase):
 
     def test_disabled_server_switch_forces_no_bet_even_with_matching_registry(self):
         request = self.make_request()
-        approvals = self.approved_registry(request)
-        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", False), patch.dict(
-            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
-        ):
-            result = analyze_hybrid(request)
+        result = self.analyze_with_server_approved_calibrations(
+            request, enabled=False
+        )
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["portfolio"], [])
         self.assertTrue(all("switch is disabled" in row["probability_gate_reason"] for row in result["candidates"]))
@@ -229,10 +239,9 @@ class HybridEngineTests(unittest.TestCase):
         approvals = self.approved_registry(request)
         for approval in approvals.values():
             approval["calibration_artifact_sha256"] = "b" * 64
-        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
-            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
-        ):
-            result = analyze_hybrid(request)
+        result = self.analyze_with_server_approved_calibrations(
+            request, approvals=approvals, enabled=True
+        )
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["portfolio"], [])
 
@@ -251,6 +260,40 @@ class HybridEngineTests(unittest.TestCase):
             "validation market does not match" in row["probability_gate_reason"]
             for row in result["candidates"]
         ))
+
+    def test_missing_server_signed_inference_forces_no_bet(self):
+        request = self.make_request()
+        approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all("Missing server-signed inference" in row["probability_gate_reason"] for row in result["candidates"]))
+
+    def test_tampering_with_probability_after_signing_forces_no_bet(self):
+        request = self.signed_request(self.make_request())
+        approvals = self.approved_registry(request)
+        request.candidates[0].classical_probability = 0.99
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertIn("signature does not match", result["candidates"][0]["probability_gate_reason"])
+
+    def test_missing_server_signing_secret_forces_no_bet(self):
+        request = self.signed_request(self.make_request())
+        approvals = self.approved_registry(request)
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", ""):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all("signing secret is not configured" in row["probability_gate_reason"] for row in result["candidates"]))
 
 
 if __name__ == "__main__":
