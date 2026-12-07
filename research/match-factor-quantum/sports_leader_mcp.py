@@ -34,7 +34,7 @@ def nhl_official_rights_authorized() -> bool:
     """NHL.com requests require separate enablement and documented written rights."""
     return (
         os.environ.get("MFQ_ENABLE_NHL_COM_API", "").strip().lower() == "true"
-        and nhl_official_rights_authorized()
+        and os.environ.get("MFQ_NHL_RIGHTS_CLEARED", "").strip().lower() == "true"
     )
 
 
@@ -42,7 +42,7 @@ def nba_official_rights_authorized() -> bool:
     """NBA.com requests require separate enablement and documented written rights."""
     return (
         os.environ.get("MFQ_ENABLE_NBA_COM_API", "").strip().lower() == "true"
-        and nba_official_rights_authorized()
+        and os.environ.get("MFQ_NBA_RIGHTS_CLEARED", "").strip().lower() == "true"
     )
 
 
