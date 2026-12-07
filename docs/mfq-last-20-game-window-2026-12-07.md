@@ -15,13 +15,13 @@ The cutoff is the scheduled event date. Rows on or after the cutoff date, rows n
 | NHL | 11,236 raw rows; 64 teams have 20+ raw scored events. Sportsleader/ESPN, NHL.com Stats, NHL EDGE and MoneyPuck are disabled pending rights. | No verified 20 |
 | NBA | 9,679 raw rows; 30 teams have 20+ raw scored events. Sportsleader/ESPN and NBA.com feeds are blocked pending rights. | No verified 20 |
 | KHL | 835 raw rows; 22 teams have 20+ raw scored events. KHL.ru and KHL Webcaster are disabled; they are one upstream owner. | No verified 20 |
-| Association football | 7,248 raw rows; 110 teams have 20+ raw scored events. OpenFootball + OpenLigaDB produce 588 verified team-perspective score rows for 18 Bundesliga teams × 34 matches in 2025/2026. | Historical 20+ exists for 18 teams, but no verified 2026/2027 current-form window |
+| Association football | 7,248 raw rows; 110 teams have 20+ raw scored events. OpenFootball + OpenLigaDB produce 588 two-source corroborated team-perspective score rows across 294 events and 18 Bundesliga teams (29–34 matches per team) in 2025/2026. This is below the current three-independent-source requirement and is not a verified training/backtest sample. | Historical 20+ exists for 18 teams, but no verified 2026/2027 current-form window |
 | Tennis | 10 raw player rows; no entity has 20 scored matches. Valuebetennis is a result-data candidate with field-level rights limitations; no independent pair is integrated. | No verified 20 |
-| American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. There are 0 eligible NFL 1+1 event groups after restricted ESPN/NFL/NCAA feeds were disabled; nflverse shares the NFL upstream owner. | No verified 20 |
+| American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. There are 0 eligible NFL three-source event groups after restricted ESPN/NFL/NCAA feeds were disabled; nflverse shares the NFL upstream owner. | No verified 20 |
 | Volleyball | 52 entity-history rows; separate 4,846 match-result observations and 332 season aggregates are from one 2019 UW-Madison dataset with unmapped per-match provenance. FIVB VIS is disabled pending rights. | No verified 20 |
 | MLB | 1,528 raw rows; 30 teams have 20+ raw scored events, but all lack canonical event keys. MLB Official Stats and Statcast/Baseball Savant are disabled pending written rights; Retrosheet is licensed for commercial use with attribution but is not yet ingested. | No verified 20 |
 
-The 588 verified football score rows are not a current-season sample: the latest match date is in May 2026. They must not be described as the latest 20 for a December 2026 fixture.
+The 588 two-source corroborated football score rows do not meet the current three-source rule and are not a current-season sample: the latest match date is in May 2026. They must not be described as verified or as the latest 20 for a December 2026 fixture.
 
 ## Collection and integration status
 
@@ -29,7 +29,7 @@ The provider collector can request up to 20 completed games where the API suppor
 
 PR #76 adds a read-only /api/research/last20 endpoint that:
 - validates strict pre-event cutoffs;
-- requires enabled sources and complete upstream-owner provenance for raw 1+1 rows;
+- requires enabled sources and three distinct upstream-owner IDs for verified rows;
 - reads the pre-verified football score view under the same archive-key RLS gate;
 - chooses the freshest verified sample rather than preferring a larger stale sample;
 - labels 2025/2026 Bundesliga history as historical baseline only;
