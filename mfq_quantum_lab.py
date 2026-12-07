@@ -38,7 +38,11 @@ from engine import Candidate, metrics  # noqa: E402
 from scan_sources import scan_all  # noqa: E402
 from read_adapters import UpstreamError, game_data, schedule, scores  # noqa: E402
 from sportapi_adapter import create_sportapi_router  # noqa: E402
-from hybrid_engine import create_hybrid_router  # noqa: E402
+from hybrid_engine import (  # noqa: E402
+    APPROVED_CALIBRATIONS,
+    CALIBRATION_DEPLOYMENT_ENABLED,
+    create_hybrid_router,
+)
 from classical_engine import create_classical_router  # noqa: E402
 from probability_engine import create_probability_router  # noqa: E402
 from sports_intelligence import create_sports_intelligence_router  # noqa: E402
@@ -425,8 +429,15 @@ def status() -> dict[str, Any]:
         "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
         "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
         "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
-        "hybrid_engine": "six-factor evidence gate + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
+        "hybrid_engine": "six-factor evidence gate + server-approved calibration registry and deployment switch + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
         "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "probability_model_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
+        "research_only_sports": ["AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "calibration_gate": {
+            "server_deployment_switch_enabled": CALIBRATION_DEPLOYMENT_ENABLED,
+            "server_approved_artifact_count": len(APPROVED_CALIBRATIONS),
+            "client_supplied_metadata_alone_is_sufficient": False,
+        },
         "limits": {
             "max_candidates": 30,
             "exact_solver_candidates": 18,
