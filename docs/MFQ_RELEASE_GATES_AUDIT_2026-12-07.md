@@ -368,3 +368,11 @@ The 70-file branch is the branch previously identified as having 34 unapplied br
 The six recovered files in PR #85 improve recovery of specific historical migrations, but do not change the fact that its 15-file directory is missing 71 live versions. The two unrecovered versions (155933 and 06212330) remain missing, and 37 other live versions are also absent from the 70-file branch.
 
 **Release consequence:** no branch may be used for `supabase db push`, reset/replay, or migration deployment. A correct recovery requires an ordered 81-version manifest, exact SQL recovery where possible, schema/ACL/trigger/function snapshots for every unrecovered migration, and a clean isolated replay proving equivalence to live. Do not copy all files from the 70/75-file branches: their 34/39 unapplied migrations are not in the live ledger and may contain superseded or conflicting state.
+
+
+### Observable effects of the two still-unrecovered migration versions
+
+- `20261205155933_mfq_align_verified_views_two_owner_threshold`: the current live definitions of `mfq.verified_research_facts`, `mfq.verified_entity_match_history` and `mfq.verified_entity_match_history_1plus1` enforce a two-source/two-owner threshold (the 1+1 view also exposes exact source and owner IDs). This is consistent with the migration name, but later migrations have further changed those definitions; it does not recover the original SQL.
+- `20261206212330_add_single_source_confidence_for_dependency_tolerant_mfq`: the live `mfq.research_observations_confidence_check` currently permits `confirmed`, `corroborated`, `single_source`, `provisional` and `unverified`; `entity_match_history_quality_status_check` also permits `single_source`. There is no live column or object literally named `single_source_confidence`. The current check constraints are observable effects, not proof of the missing migration's exact SQL.
+
+Keep both versions marked as unrecovered until the original SQL is obtained or a documented current-state baseline is built from catalog snapshots.
