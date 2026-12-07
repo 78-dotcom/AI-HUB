@@ -60,6 +60,11 @@ jobs:
                   for item in leagues
               ]
               print(f"{direction}: {section['status']}; " + (", ".join(counts) or "no provider coverage"))
+              for league_item in section.get("leagues", []):
+                  for game in (league_item.get("data") or {}).get("games", []):
+                      flags = game.get("mfq_data_qc_flags", [])
+                      if flags:
+                          print("DATA_QC:", direction, league_item["league"], game.get("name"), sorted(set(flags)))
           print(f"Saved {output}; prediction_eligible={result['prediction_eligible']}")
           PY
       - name: Upload read-only slate artifact
