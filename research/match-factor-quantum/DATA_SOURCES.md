@@ -1,14 +1,29 @@
 # Match-Factor Quantum — data source register
 
+## Active global source policy — exact 1+1
+
+This policy applies to all eight directions: NHL, NBA, KHL, major football, tennis, American football (NFL + NCAA), volleyball and MLB.
+
+- Every verified fact uses exactly one primary source plus exactly one independent control source.
+- Exactly two source records from two distinct registered upstream owners and owner-registry keys.
+- A third source is neither required nor counted. Candidate-source lists are pools of options, not instructions to collect every candidate.
+- A single source may be stored as raw/unverified, but cannot enter verified history, training, backtests, settlement or prediction evidence.
+- Rights, owner mapping, registered-host checks, exact field agreement and point-in-time cutoffs remain mandatory.
+
 ## Current ingestion status
 
-| Sport | Connector | Status | Notes |
-|---|---|---|---|
-| NHL | Normalized CSV import | Permission-gated | Automated NHL API harvesting/persistence is disabled pending written permission for the exact feed and intended use |
-| Football | football-data.org v4 | Implemented | Requires token; free-plan coverage and quotas apply |
-| NBA | Normalized CSV import | Available | Live provider not enabled until terms, fields and quota are verified |
-| KHL | Normalized CSV import | Available | No undocumented/private endpoint is called |
-| Tennis | Normalized CSV import | Available | Source license must be recorded before bulk import |
+| Direction | Current source position | Verified 1+1 status |
+|---|---|---|
+| NHL | Automated harvesting remains permission-gated; normalized imports require explicit rights | No verified pair |
+| Major football | OpenFootball + OpenLigaDB are enabled, rights-cleared and independently owned for event-level statistics | 294 verified event facts; no verified team-entity pair yet |
+| NBA | Normalized CSV import only; live provider not enabled until terms, fields and quota are verified | No verified pair |
+| KHL | Normalized CSV import only; no approved automated provider | No verified pair |
+| Tennis | Normalized CSV import only; source license must be recorded before bulk import | No verified pair |
+| American football (NFL + NCAA) | CollegeFootballData historical source is registered but not enabled for verified collection; independent control is missing | No verified pair |
+| Volleyball | Historical dataset candidates exist, but owner mapping/independent rights-cleared control is incomplete | No verified pair |
+| MLB | Retrosheet historical archive is enabled and rights-cleared as a single owner | One source only; no verified pair |
+
+Production registry snapshot: 108 source records; 4 enabled rights-cleared source records from 3 distinct owners. The two OpenFootball records share one owner and therefore count as one upstream owner. There are currently zero enabled, rights-cleared odds sources and zero independent odds-source pairs.
 
 ## Verified references
 
