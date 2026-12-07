@@ -224,7 +224,7 @@ def load_entity_match_history(
     if not 1 <= max_rows <= MAX_ROWS:
         raise ValueError(f"max_rows must be between 1 and {MAX_ROWS}")
     filters = {
-        "sport": f"eq.{normalized_sport}",
+        "sport": f"ilike.{normalized_sport}",
         "match_date": f"lt.{cutoff_date}",
         "collected_at_utc": f"lt.{cutoff.isoformat()}",
     }
