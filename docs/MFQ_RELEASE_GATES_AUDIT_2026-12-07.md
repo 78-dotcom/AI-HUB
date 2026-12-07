@@ -297,3 +297,17 @@ The row totals sum to 32,778. Source count or apparent domain count is not indep
 - Health advisor: no lints returned.
 
 No database permissions, policies, indexes or schema were changed during this advisor review.
+
+
+### OpenLigaDB licence/API terms cross-check
+
+The official OpenLigaDB licence page confirms that the dataset is ODbL 1.0 and permits commercial use, including paid products, subject to attribution, share-alike when redistributing a modified database, and no technical restrictions that defeat ODbL rights. It explicitly excludes team crests/logos and externally hosted images. It also confirms that data is user-entered, not imported from third-party databases, with no editorial review or accuracy/completeness/timeliness warranty.
+
+The separate API Terms of Use describe the service as aimed at hobby and specialist applications and require fair-use behavior: use `getlastchangedate` for cheap polling, no more than one request every 30–60 seconds per league during live matches, central caching for larger audiences, jitter, and exponential backoff on 429/5xx. They ask for a meaningful User-Agent with application name and contact details. Access is currently free and unauthenticated, but may later require registration/quotas. For a larger public/commercial rollout, the project should notify/contact the operator and document that contact; this is an API-access/availability check separate from ODbL data rights.
+
+Official references checked:
+- https://www.openligadb.de/en/license
+- https://www.openligadb.de/en/terms-of-use
+- https://api.openligadb.de/index.html
+
+The current source registry records ODbL commercial-use rights and fair-use limitations. Do not treat the absence of an API key as unlimited throughput or guaranteed service availability. The current repository's general `data_ingest.py` has a generic User-Agent without contact details but does not implement an OpenLigaDB collector; any future OpenLigaDB adapter must set the requested contact-bearing User-Agent and central cache/rate-limit behavior before live use.
