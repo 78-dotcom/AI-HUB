@@ -12,7 +12,7 @@ from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid
 
 class HybridEngineTests(unittest.TestCase):
     def make_request(self):
-        sports = ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"]
+        sports = ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"]
         candidates = []
         for index, sport in enumerate(sports):
             candidates.append({
@@ -75,14 +75,14 @@ class HybridEngineTests(unittest.TestCase):
             seed=17,
         )
 
-    def test_all_five_sports_flow_through_one_hybrid_portfolio(self):
+    def test_all_eight_sports_flow_through_one_hybrid_portfolio(self):
         with patch.dict("os.environ", {
             "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
             "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
         }):
             result = analyze_hybrid(self.make_request())
         self.assertEqual(result["status"], "ANALYZED")
-        self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"})
+        self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"})
         self.assertTrue(all(result["coverage"][sport]["submitted"] == 1 for sport in result["coverage"]))
         self.assertLessEqual(len(result["portfolio"]), 3)
         self.assertIn("exact_classical", result["solver_comparison"])
