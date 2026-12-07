@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 RPC_NAME = "mfq_read_research_bundle"
 MAX_PAGE_SIZE = 500
@@ -50,6 +51,23 @@ def _utc(value: str) -> datetime:
     if parsed > datetime.now(timezone.utc):
         raise ResearchDataError("before_utc cannot be in the future.")
     return parsed
+
+
+def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
+    try:
+        source = urlparse(str(row.get("source_url") or ""))
+        base = urlparse(str(row.get("base_url") or ""))
+    except ValueError:
+        return False
+    if source.scheme != "https" or not source.hostname or base.scheme not in {"https", "http"} or not base.hostname:
+        return False
+    source_host = source.hostname.lower().removeprefix("www.")
+    base_host = base.hostname.lower().removeprefix("www.")
+    return (
+        source_host == base_host
+        or source_host.endswith("." + base_host)
+        or (base_host == "github.com" and source_host == "raw.githubusercontent.com")
+    )
 
 
 def _rpc(
@@ -120,7 +138,13 @@ def load_research_evidence_bundle(
     observations: list[dict[str, Any]] = []
     history: list[dict[str, Any]] = []
     verified_scores: list[dict[str, Any]] = []
-    totals = {"research_observations": 0, "entity_match_history": 0, "verified_score_history": 0}
+    verified_entity_history: list[dict[str, Any]] = []
+    totals = {
+        "research_observations": 0,
+        "entity_match_history": 0,
+        "verified_score_history": 0,
+        "verified_entity_match_history": 0,
+    }
     offset = 0
 
     while offset < max_rows_per_table:
@@ -135,6 +159,7 @@ def load_research_evidence_bundle(
             ("research_observations", observations, "observed_at_utc"),
             ("entity_match_history", history, "collected_at_utc"),
             ("verified_score_history", verified_scores, "latest_collected_at_utc"),
+            ("verified_entity_match_history", verified_entity_history, "latest_collected_at_utc"),
         ):
             section = bundle.get(key)
             if not isinstance(section, dict) or not isinstance(section.get("rows"), list):
@@ -148,31 +173,41 @@ def load_research_evidence_bundle(
                     raise ResearchDataError(f"{key} contains post-cutoff evidence.")
                 if str(row.get("sport", "")).upper() not in SPORT_LABELS.get(normalized, {normalized}):
                     raise ResearchDataError(f"{key} contains a row for another sport.")
-                if key in {"entity_match_history", "verified_score_history"}:
+                if key in {"entity_match_history", "verified_score_history", "verified_entity_match_history"}:
                     try:
                         event_date = date.fromisoformat(str(row.get("match_date"))[:10])
                     except (TypeError, ValueError) as exc:
                         raise ResearchDataError(f"{key} contains an invalid match_date.") from exc
                     if event_date >= cutoff.date():
                         raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
-                if key == "verified_score_history":
-                    owners = row.get("corroborating_sources")
+                if key in {"verified_score_history", "verified_entity_match_history"}:
+                    owner_keys = row.get("corroborating_owner_keys")
                     owner_count = int(row.get("independent_owner_count") or 0)
                     if (
                         owner_count < 2
-                        or not isinstance(owners, list)
-                        or len({str(x).strip() for x in owners if str(x).strip()}) < 2
+                        or not isinstance(owner_keys, list)
+                        or len({str(x).strip() for x in owner_keys if str(x).strip()}) < 2
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).lower() != "team"
                         or not row.get("result")
                         or not row.get("score")
                     ):
-                        raise ResearchDataError("Verified score history failed its 1+1 provenance gate.")
+                        raise ResearchDataError(f"{key} failed its 1+1 upstream-owner provenance gate.")
                     eligibility_status = "verified_1plus1_research_only"
                 else:
-                    if not row.get("source_id") or not row.get("source_url"):
-                        raise ResearchDataError(f"{key} contains a row without provenance.")
+                    if (
+                        row.get("source_enabled") is not True
+                        or row.get("source_rights_cleared") is not True
+                        or not row.get("source_id")
+                        or not row.get("source_url")
+                        or not row.get("base_url")
+                        or not row.get("owner_key")
+                        or not row.get("upstream_owner_id")
+                        or not row.get("verification_basis")
+                        or not _source_url_matches_base_url(row)
+                    ):
+                        raise ResearchDataError(f"{key} contains a disabled, unlicensed or incomplete source record.")
                     eligibility_status = "research_only_unverified"
                 item = dict(row)
                 item["_mfq_table"] = key
@@ -193,8 +228,9 @@ def load_research_evidence_bundle(
         "research_observations": observations,
         "entity_match_history": history,
         "verified_score_history": verified_scores,
+        "verified_entity_match_history": verified_entity_history,
         "counts": totals,
         "prediction_eligible": False,
         "status": "research_only",
-        "warning": "Only verified_score_history rows have passed the stored 1+1 final-score gate; raw research remains unverified. All returned rows remain prediction-ineligible, and verified score rows contain no xG, shots or verified lineups.",
+        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the stored 1+1 upstream-owner gate. Raw research is rights-cleared but remains unverified. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
     }
