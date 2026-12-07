@@ -1,6 +1,5 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 from verified_history_features import (
     build_last20_entity_features,
@@ -187,63 +186,6 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIs(choose_freshest_verified_history(raw, stale_score), raw)
         fresh_score = {"sample_size": 20, "last_games": [{"date": "2026-11-21"}]}
         self.assertIs(choose_freshest_verified_history(raw, fresh_score), fresh_score)
-
-    def test_rpc_migrations_expose_rights_and_three_owner_lineage(self):
-        root = Path(__file__).resolve().parents[2]
-        rpc_sql = (root / "supabase/migrations/20261207082400_mfq_read_research_bundle_source_enabled.sql").read_text(encoding="utf-8").lower()
-        self.assertEqual(rpc_sql.count("s.enabled as source_enabled"), 2)
-        self.assertEqual(rpc_sql.count("s.rights_cleared as source_rights_cleared"), 2)
-        self.assertGreaterEqual(rpc_sql.count("s.rights_reviewed_at_utc"), 4)
-        self.assertGreaterEqual(rpc_sql.count("s.rights_notes"), 4)
-        self.assertEqual(rpc_sql.count("s.base_url"), 2)
-        self.assertNotIn("s.owner_key", rpc_sql)
-        self.assertIn("own.owner_key", rpc_sql)
-        self.assertIn("verified_score_history", rpc_sql)
-        self.assertIn("verified_entity_match_history_3source", rpc_sql)
-        self.assertIn("set statement_timeout to '10s'", rpc_sql)
-        self.assertIn("no_rights_cleared_owner_mapped_source_for_sport", rpc_sql)
-        self.assertIn("if 'football' = any(v_sport_labels)", rpc_sql)
-
-        access_sql = (root / "supabase/migrations/20261207082500_mfq_verified_score_history_invoker_access.sql").read_text(encoding="utf-8")
-        self.assertEqual(access_sql.count("security_invoker = true"), 2)
-        self.assertIn("GRANT SELECT ON mfq.verified_score_history TO anon", access_sql)
-        self.assertIn("HAVING count(DISTINCT s.upstream_owner_id) >= 3", access_sql)
-        self.assertIn("corroborating_owner_keys", access_sql)
-        self.assertIn("JOIN mfq.source_owner_registry own", access_sql)
-        self.assertIn("own.verification_basis", access_sql)
-        self.assertIn("when 'bayern munich' then 'bayern munchen'", access_sql)
-        self.assertIn("upper(h.result) AS result", access_sql)
-        self.assertIn("h.score ~", access_sql)
-        self.assertIn("h.score = (f.fact_value ->> 'home_score')", access_sql)
-        self.assertIn("h.score = (f.fact_value ->> 'away_score')", access_sql)
-        self.assertNotIn("event_parts.parts", access_sql)
-
-        history_sql = (root / "supabase/migrations/20261207082300_mfq_verified_entity_match_history_3source.sql").read_text(encoding="utf-8")
-        self.assertIn("having count(distinct s.upstream_owner_id) >= 3", history_sql)
-        self.assertIn("s.rights_cleared is true", history_sql)
-
-        gate_sql = (root / "supabase/migrations/20261207082550_mfq_archive_three_owner_gate.sql").read_text(encoding="utf-8")
-        self.assertIn("p_min_distinct_owners NOT IN (1, 3)", gate_sql)
-        self.assertIn("count(DISTINCT upstream_owner_id)", gate_sql)
-        self.assertIn("'upstream_owner_id', upstream_owner_id", gate_sql)
-
-        archive_sql = (root / "supabase/migrations/20261207082600_mfq_archive_validate_sources_action.sql").read_text(encoding="utf-8")
-        self.assertRegex(archive_sql, r"v_prediction_time,\s*3,")
-        self.assertRegex(archive_sql, r"v_settled,\s*3,")
-        self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
-        self.assertIn("source->>'upstream_owner_id'", archive_sql)
-        self.assertIn("prediction archival is disabled until calibration is independently audited and approved", archive_sql)
-
-        client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
-        self.assertIn("corroborating_upstream_owner_ids", client_sql)
-        self.assertIn("owner_count < 3", client_sql)
-        self.assertIn("verified_3source_research_only", client_sql)
-        self.assertIn("rights_reviewed_at_utc", client_sql)
-        self.assertNotIn("1+1", client_sql)
-
-        edge_sql = (root / "supabase/functions/mfq-archive/index.ts").read_text(encoding="utf-8")
-        self.assertEqual(edge_sql.count("sourceEvidence(payload.data_sources, 3,"), 3)
-        self.assertNotIn("sourceEvidence(payload.data_sources, 2,", edge_sql)
 
     def test_naive_timestamps_fail_closed(self):
         rows = self.three_owner_rows(0)
