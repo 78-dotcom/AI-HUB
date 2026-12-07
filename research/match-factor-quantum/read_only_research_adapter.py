@@ -144,6 +144,11 @@ def _stamp_research_only(row: dict[str, Any], table: str) -> dict[str, Any]:
     item["_mfq_table"] = table
     item["prediction_eligible"] = False
     item["eligibility_status"] = "research_only_unverified"
+    item["canonical_identity_complete"] = bool(
+        item.get("canonical_event_key") and (
+            item.get("canonical_fact_key") or item.get("canonical_entity_key")
+        )
+    )
     item["eligibility_reason"] = (
         "Raw research rows are not approved model inputs. A rights-cleared "
         "Primary assignment and a passing independent-Control QC audit are "
@@ -168,7 +173,7 @@ def load_research_observations(
     if not 1 <= max_rows <= MAX_ROWS:
         raise ValueError(f"max_rows must be between 1 and {MAX_ROWS}")
     filters = {
-        "sport": f"eq.{normalized_sport}",
+        "sport": f"ilike.{normalized_sport}",
         "observed_at_utc": f"lt.{cutoff.isoformat()}",
     }
     if fact_types is not None:
@@ -245,8 +250,7 @@ def load_entity_match_history(
             raise ResearchDataError("Supabase returned history for another sport.")
         if not row.get("source_id") or not row.get("source_url"):
             raise ResearchDataError("History row lacks source provenance.")
-        if not row.get("canonical_event_key") or not row.get("canonical_entity_key"):
-            raise ResearchDataError("History row lacks canonical identity keys.")
+        # Older imported rows can lack canonical keys; retain for research/QC only.
         output.append(_stamp_research_only(row, "entity_match_history"))
     return output
 
