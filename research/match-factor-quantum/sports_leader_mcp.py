@@ -494,36 +494,48 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                 team_obj["mfq_last10_error"] = str(exc)[:240]
 
     roster_tasks: dict[tuple[str, str, str], None] = {}
+    nhl_roster_tasks: dict[str, None] = {}
     league_catalog_tasks: dict[tuple[str, str], None] = {}
     for game, direction, sport, league, event_id in (preview_tasks.values() if include_identity_checks else []):
-        if direction in {"NHL", "NBA", "AMERICAN_FOOTBALL"}:
+        if direction == "NHL":
+            for side in ("home", "away"):
+                team_obj = game.get(side) or {}
+                team_abbrev = str(team_obj.get("abbrev") or "").strip().upper()
+                if team_abbrev:
+                    nhl_roster_tasks[team_abbrev] = None
+        elif direction == "NBA":
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
                 team_id = str(team_obj.get("id") or "").strip()
                 if team_id:
                     roster_tasks[(sport, league, team_id)] = None
-        if direction == "FOOTBALL":
+        elif direction == "FOOTBALL":
             league_catalog_tasks[(sport, league)] = None
 
     enrichment.update({
         "rosters_requested": len(roster_tasks),
         "rosters_ok": 0,
+        "nhl_official_rosters_requested": len(nhl_roster_tasks),
+        "nhl_official_rosters_ok": 0,
         "league_catalogs_requested": len(league_catalog_tasks),
         "league_catalogs_ok": 0,
         "identity_flags": 0,
         "identity_checks_skipped": not include_identity_checks,
     })
     if include_identity_checks and (roster_tasks or league_catalog_tasks):
-        # The provider enforces a shared request budget. The slate, preview and
-        # last-ten phases can use up one minute; wait for the next window before
-        # requesting rosters and league membership.
+        # Wait for the sports-leader shared request window to reset before
+        # requesting provider rosters and league membership.
         time.sleep(65)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
-            pool.submit(get_team_roster, sport, league, team_id): ("roster", (sport, league, team_id))
+            pool.submit(get_team_roster, sport, league, team_id): ("nba_roster", (sport, league, team_id))
             for sport, league, team_id in roster_tasks
         }
+        futures.update({
+            pool.submit(get_official_nhl_roster, team_abbrev): ("nhl_roster", team_abbrev)
+            for team_abbrev in nhl_roster_tasks
+        })
         futures.update({
             pool.submit(get_teams, sport, league): ("league_catalog", (sport, league))
             for sport, league in league_catalog_tasks
@@ -532,32 +544,73 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             kind, key = futures[future]
             try:
                 result_data = future.result()
-                if kind == "roster":
+                if kind == "nba_roster":
                     sport, league, team_id = key
                     names = _collect_names(result_data)
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
-                        if (game_sport, game_league) != (sport, league):
+                        if direction != "NBA" or (game_sport, game_league) != (sport, league):
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") != team_id:
                                 continue
-                            team_obj["mfq_roster_player_names"] = sorted(names)
+                            flags = []
+                            injury_checks = []
+                            if len(names) >= 5:
+                                injuries = list(team_obj.get("keyInjuries") or [])
+                                preview = game.get("mfq_provider_preview") or {}
+                                preview_injuries = (preview.get("injuries") or {}).get(side) or []
+                                if isinstance(preview_injuries, list):
+                                    injuries.extend(preview_injuries)
+                                seen_injuries = set()
+                                for injury in injuries:
+                                    if not isinstance(injury, dict):
+                                        continue
+                                    player = str(injury.get("player") or injury.get("name") or "").strip()
+                                    normalized = _normalize_person_name(player) if player else ""
+                                    if not normalized or normalized in seen_injuries:
+                                        continue
+                                    seen_injuries.add(normalized)
+                                    on_roster = normalized in names
+                                    injury_checks.append({"player": player, "on_roster": on_roster})
+                                    if not on_roster:
+                                        flags.append("INJURY_PLAYER_NOT_ON_TEAM_ROSTER")
                             team_obj["mfq_roster_name_count"] = len(names)
-                            team_obj["mfq_roster_prediction_eligible"] = False
-                            preview = game.get("mfq_provider_preview") or {}
+                            team_obj["mfq_identity_validation"] = {
+                                "roster_source": "sports-leader-mcp team roster",
+                                "roster_status": "verified" if len(names) >= 5 else "insufficient_roster_data",
+                                "injury_players": injury_checks,
+                                "flags": sorted(set(flags)),
+                                "prediction_eligible": False,
+                            }
+                            if flags:
+                                game.setdefault("mfq_data_qc_flags", [])
+                                game["mfq_data_qc_flags"].extend(flag for flag in flags if flag not in game["mfq_data_qc_flags"])
+                            enrichment["identity_flags"] += len(flags)
+                    enrichment["rosters_ok"] += 1
+                elif kind == "nhl_roster":
+                    team_abbrev = key
+                    names = result_data
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "NHL":
+                            continue
+                        preview = game.get("mfq_provider_preview") or {}
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            if str(team_obj.get("abbrev") or "").strip().upper() != team_abbrev:
+                                continue
                             probable = (preview.get("probables") or {}).get(side) or {}
                             goalie_name = str(probable.get("player") or "").strip()
-                            flags = []
                             goalie_status = "not_applicable"
-                            if direction == "NHL" and goalie_name:
+                            flags = []
+                            if goalie_name:
                                 goalie_status = (
-                                    "on_roster"
+                                    "on_official_roster"
                                     if _normalize_person_name(goalie_name) in names
-                                    else "not_found"
+                                    else "not_found_on_official_roster"
                                 )
-                                if goalie_status == "not_found":
-                                    flags.append("GOALIE_NOT_ON_TEAM_ROSTER")
+                                if goalie_status == "not_found_on_official_roster":
+                                    flags.append("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER")
                             injuries = list(team_obj.get("keyInjuries") or [])
                             preview_injuries = (preview.get("injuries") or {}).get(side) or []
                             if isinstance(preview_injuries, list):
@@ -573,19 +626,24 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                     continue
                                 seen_injuries.add(normalized)
                                 on_roster = normalized in names
-                                injury_checks.append({"player": player, "on_roster": on_roster})
+                                injury_checks.append({"player": player, "on_official_roster": on_roster})
                                 if not on_roster:
-                                    flags.append("INJURY_PLAYER_NOT_ON_TEAM_ROSTER")
+                                    flags.append("INJURY_PLAYER_NOT_ON_OFFICIAL_NHL_ROSTER")
+                            team_obj["mfq_roster_name_count"] = len(names)
+                            team_obj["mfq_roster_source_url"] = f"https://api-web.nhle.com/v1/roster/{team_abbrev}/current"
                             team_obj["mfq_identity_validation"] = {
+                                "roster_source": "NHL official API",
+                                "roster_status": "verified",
                                 "probable_goalie": {"name": goalie_name, "status": goalie_status},
                                 "injury_players": injury_checks,
                                 "flags": sorted(set(flags)),
                                 "prediction_eligible": False,
                             }
-                            game.setdefault("mfq_data_qc_flags", [])
-                            game["mfq_data_qc_flags"].extend(flag for flag in flags if flag not in game["mfq_data_qc_flags"])
+                            if flags:
+                                game.setdefault("mfq_data_qc_flags", [])
+                                game["mfq_data_qc_flags"].extend(flag for flag in flags if flag not in game["mfq_data_qc_flags"])
                             enrichment["identity_flags"] += len(flags)
-                    enrichment["rosters_ok"] += 1
+                    enrichment["nhl_official_rosters_ok"] += 1
                 else:
                     sport, league = key
                     team_ids = _collect_team_ids(result_data)
@@ -606,14 +664,23 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         }
                     enrichment["league_catalogs_ok"] += 1
             except (SportsLeaderMCPError, ValueError) as exc:
-                if kind == "roster":
+                if kind == "nba_roster":
                     sport, league, team_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
-                        if (game_sport, game_league) != (sport, league):
+                        if direction != "NBA" or (game_sport, game_league) != (sport, league):
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") == team_id:
+                                team_obj["mfq_roster_error"] = str(exc)[:240]
+                elif kind == "nhl_roster":
+                    team_abbrev = key
+                    for game, direction, game_sport, game_league, event_id in preview_tasks.values():
+                        if direction != "NHL":
+                            continue
+                        for side in ("home", "away"):
+                            team_obj = game.get(side) or {}
+                            if str(team_obj.get("abbrev") or "").strip().upper() == team_abbrev:
                                 team_obj["mfq_roster_error"] = str(exc)[:240]
                 else:
                     sport, league = key
