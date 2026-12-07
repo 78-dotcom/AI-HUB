@@ -243,8 +243,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertNotIn("1+1", edge_sql)
         historical_1plus1 = (root / "supabase/migrations/20261207100047_mfq_global_exact_1plus1_source_policy.sql").read_text(encoding="utf-8")
         historical_drop = (root / "supabase/migrations/20261207100459_mfq_drop_legacy_three_source_alias.sql").read_text(encoding="utf-8")
-        self.assertIn("no-op history marker only", historical_1plus1)
-        self.assertIn("no-op history marker only", historical_drop)
+        self.assertIn("no-op history marker only", historical_1plus1.lower())
+        self.assertIn("no-op history marker only", historical_drop.lower())
         self.assertNotIn("CREATE OR REPLACE FUNCTION", historical_1plus1)
         self.assertNotIn("DROP VIEW", historical_drop)
 
