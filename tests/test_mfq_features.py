@@ -7,10 +7,10 @@ features=importlib.util.module_from_spec(SPEC); sys.modules[SPEC.name]=features;
 class FeatureTests(unittest.TestCase):
  def setUp(self):
   self.events=[
-   {"event_id":"old1","sport":"FOOTBALL","start_time_utc":"2026-11-01T12:00:00Z","home_name":"A","away_name":"C","status":"FINISHED","home_score":2,"away_score":0},
-   {"event_id":"old2","sport":"FOOTBALL","start_time_utc":"2026-11-08T12:00:00Z","home_name":"B","away_name":"A","status":"FINISHED","home_score":1,"away_score":1},
-   {"event_id":"target","sport":"FOOTBALL","start_time_utc":"2026-11-15T12:00:00Z","home_name":"A","away_name":"B","status":"SCHEDULED","home_score":None,"away_score":None},
-   {"event_id":"future","sport":"FOOTBALL","start_time_utc":"2026-11-22T12:00:00Z","home_name":"A","away_name":"B","status":"FINISHED","home_score":0,"away_score":5},
+   {"event_id":"old1","sport":"FOOTBALL","competition":"Premier League","start_time_utc":"2026-11-01T12:00:00Z","home_name":"A","away_name":"C","status":"FINISHED","home_score":2,"away_score":0},
+   {"event_id":"old2","sport":"FOOTBALL","competition":"Premier League","start_time_utc":"2026-11-08T12:00:00Z","home_name":"B","away_name":"A","status":"FINISHED","home_score":1,"away_score":1},
+   {"event_id":"target","sport":"FOOTBALL","competition":"Premier League","start_time_utc":"2026-11-15T12:00:00Z","home_name":"A","away_name":"B","status":"SCHEDULED","home_score":None,"away_score":None},
+   {"event_id":"future","sport":"FOOTBALL","competition":"Premier League","start_time_utc":"2026-11-22T12:00:00Z","home_name":"A","away_name":"B","status":"FINISHED","home_score":0,"away_score":5},
   ]
  def test_strict_pre_match_cutoff(self):
   result=features.build_team_features(self.events,"target",10)
