@@ -72,60 +72,10 @@ BEGIN
             'prediction_eligible', false
         );
     ELSIF p_action = 'prediction' THEN
-        v_event_id := nullif(btrim(p_payload->>'event_id'), '');
-        v_sport := upper(nullif(btrim(p_payload->>'sport'), ''));
-        v_market := nullif(btrim(p_payload->>'market'), '');
-        v_model_name := nullif(btrim(p_payload->>'model_name'), '');
-        v_model_version := nullif(btrim(p_payload->>'model_version'), '');
-        v_kickoff := (p_payload->>'kickoff_utc')::timestamptz;
-        v_prediction_time := (p_payload->>'prediction_time_utc')::timestamptz;
-        v_probabilities := p_payload->'probabilities';
-        v_sources := p_payload->'data_sources';
-        IF v_event_id IS NULL OR v_market IS NULL OR v_model_name IS NULL OR v_model_version IS NULL THEN
-            RAISE EXCEPTION 'required prediction fields are missing' USING ERRCODE = '22023';
-        END IF;
-        IF v_sport NOT IN ('NHL','NBA','KHL','FOOTBALL','TENNIS','AMERICAN_FOOTBALL','VOLLEYBALL','MLB') THEN
-            RAISE EXCEPTION 'unsupported sport' USING ERRCODE = '22023';
-        END IF;
-        IF v_kickoff IS NULL OR v_prediction_time IS NULL OR v_prediction_time >= v_kickoff
-           OR clock_timestamp() >= v_kickoff OR v_prediction_time > clock_timestamp() + interval '30 seconds' THEN
-            RAISE EXCEPTION 'prediction must be archived before kickoff with a valid timestamp' USING ERRCODE = '22023';
-        END IF;
-        IF jsonb_typeof(v_probabilities) IS DISTINCT FROM 'object' THEN
-            RAISE EXCEPTION 'probabilities must be a JSON object' USING ERRCODE = '22023';
-        END IF;
-        SELECT count(*) INTO v_bad FROM jsonb_object_keys(v_probabilities);
-        IF v_bad < 2 OR v_bad > 10 THEN
-            RAISE EXCEPTION 'probabilities must contain 2 to 10 outcomes' USING ERRCODE = '22023';
-        END IF;
-        SELECT sum(value::numeric) INTO v_total FROM jsonb_each_text(v_probabilities);
-        SELECT count(*) INTO v_bad FROM jsonb_each_text(v_probabilities)
-         WHERE key = '' OR value::numeric < 0 OR value::numeric > 1;
-        IF v_bad > 0 OR abs(v_total - 1) > 0.000001 THEN
-            RAISE EXCEPTION 'probabilities must be in [0,1] and sum to 1' USING ERRCODE = '22023';
-        END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 3, v_sport, ARRAY['official_league','statistics','analytics','news','odds','community']);
-        IF p_payload ? 'feature_snapshot_sha256'
-           AND p_payload->>'feature_snapshot_sha256' IS NOT NULL
-           AND p_payload->>'feature_snapshot_sha256' !~ '^[0-9a-fA-F]{64}$' THEN
-            RAISE EXCEPTION 'feature snapshot hash must be SHA-256 hex' USING ERRCODE = '22023';
-        END IF;
-        INSERT INTO mfq.predictions (
-            event_id,sport,market,kickoff_utc,prediction_time_utc,probabilities,
-            model_name,model_version,data_sources,feature_snapshot_sha256,notes
-        ) VALUES (
-            v_event_id,v_sport,v_market,v_kickoff,v_prediction_time,v_probabilities,
-            v_model_name,v_model_version,v_verified_sources,
-            nullif(p_payload->>'feature_snapshot_sha256',''),coalesce(left(p_payload->>'notes',4000),'')
-        ) ON CONFLICT DO NOTHING RETURNING prediction_id INTO v_id;
-        IF v_id IS NULL THEN
-            SELECT prediction_id INTO v_id FROM mfq.predictions
-             WHERE event_id=v_event_id AND market=v_market
-               AND model_name=v_model_name AND model_version=v_model_version;
-            RETURN jsonb_build_object('ok',true,'duplicate',true,'prediction_id',v_id);
-        END IF;
-        RETURN jsonb_build_object('ok',true,'duplicate',false,'prediction_id',v_id);
-
+        -- Fail closed until model calibration has been independently audited,
+        -- approved and represented in a database-enforced provenance record.
+        RAISE EXCEPTION 'prediction archival is disabled until calibration is independently audited and approved'
+            USING ERRCODE = '55000';
     ELSIF p_action = 'odds' THEN
         v_prediction_id := (p_payload->>'prediction_id')::uuid;
         v_captured := (p_payload->>'captured_at_utc')::timestamptz;
