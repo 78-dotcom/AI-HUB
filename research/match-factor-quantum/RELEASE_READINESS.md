@@ -105,3 +105,10 @@ valid walk-forward betting result is currently available. Neither the D-Wave
 nor IBM QAOA adapter has been run on hardware; both require separately
 configured provider accounts, credentials, available hardware and budget
 approval.
+
+CI recheck after the audit documentation update (head
+`d4e5e627c29392143d8b4ee47e345a91cb38d81b`):
+- `MFQ Archive Edge Function Check`: passed (run 47781333191).
+- `MFQ quantum simulator tests`: passed (run 47781333208).
+- The read-only research-adapter workflow still has no run recorded for this
+  head; adapter unit tests remain unverified on the latest code.
