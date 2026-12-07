@@ -27,9 +27,9 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "opponent_name": "Opponent",
             "result": "W",
             "score": "3-1",
-            "independent_owner_count": 3,
-            "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb", "owner-third"],
-            "corroborating_sources": ["OpenFootball", "OpenLigaDB", "Independent Control"],
+            "independent_owner_count": 2,
+            "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
+            "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
             "latest_collected_at_utc": "2026-11-21T00:00:00Z",
             "canonical_event_key": "event-1",
             "canonical_entity_key": "bayern",
@@ -43,25 +43,20 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
         )
         self.assertEqual(len(result["verified_score_history"]), 1)
-        self.assertEqual(result["verified_score_history"][0]["eligibility_status"], "verified_3plus_source_research_only")
+        self.assertEqual(result["verified_score_history"][0]["eligibility_status"], "verified_1plus1_research_only")
         self.assertFalse(result["prediction_eligible"])
 
     @patch("read_only_research_rpc._rpc")
-    def test_accepts_four_distinct_upstream_owners(self, rpc):
+    def test_rejects_three_distinct_upstream_owners(self, rpc):
         row = self.row()
-        row["independent_owner_count"] = 4
-        row["corroborating_upstream_owner_ids"] = [
-            "owner-openfootball", "owner-openligadb", "owner-third", "owner-fourth"
-        ]
-        row["corroborating_sources"] = [
-            "OpenFootball", "OpenLigaDB", "Independent Control", "Independent Fourth"
-        ]
+        row["independent_owner_count"] = 3
+        row["corroborating_upstream_owner_ids"] = ["owner-a", "owner-b"]
+        row["corroborating_sources"] = ["Provider A", "Provider B"]
         rpc.return_value = self.bundle([row])
-        result = load_research_evidence_bundle(
-            "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
-        )
-        self.assertEqual(len(result["verified_score_history"]), 1)
-        self.assertEqual(result["verified_score_history"][0]["independent_owner_count"], 4)
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
+            )
 
     @patch("read_only_research_rpc._rpc")
     def test_rejects_verified_score_row_with_one_owner(self, rpc):
@@ -92,7 +87,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         row = {
             "sport": "TENNIS", "competition": "ATP", "match_date": "2026-11-20",
             "entity_type": "player", "entity_name": "Player A", "opponent_name": "Player B",
-            "result": "W", "score": "6-4 6-4", "independent_owner_count": 3,
+            "result": "W", "score": "6-4 6-4", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
             "corroborating_sources": ["Provider A", "Provider B", "Provider C"],
             "canonical_event_key": "tennis-event-1", "canonical_entity_key": "player-a",
