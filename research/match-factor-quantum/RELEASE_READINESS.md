@@ -60,7 +60,8 @@ The earlier 1+1 proposal was rejected and is retained only as an audit note in `
 
 ### Database and archive gates
 
-- Applied migration `20261207093816` reasserts three-owner verification after historical two-source migrations.
+- Migration `20261207093816` originally reasserted three-owner verification, but later applied migrations `20261207100047` and `20261207100459` temporarily restored the rejected 1+1 policy and dropped the three-source view.
+- Forward migration `20261207101556` has now recreated the three-source views, read RPC and archive RPC; factual validation/settlement require at least three owners, while odds require exactly one quote source.
 - Applied migration `20261207094617` disables all sources without documented rights clearance.
 - Applied migration `20261207095534` registers SportAPI.ai as a disabled candidate with no owner mapping.
 - Production `mfq.verify_archive_sources` accepts one source only for odds and three for factual verification/settlement; two-owner requests are rejected.
