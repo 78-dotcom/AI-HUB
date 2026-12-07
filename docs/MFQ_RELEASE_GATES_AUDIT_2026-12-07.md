@@ -323,3 +323,10 @@ The 7,223 live raw observations are heavily skewed toward unapproved candidates:
 - The remaining 954 observations are spread across disabled/unlicensed or owner-incomplete candidates; they are research candidates only and must not enter verified history.
 
 The dedicated `mfq.openligadb_match_staging` table currently has zero rows. The reviewed `research/match-factor-quantum/data_ingest.py` does not implement an OpenLigaDB collector; its generic User-Agent also lacks the contact detail requested by OpenLigaDB's API terms. Thus the current 295 OpenLigaDB observations exist in Supabase, but a reproducible, version-controlled API collection path was not found in the reviewed ingestion module. This is a pipeline reproducibility gap, not a reason to discard already licensed ODbL observations. A future collector must implement the provider's last-change polling, central cache, fair-use request spacing/jitter, 429/5xx backoff and contact-bearing User-Agent, then persist raw payload hashes and exact retrieval timestamps to staging before fact verification.
+
+
+### Football freshness and feature-depth blocker
+
+The enabled OpenFootball team-history source currently spans 2024-08-15 through **2026-09-20**. At the 2026-12-07 audit date, the current 2026/27 season history is therefore stale by roughly eleven weeks. Its own source limitations explicitly state that the current-season files stop at 2026-09-20 and provide final/halftime scores only—not xG, shots, lineups, player statistics, injuries or event-level tracking.
+
+The 294 OpenFootball + OpenLigaDB 1+1 facts used by PR #88 are final-score facts only. They are useful for historical score diagnostics, but they do not satisfy the user's full last-10/last-20 requirements (opponent strength at match date, lineup/injury context, goalie status, shots/chances, special teams, player-level form and schedule/fatigue). The model must remain prediction-ineligible until current-season history and the required feature fields are independently sourced, rights-cleared, QC-audited and point-in-time validated.
