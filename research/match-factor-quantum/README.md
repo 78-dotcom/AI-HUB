@@ -10,13 +10,13 @@ A research-only classical + quantum-simulation decision system for Match-Factor.
 - Deployment branch: `mfq-quantum-lab-service`
 - Runtime: Render Free, Frankfurt, one instance.
 
-## Integrated five-sport workflow
+## Eight-direction research and hybrid workflow
 
-The API currently supports NHL, NBA, KHL, major football and tennis. NFL, volleyball and MLB are not yet implemented in the model/API and must not be presented as supported until sport-specific data contracts, features and tests exist.
+The scoring, sports-intelligence and hybrid portfolio layers accept all eight Match-Factor directions: NHL, NBA, KHL, major football, tennis, American football (NFL + NCAA), volleyball and MLB. The conditional probability API currently has validated models for five directions only: NHL, KHL, football, NBA and tennis. NFL, volleyball and MLB probability generation remains fail-closed until sport-specific distributions and out-of-sample calibration are implemented.
 
-1. `POST /api/classical/score` — six-factor diagnostic score: statistics/form 25, lineups/injuries 20, tactics/opponent 15, motivation/psychology 20, fatigue/schedule 10, odds movement 10. Every factor needs a source/evidence reference. The endpoint also scores five favorite-loss scenarios.
-2. `POST /api/classical/probability` — bounded sport-specific Monte Carlo distributions from operator-supplied pre-match parameters: Poisson scores for NHL/KHL/football, normal-score approximation for NBA, and point-level serve simulation for tennis.
-3. `POST /api/hybrid/analyze` — joins six-factor evidence, upset scenario, separately calibrated probability, odds, uncertainty, variance and correlations. A candidate is eligible only with complete evidence, positive conservative EV and probability provenance. Missing declarations return `NO_BET`.
+1. `POST /api/classical/score` — six-factor diagnostic score: statistics/form 25, lineups/injuries 20, tactics/opponent 15, motivation/psychology 20, fatigue/schedule 10, odds movement 10. Every factor requires exactly one primary source record plus one independent control record. Each reference carries a registered source ID and upstream-owner ID; two URLs from the same owner do not count. The endpoint also scores five favorite-loss scenarios.
+2. `POST /api/classical/probability` — bounded conditional Monte Carlo distributions for the five currently implemented models: Poisson scores for NHL/KHL/football, normal-score approximation for NBA, and point-level serve simulation for tennis. NFL, volleyball and MLB return validation errors until their probability models exist.
+3. `POST /api/hybrid/analyze` — cross-sport eight-direction portfolio layer joining exact 1+1 six-factor evidence, upset scenario, separately calibrated probability, odds, uncertainty, variance and correlations. A candidate is eligible only with complete evidence, positive conservative EV and probability provenance. Missing declarations return `NO_BET`.
 
 ### Portfolio selection
 
@@ -31,9 +31,9 @@ For the bounded hybrid request (maximum 12 candidates), exact classical enumerat
 - `GET /health` — application health response.
 - `GET /api/status` — capabilities and hard resource limits.
 - `GET /api/quantum/self-test` — deterministic simulator/QAOA self-test.
-- `POST /api/classical/score` — six-factor and favorite-loss diagnostics.
-- `POST /api/classical/probability` — five-sport conditional Monte Carlo distributions.
-- `POST /api/hybrid/analyze` — shared five-sport portfolio analysis.
+- `POST /api/classical/score` — six-factor and favorite-loss diagnostics for all eight directions.
+- `POST /api/classical/probability` — conditional Monte Carlo distributions for five implemented models only.
+- `POST /api/hybrid/analyze` — shared eight-direction portfolio analysis.
 - `POST /api/quantum/simulate` — ideal dense state-vector circuit simulation.
 - `POST /api/quantum/dual-backend` — compare NumPy and pure-Python state distributions.
 - `POST /api/quantum/benchmark` and `GET /api/quantum/benchmark-suite` — bounded simulator benchmarks.
@@ -63,12 +63,14 @@ Probability provenance is an auditable operator-supplied declaration, not indepe
 
 Free endpoint access is not a data license. NBA.com statistics must not be used for gambling-related analysis under NBA.com Terms of Use Section 9. Automated NHL collection remains disabled pending written permission. Football and tennis sources require source-specific rights review before public or revenue-generating use. See `DATA_SOURCES.md` and `RELEASE_READINESS.md`.
 
+- `POST /api/sports-intelligence/analyze` — eight-direction evidence and portfolio coordinator; each of the six evidence factors must carry exactly two registered source records from two independent upstream owners.
+
 ## Next engineering gates
 
 1. Independently verify calibration artifacts and enforce a trusted registry.
 2. Accumulate genuine timestamped pre-match predictions, odds and settlements in the connected Supabase archive.
 3. Implement licensed sport-specific last-10-game, lineup, injury, goalie and player-prop adapters.
-4. Add NFL, volleyball and MLB only after their data, probability models, market settlement rules and tests are ready.
+4. Implement NFL, volleyball and MLB probability distributions and settlement rules, then validate them out of sample before allowing them into probability-backed recommendations.
 5. Run chronological walk-forward validation and prospective paper trading; report Brier, log loss, calibration, closing-line value and ROI with uncertainty intervals.
 6. Verify current Render endpoints with a live smoke test and benchmark the deployed commit.
 7. Keep live betting disabled until all data-rights, model-validation, risk and operational gates pass.
