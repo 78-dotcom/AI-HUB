@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research" / "match-factor-quantum"))
 
-from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid, _sign_inference_record
+from hybrid_engine import HybridAnalyzeRequest, analyze_hybrid, _sign_inference_record, _verify_inference_record
 
 
 class HybridEngineTests(unittest.TestCase):
@@ -276,6 +276,10 @@ class HybridEngineTests(unittest.TestCase):
         request = self.signed_request(self.make_request())
         approvals = self.approved_registry(request)
         request.candidates[0].classical_probability = 0.99
+        tampered_row = request.candidates[0].model_dump()
+        self.assertEqual(tampered_row["classical_probability"], 0.99)
+        verified, verify_reason = _verify_inference_record(tampered_row)
+        self.assertFalse(verified, verify_reason)
         with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
             "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
         ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
@@ -288,6 +292,10 @@ class HybridEngineTests(unittest.TestCase):
         request = self.signed_request(self.make_request())
         approvals = self.approved_registry(request)
         request.candidates[0].evidence_refs["lineups_injuries"] = "fabricated-source"
+        tampered_row = request.candidates[0].model_dump()
+        self.assertEqual(tampered_row["evidence_refs"]["lineups_injuries"], "fabricated-source")
+        verified, verify_reason = _verify_inference_record(tampered_row)
+        self.assertFalse(verified, verify_reason)
         with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
             "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
         ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
