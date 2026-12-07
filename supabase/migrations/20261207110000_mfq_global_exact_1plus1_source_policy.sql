@@ -221,8 +221,12 @@ DECLARE
 BEGIN
   v_definition := pg_get_functiondef('public.mfq_archive_rpc(text,jsonb)'::regprocedure);
 
-  v_definition := replace(v_definition, '            3,', '            2,');
-  v_definition := replace(v_definition, 'v_settled, 3,', 'v_settled, 2,');
+  v_definition := replace(
+    v_definition,
+    E'v_prediction_time,\\n            3,\\n            v_sport',
+    E'v_prediction_time,\\n            2,\\n            v_sport'
+  );
+  v_definition := replace(v_definition, 'v_settled, 3, v_sport', 'v_settled, 2, v_sport');
 
   v_old := $old$v_sources := jsonb_build_array(jsonb_build_object(
             'source_id', v_source_id,
@@ -272,6 +276,35 @@ BEGIN
   END IF;
   v_definition := replace(v_definition, v_old, v_new);
 
+  IF position(E'v_prediction_time,\\n            3,\\n            v_sport' IN v_definition) > 0
+     OR position('v_settled, 3, v_sport' IN v_definition) > 0
+     OR position('v_prediction_time, 1, v_sport' IN v_definition) > 0 THEN
+    RAISE EXCEPTION 'Archive RPC still contains an old source threshold';
+  END IF;
+
   EXECUTE v_definition;
 END
 $migration$;
+
+
+-- The older verified_entity_match_history view is also aligned to exactly 1+1
+-- so no legacy consumer can retain a broader >=2 rule.
+DO $migration$
+DECLARE
+  v_definition text;
+BEGIN
+  v_definition := pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true);
+  IF position('count(DISTINCT s.upstream_owner_id) >= 2' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Expected legacy owner threshold not found in verified_entity_match_history';
+  END IF;
+  v_definition := replace(
+    v_definition,
+    'count(DISTINCT s.upstream_owner_id) >= 2',
+    'count(DISTINCT s.upstream_owner_id) = 2'
+  );
+  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_entity_match_history WITH (security_invoker = true) AS ' || v_definition;
+END
+$migration$;
+
+COMMENT ON VIEW mfq.verified_entity_match_history IS
+'Legacy verified history aligned to exactly one primary plus one independent control source. The explicit rights-cleared 1+1 view is mfq.verified_entity_match_history_1plus1.';
