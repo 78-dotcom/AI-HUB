@@ -228,6 +228,26 @@ def get_team_roster(sport: str, league: str, team_id: str) -> Any:
     })
 
 
+def get_nba_official_scoreboard() -> list[dict[str, Any]]:
+    url = "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 MatchFactorResearch/1.0",
+            "Referer": "https://www.nba.com/",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
+        raise SportsLeaderMCPError("NBA.com official scoreboard unavailable.") from exc
+    scoreboard = payload.get("scoreboard", {}) if isinstance(payload, dict) else {}
+    games = scoreboard.get("games", []) if isinstance(scoreboard, dict) else []
+    return [game for game in games if isinstance(game, dict)]
+
+
 def get_official_nhl_roster(team_abbrev: str) -> set[str]:
     aliases = {"NJ": "NJD"}
     team = aliases.get(team_abbrev.upper(), team_abbrev.upper())
@@ -383,6 +403,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         for sport, league in supported:
             tasks[(direction, sport, league)] = (direction, sport, league)
 
+    enrichment["nba_official_scoreboard_status"] = nba_scoreboard_status
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
             pool.submit(get_slate, sport, league, date): key
@@ -521,7 +542,48 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         "league_catalogs_ok": 0,
         "identity_flags": 0,
         "identity_checks_skipped": not include_identity_checks,
+        "nba_official_scoreboard_status": "pending",
     })
+    nba_scoreboard_status = "not_requested"
+    nba_games = [
+        (game, direction, sport, league, event_id)
+        for game, direction, sport, league, event_id in preview_tasks.values()
+        if direction == "NBA"
+    ]
+    if nba_games:
+        try:
+            official_games = get_nba_official_scoreboard()
+            official_pairs = {
+                frozenset({
+                    str((row.get("homeTeam") or {}).get("teamTricode") or "").upper(),
+                    str((row.get("awayTeam") or {}).get("teamTricode") or "").upper(),
+                }): row
+                for row in official_games
+            }
+            nba_scoreboard_status = "ok"
+            for game, direction, sport, league, event_id in nba_games:
+                home = str((game.get("home") or {}).get("abbrev") or "").upper()
+                away = str((game.get("away") or {}).get("abbrev") or "").upper()
+                official = official_pairs.get(frozenset({home, away}))
+                game["mfq_nba_official_scoreboard_validation"] = {
+                    "status": "match" if official else "not_found",
+                    "source": "NBA.com",
+                    "source_url": "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json",
+                    "official_game_id": official.get("gameId") if official else None,
+                    "official_game_time_utc": official.get("gameTimeUTC") if official else None,
+                    "prediction_eligible": False,
+                }
+                if not official:
+                    game.setdefault("mfq_data_qc_flags", []).append("NBA_GAME_NOT_IN_OFFICIAL_SCOREBOARD")
+        except SportsLeaderMCPError:
+            nba_scoreboard_status = "unavailable"
+            for game, direction, sport, league, event_id in nba_games:
+                game["mfq_nba_official_scoreboard_validation"] = {
+                    "status": "unavailable",
+                    "source": "NBA.com",
+                    "prediction_eligible": False,
+                }
+
     if include_identity_checks and (roster_tasks or league_catalog_tasks):
         # Wait for the sports-leader shared request window to reset before
         # requesting provider rosters and league membership.
