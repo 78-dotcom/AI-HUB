@@ -150,3 +150,51 @@ BEGIN
   EXECUTE v_definition;
 END
 $migration$;
+
+
+-- Normalize every legacy verified view to the same exact 1+1 rule.
+DO $migration$
+DECLARE
+  v_definition text;
+BEGIN
+  v_definition := pg_get_viewdef('mfq.verified_research_facts'::regclass, true);
+  IF position('count(DISTINCT s.upstream_owner_id) >= 2' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Expected 1+1 owner threshold not found in verified_research_facts';
+  END IF;
+  v_definition := replace(
+    v_definition,
+    'count(DISTINCT s.upstream_owner_id) >= 2',
+    'count(DISTINCT s.upstream_owner_id) = 2'
+  );
+  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_research_facts AS ' || v_definition;
+
+  v_definition := pg_get_viewdef('mfq.verified_score_history'::regclass, true);
+  IF position('f.independent_owner_count >= 2' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Expected 1+1 owner threshold not found in verified_score_history';
+  END IF;
+  v_definition := replace(
+    v_definition,
+    'f.independent_owner_count >= 2',
+    'f.independent_owner_count = 2'
+  );
+  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_score_history AS ' || v_definition;
+
+  v_definition := pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true);
+  IF position('count(DISTINCT s.upstream_owner_id) >= 2' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Expected 1+1 owner threshold not found in verified_entity_match_history';
+  END IF;
+  v_definition := replace(
+    v_definition,
+    'count(DISTINCT s.upstream_owner_id) >= 2',
+    'count(DISTINCT s.upstream_owner_id) = 2'
+  );
+  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_entity_match_history WITH (security_invoker = true) AS ' || v_definition;
+END
+$migration$;
+
+COMMENT ON VIEW mfq.verified_research_facts IS
+'Exactly one primary plus one independent control source. Single-source facts remain raw/unverified and are excluded from this verified view.';
+COMMENT ON VIEW mfq.verified_score_history IS
+'Exactly one primary plus one independent control source; verified final-score history only, prediction-ineligible.';
+COMMENT ON VIEW mfq.verified_entity_match_history IS
+'Exactly one primary plus one independent control source; legacy verified-history view aligned to the global 1+1 rule.';
