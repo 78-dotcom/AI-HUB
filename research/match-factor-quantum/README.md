@@ -30,9 +30,9 @@ Timestamps must be ISO-8601 with timezone. A row is rejected if captured_at is a
 5. Keep all selections in paper-trading until out-of-sample results are convincing.
 
 ## Next stages
-- Obtain written permissions or use clearly licensed datasets before automated collection. Restricted source records have been disabled: Sportsleader/ESPN, NHL.com/NHL EDGE/MoneyPuck, NBA.com, KHL.ru/Webcaster, MLB Official Stats/Statcast, NCAA.com and NFL official feeds. FIVB VIS and BallDontLie were already disabled. OpenFootball/OpenLigaDB remain the only sizeable active independent 1+1 pair.
+- Obtain written permissions or use clearly licensed datasets before automated collection. Restricted source records have been disabled: Sportsleader/ESPN, NHL.com/NHL EDGE/MoneyPuck, NBA.com, KHL.ru/Webcaster, MLB Official Stats/Statcast, NCAA.com and NFL official feeds. FIVB VIS and BallDontLie were already disabled. OpenFootball/OpenLigaDB provide a sizeable two-source corroborated football score set, but two sources do not satisfy the current three-independent-source rule; no sizeable three-source set is currently available.
 - Find rights-cleared, genuinely independent source pairs for all eight directions, including verified player availability, lineups, confirmed goalies, tennis surface and market prices. nflverse is licensed CC BY 4.0 but shares the NFL upstream owner and cannot independently corroborate NFL official data.
-- Complete rights-cleared current-season last-20 history for all eight directions, then add sport-specific feature sets and calibrated outcome distributions. The branch currently has only a historical Bundesliga 2025/2026 1+1 score baseline, not current all-eight coverage.
+- Complete rights-cleared current-season last-20 history for all eight directions, then add sport-specific feature sets and calibrated outcome distributions. The branch currently has only a historical Bundesliga 2025/2026 two-source score baseline, which is not eligible under the current three-source rule, and no current all-eight coverage.
 - Evaluate a gate-model QAOA adapter (e.g. IBM Quantum) against D-Wave annealing and classical baselines on identical QUBO instances before selecting another quantum provider.
 - Connect the module to the existing Match-Factor API only after source-rights checks, out-of-sample validation, tests and review.
 
