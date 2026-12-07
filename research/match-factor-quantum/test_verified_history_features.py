@@ -138,6 +138,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
                 "independent_owner_count": 2,
                 "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
                 "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
+                "corroborating_owner_keys": ["openfootball", "openligadb"],
+                "corroborating_source_ids": ["source-openfootball", "source-openligadb"],
                 "lineup_context": {"home_away": "home", "lineups_verified": False},
                 "latest_collected_at_utc": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
                 "canonical_event_key": f"event-{i}",
@@ -171,16 +173,22 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         row["independent_owner_count"] = 2
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
+        row["corroborating_owner_keys"] = ["openfootball", "openligadb"]
+        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb"]
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 1)
         row["independent_owner_count"] = 3
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Independent Control"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb", "owner-third"]
+        row["corroborating_owner_keys"] = ["openfootball", "openligadb", "third"]
+        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb", "source-third"]
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)
         row["independent_owner_count"] = 2
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
+        row["corroborating_owner_keys"] = ["openfootball", "openligadb"]
+        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb"]
         row["latest_collected_at_utc"] = "2026-12-02T00:00:00Z"
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)

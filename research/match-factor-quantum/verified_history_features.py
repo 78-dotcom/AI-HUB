@@ -99,7 +99,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         required_fields = AGREEMENT_FIELDS[:-1]
         if any(not str(row.get(field) or "").strip() for field in required_fields):
             continue
-        # Venue is optional for team sports when all two independent owners agree it is absent;
+        # Venue is optional for team sports when both independent owners agree it is absent;
         # tennis surface is a material condition and must always be known.
         if sport_key == "TENNIS" and not str(row.get("venue_or_surface") or "").strip():
             continue
@@ -222,14 +222,22 @@ def build_last20_verified_score_features(
                 continue
             owner_names = row.get("corroborating_sources")
             owner_ids = row.get("corroborating_upstream_owner_ids")
+            owner_keys = row.get("corroborating_owner_keys")
+            source_ids = row.get("corroborating_source_ids")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count != 2 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
+            if (
+                owner_count != 2
+                or not all(isinstance(value, list) for value in (owner_names, owner_ids, owner_keys, source_ids))
+            ):
                 continue
             unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
-            if len(unique_owner_ids) != 2 or len(unique_owner_ids) != owner_count:
-                continue
-            if len({str(x).strip() for x in owner_names if str(x).strip()}) != 2:
+            unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()}
+            unique_source_ids = {str(x).strip() for x in source_ids if str(x).strip()}
+            unique_source_names = {str(x).strip() for x in owner_names if str(x).strip()}
+            if not all(len(values) == 2 for values in (
+                unique_owner_ids, unique_owner_keys, unique_source_ids, unique_source_names
+            )) or len(unique_owner_ids) != owner_count:
                 continue
             if not all(str(row.get(field) or "").strip() for field in (
                 "competition", "season", "entity_name", "opponent_name", "result", "score",
