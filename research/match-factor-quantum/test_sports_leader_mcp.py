@@ -35,7 +35,10 @@ class SportsLeaderMCPTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {
             "SPORTS_LEADER_MCP_URL": "https://match-factor-sports-data.onrender.com/mcp",
-            "MFQ_ENABLE_SPORTSLEADER_ESPN": "true"
+            "MFQ_ENABLE_SPORTSLEADER_ESPN": "true",
+            "MFQ_ESPN_RIGHTS_CLEARED": "true",
+            "MFQ_NHL_RIGHTS_CLEARED": "true",
+            "MFQ_NBA_RIGHTS_CLEARED": "true",
         })
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -51,6 +54,21 @@ class SportsLeaderMCPTests(unittest.TestCase):
         )
         self.fivb.start()
         self.addCleanup(self.fivb.stop)
+
+    def test_espn_provider_flag_cannot_bypass_rights_clearance(self):
+        with patch.dict(os.environ, {
+            "MFQ_ENABLE_SPORTSLEADER_ESPN": "true",
+            "MFQ_ESPN_RIGHTS_CLEARED": "false",
+        }, clear=True):
+            with patch.object(client, "list_sports_and_leagues") as catalog:
+                result = client.get_eight_direction_slates("20261207", include_identity_checks=False)
+        catalog.assert_not_called()
+        directions = result["sports_directions"]
+        self.assertEqual(len(directions), 8)
+        self.assertTrue(all(
+            section["status"] == "blocked_pending_rights_review"
+            for section in directions.values()
+        ))
 
     def test_espn_origin_live_collection_is_blocked_by_default(self):
         with patch.dict(os.environ, {"MFQ_ENABLE_SPORTSLEADER_ESPN": ""}), patch.object(
