@@ -1,8 +1,9 @@
 """Last-20 features built only from independently corroborated history rows.
 
-A history group is admitted only when at least two distinct upstream owners
-agree on its canonical event/entity, date, competition, participants, result
-and score. Unverified rows are ignored, never imputed.
+A history group is admitted only when at least two distinct, enabled upstream
+owners have verified provenance and agree on its canonical event/entity, date,
+competition, participants, result and score. Unverified rows are ignored,
+never imputed.
 """
 from __future__ import annotations
 
