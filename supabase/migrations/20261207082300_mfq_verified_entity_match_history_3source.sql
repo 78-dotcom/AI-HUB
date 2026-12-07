@@ -28,6 +28,7 @@ from mfq.entity_match_history h
 join mfq.research_sources s
   on s.source_id = h.source_id
  and s.enabled is true
+ and s.rights_cleared is true
  and s.upstream_owner_id is not null
 join mfq.source_owner_registry own
   on own.upstream_owner_id = s.upstream_owner_id
