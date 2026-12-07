@@ -224,7 +224,7 @@ def build_last20_verified_score_features(
             owner_ids = row.get("corroborating_upstream_owner_ids")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count !== 2 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
+            if owner_count != 2 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
                 continue
             unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
             if len(unique_owner_ids) != 2 or len(unique_owner_ids) != owner_count:

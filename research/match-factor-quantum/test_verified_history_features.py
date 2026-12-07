@@ -64,18 +64,18 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
     def test_disabled_unlicensed_or_unverified_sources_cannot_corroborate(self):
         rows = self.pair_rows(0)
         for replacement in (
-            self.row(0, "third", source_enabled=False),
-            self.row(0, "third", source_rights_cleared=False),
-            self.row(0, "third", rights_reviewed_at_utc=""),
-            self.row(0, "third", rights_notes=""),
-            self.row(0, "third", verification_basis=""),
-            self.row(0, "third", upstream_owner_id=""),
+            self.row(0, "control", source_enabled=False),
+            self.row(0, "control", source_rights_cleared=False),
+            self.row(0, "control", rights_reviewed_at_utc=""),
+            self.row(0, "control", rights_notes=""),
+            self.row(0, "control", verification_basis=""),
+            self.row(0, "control", upstream_owner_id=""),
         ):
             self.assertEqual(verified_history_rows([rows[0], rows[1], replacement], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_source_url_must_match_registered_source_host(self):
         rows = self.pair_rows(0)
-        rows[2]["source_url"] = "https://unrelated.example/game/0"
+        rows[1]["source_url"] = "https://unrelated.example/game/0"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_venue_is_optional_for_team_sports_but_tennis_surface_is_required(self):
@@ -99,10 +99,10 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
         rows = self.pair_rows(0)
-        rows[2]["collected_at_utc"] = "2026-12-02T00:00:00Z"
+        rows[1]["collected_at_utc"] = "2026-12-02T00:00:00Z"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
         rows = self.pair_rows(0)
-        rows[2]["prediction_eligible"] = True
+        rows[1]["prediction_eligible"] = True
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_last20_window_and_no_imputation(self):
@@ -135,9 +135,9 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
                 "opponent_name": f"Opponent {i}",
                 "result": "W" if i % 2 == 0 else "L",
                 "score": "3-1" if i % 2 == 0 else "1-2",
-                "independent_owner_count": 3,
-                "corroborating_sources": ["OpenFootball", "OpenLigaDB", "Independent Control"],
-                "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb", "owner-third"],
+                "independent_owner_count": 2,
+                "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
+                "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
                 "lineup_context": {"home_away": "home", "lineups_verified": False},
                 "latest_collected_at_utc": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
                 "canonical_event_key": f"event-{i}",
@@ -176,6 +176,11 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         row["independent_owner_count"] = 3
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Independent Control"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb", "owner-third"]
+        result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 0)
+        row["independent_owner_count"] = 2
+        row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
+        row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
         row["latest_collected_at_utc"] = "2026-12-02T00:00:00Z"
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)
