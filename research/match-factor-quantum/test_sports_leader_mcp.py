@@ -1,0 +1,118 @@
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+import sports_leader_mcp as client
+
+
+class FakeHeaders:
+    def __init__(self, content_type="application/json"):
+        self.content_type = content_type
+
+    def get(self, name, default=None):
+        return self.content_type if name.lower() == "content-type" else default
+
+
+class FakeResponse:
+    def __init__(self, payload, content_type="application/json"):
+        self.payload = payload
+        self.headers = FakeHeaders(content_type)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        return self.payload
+
+
+class SportsLeaderMCPTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "SPORTS_LEADER_MCP_URL": "https://match-factor-sports-data.onrender.com/mcp"
+        })
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_decodes_json_rpc_response(self):
+        payload = {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "get_slate"}]}}
+        decoded = client._decode_response(json.dumps(payload).encode(), "application/json")
+        self.assertEqual(decoded["result"]["tools"][0]["name"], "get_slate")
+
+    def test_decodes_sse_json_rpc_response(self):
+        payload = {"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}
+        raw = f"event: message\ndata: {json.dumps(payload)}\n\n".encode()
+        decoded = client._decode_response(raw, "text/event-stream")
+        self.assertEqual(decoded["result"]["tools"], [])
+
+    def test_list_tools_uses_modern_stateless_protocol(self):
+        seen = {}
+
+        def fake_open(request, timeout):
+            seen["url"] = request.full_url
+            seen["headers"] = {k.lower(): v for k, v in request.header_items()}
+            seen["body"] = json.loads(request.data.decode())
+            return FakeResponse(json.dumps({
+                "jsonrpc": "2.0", "id": 1,
+                "result": {"tools": [{"name": "get_slate"}, {"name": "get_game_odds"}]},
+            }).encode())
+
+        with patch.object(client.urllib.request, "urlopen", fake_open):
+            tools = client.list_tools()
+
+        self.assertEqual(len(tools), 2)
+        self.assertEqual(seen["body"]["method"], "tools/list")
+        self.assertEqual(seen["headers"]["mcp-protocol-version"], "2026-07-28")
+        self.assertIn("application/json", seen["headers"]["accept"])
+
+    def test_call_tool_parses_json_text_content(self):
+        result = {
+            "jsonrpc": "2.0", "id": 1,
+            "result": {"content": [{"type": "text", "text": "{\"events\":[]}"}]},
+        }
+        with patch.object(
+            client.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(json.dumps(result).encode()),
+        ):
+            data = client.call_tool("get_slate", {"sport": "basketball", "league": "nba", "date": "20261207"})
+        self.assertEqual(data, {"events": []})
+
+    def test_call_tool_returns_structured_content(self):
+        result = {
+            "jsonrpc": "2.0", "id": 1,
+            "result": {"structuredContent": {"scoreboard": {"events": []}}},
+        }
+        with patch.object(
+            client.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(json.dumps(result).encode()),
+        ):
+            data = client.call_tool("get_slate", {})
+        self.assertEqual(data["scoreboard"]["events"], [])
+
+    def test_tool_error_fails_closed(self):
+        result = {
+            "jsonrpc": "2.0", "id": 1,
+            "result": {"isError": True, "content": [{"type": "text", "text": "provider failed"}]},
+        }
+        with patch.object(
+            client.urllib.request, "urlopen",
+            lambda request, timeout: FakeResponse(json.dumps(result).encode()),
+        ):
+            with self.assertRaises(client.SportsLeaderMCPError):
+                client.call_tool("get_slate", {})
+
+    def test_get_slate_validates_date(self):
+        with self.assertRaises(ValueError):
+            client.get_slate("basketball", "nba", "2026-12-07")
+
+    def test_endpoint_requires_https_mcp_path(self):
+        with patch.dict(os.environ, {"SPORTS_LEADER_MCP_URL": "http://example.com"}):
+            with self.assertRaises(client.SportsLeaderMCPError):
+                client.list_tools()
+
+
+if __name__ == "__main__":
+    unittest.main()
