@@ -41,7 +41,7 @@ Read directly from Supabase on 2026-12-07:
 
 The definitions of `verified_research_facts` and `verified_entity_match_history` already use a minimum of two distinct mapped upstream owners and require exact agreement across their grouped fields. The earlier three-owner statement in this report was incorrect and is superseded by this document.
 
-`verified_score_history` currently contains only the football final-score projection derived from the verified facts view; its output explicitly marks xG, shots, player metrics and lineups as unavailable/unverified. It must not be interpreted as a complete team match-history feed.
+`verified_score_history` contains 588 team-perspective rows: 18 Bundesliga teams × 34 matches in season 2025/2026. Every row has two independent upstream owners (OpenFootball + OpenLigaDB). It is a verified final-score projection only; xG, shots, player metrics and lineups are unavailable/unverified. Its latest match date is in May 2026, so it is a historical baseline, not the current 2026/2027 last-20 form.
 
 ## Raw history quality labels
 
@@ -74,13 +74,34 @@ A `cross_checked` label alone is not sufficient proof of the required 1+1 pair. 
 
 Owner registration does not itself grant automated collection or redistribution rights. Keep restricted or unclear feeds disabled for automated ingestion until the relevant terms are reviewed. Manual verification and automated bulk ingestion are separate decisions.
 
+## Last-20 coverage audit — raw rows are not verified windows
+
+The raw history table contains **32,778 rows**. A diagnostic count of entities with at least 20 raw scored events (not eligible for predictions) is:
+
+| Direction | Raw entities with 20+ scored events | Verified 20+ coverage |
+|---|---:|---|
+| NHL | 64 teams | 0 |
+| NBA | 30 teams | 0 |
+| KHL | 22 teams | 0 |
+| Football | 110 teams | 18 Bundesliga teams in 2025/2026 only; not current-season form |
+| Tennis | 0 players | 0 |
+| American football | 32 NFL teams; 26 NCAA teams | 0 current 20-game windows; only 2 exact NFL event groups |
+| Volleyball | 0 teams | 0 |
+| MLB | 30 teams | 0; canonical event keys are missing |
+
+The 4,846 volleyball match-result observations and 332 team-season aggregates originate from a single 2019 UW-Madison dataset with no mapped per-match upstream owner. They are not independent 1+1 evidence and are not current coverage. MLB's 1,528 raw rows lack canonical event keys, preventing event-level corroboration.
+
 ## Remaining engineering gaps
 
-1. The raw history currently has 25,155 rows, but only 588 score-history rows and 294 research facts are exposed through the verified views; verified entity-match history is empty.
-2. The current read-only research adapter deliberately returns raw research rows as `research_only_unverified` and `prediction_eligible=false`. It does not yet bridge verified 1+1 rows into the model feature pipeline.
-3. The last-20 feature implementation is not yet integrated into the quantum lab prediction path. A 20-row window must be built only from verified records and must enforce strict pre-event cutoff.
-4. Coverage remains materially incomplete for tennis and volleyball, and some player/team entity windows do not yet contain 20 verified completed matches.
-5. Prediction, odds snapshot and settlement tables are not populated; no performance claim or calibrated probability should be made from the current database state.
+1. The raw history contains 32,778 rows, but only 588 score-history rows and 294 research facts pass the stored 1+1 gate; verified_entity_match_history remains empty.
+2. PR #76 now adds a read-only /api/research/last20 path that consumes verified_score_history separately from raw entity history. It marks the Bundesliga 2025/2026 sample as historical baseline only, flags current-form completeness as false, and keeps every row prediction_eligible=false. The change is on the PR branch, not deployed.
+3. Current-season 2026/2027 football results are not present in the verified score view. The 2025/2026 baseline must not be presented as the latest current-season form.
+4. Seven directions still have no verified 20-match window. NHL, NBA, KHL, NCAA, tennis, volleyball and MLB require additional rights-cleared independent history sources and/or canonicalization.
+5. mfq.predictions, mfq.odds_snapshots and mfq.settlements are empty; mfq.bet_journal has one WATCHLIST row. No calibrated probabilities, ROI or performance claims can be made.
+
+## Rights and ingestion safeguards
+
+On 2026-12-07, the production source registry was corrected to disable restricted feeds marked enabled: Sportsleader Data Releases, the Sportsleader hosted MCP endpoint, MoneyPuck, NHL.com Stats, KHL Webcaster and KHL.ru. NBA.com statistics/recaps/injury sources and FIVB VIS were already disabled. The PR branch now requires separate explicit rights-clearance flags before automated Sportsleader/ESPN, NHL.com, NBA.com, KHL Webcaster or FIVB VIS calls. These safeguards do not grant rights; written permission remains required.
 
 ## Eligibility decision
 
