@@ -212,11 +212,14 @@ def build_last20_verified_score_features(
         } for r in games],
         "data_warning": (
             "Fewer than requested verified completed matches; no missing games were imputed."
-            if count < n else None
+            if count < n else
+            "Twenty matches are available only within the verified Bundesliga 2025/2026 dataset; this is not the latest 20 across the current 2026/2027 season or all competitions."
         ),
         "verification_rule": "one primary plus one independent control source",
         "history_source": "mfq.verified_score_history",
-        "scope_warning": "This verified history currently covers Bundesliga (Germany), season 2025/2026; it is not full all-competition football history.",
+        "most_recent_verified_match_date": str(games[-1]["match_date"]) if games else None,
+        "current_form_complete": False,
+        "scope_warning": "This verified history currently covers Bundesliga (Germany), season 2025/2026 only; current-season 2026/2027 results and cup competitions are not included.",
         "prediction_eligible": False,
     }
 
