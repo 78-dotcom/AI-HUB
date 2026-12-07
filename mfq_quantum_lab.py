@@ -424,9 +424,11 @@ def status() -> dict[str, Any]:
         "live_betting": "disabled",
         "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
         "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
-        "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
+        "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only. NFL, volleyball and MLB probability distributions are not yet implemented.",
         "hybrid_engine": "six-factor evidence gate + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
         "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "hybrid_supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "probability_supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
         "limits": {
             "max_candidates": 30,
             "exact_solver_candidates": 18,
