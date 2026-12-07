@@ -291,11 +291,15 @@ class QuantumLabAPITests(unittest.TestCase):
                 "odds_movement": "snapshot",
             },
         }
-        response = self.client.post("/api/hybrid/analyze", json={
-            "candidates": [candidate], "max_picks": 1,
-            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
-            "qaoa_shots": 128, "seed": 17,
-        })
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }):
+            response = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
         self.assertEqual(payload["status"], "ANALYZED")
