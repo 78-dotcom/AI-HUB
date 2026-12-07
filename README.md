@@ -16,11 +16,29 @@ AI HUB is a multilingual workspace for using AI models from multiple providers t
 
 The live Render service currently runs the web app from the repository's `Dockerfile`. The Telegram bot prototype in `app.py` is separate and is not part of that web deployment.
 
-## PostgreSQL database foundation
+## Account data storage
 
-The Render project includes a provisioned PostgreSQL database named `AI-HUB-DB` in the same Oregon region as the web service. Account-owned chat history, messages, preferences, and usage events are wired to PostgreSQL and sync across sessions once the database's **Internal Database URL** is set as `DATABASE_URL` in the Render service environment.
+The deployed web app stores individual accounts, sessions, conversations, messages,
+preferences and usage events in the Supabase PostgreSQL database through the
+server-side Edge Function `aihub-db`. The browser never receives the bridge token
+or database credential.
 
-Follow [the Render PostgreSQL connection checklist](docs/RENDER_POSTGRES.md) to connect the existing database, enable invitation-only registration, and configure an AI provider. The app creates its SQLAlchemy tables on first account-related database access. A portable SQL migration and a Supabase alternative are also included under `supabase/` and [`docs/SUPABASE.md`](docs/SUPABASE.md). The shared-workspace preview still keeps its history in the browser; synced history requires an individual account.
+The Render web service requires these server-side environment variables:
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `AI_HUB_DB_BRIDGE_TOKEN`, plus
+`HUB_SIGNUP_CODE` to enable invitation-only registration. The Edge Function
+validates the private bridge token against its hashed, expiring authorization
+record before executing account operations. The application runs a bridge
+self-test at startup; `/api/auth/status` checks account-storage availability.
+
+The old Render PostgreSQL resource `AI-HUB-DB` is a legacy migration source and
+is no longer the active account database. Its Free instance is suspended after
+its expiry date. The current `accounts.py` deliberately disables the legacy
+SQLAlchemy `DATABASE_URL` fallback. Do not reconnect or rely on that database
+for current account storage. See [the current Supabase account-storage
+architecture](docs/SUPABASE.md).
+
+The shared-workspace preview still keeps its history in the browser; synced
+history requires an individual account.
 
 ## Known MVP limitations
 
