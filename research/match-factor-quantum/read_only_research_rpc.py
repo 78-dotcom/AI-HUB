@@ -212,6 +212,10 @@ def load_research_evidence_bundle(
                         or len(source_ids) != len(unique_source_ids)
                         or len(owner_keys) != len(unique_owner_keys)
                         or len(source_names) != len(unique_source_names)
+                        or len(unique_owner_ids) != 2
+                        or len(unique_source_ids) != 2
+                        or len(unique_owner_keys) != 2
+                        or len(unique_source_names) != 2
                     ):
                         raise ResearchDataError(f"{key} contains malformed or duplicate provenance arrays.")
                     reviewed = {
