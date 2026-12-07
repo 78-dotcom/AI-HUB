@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from classical_engine import FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
+from classical_engine import EvidenceSourceRef, FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
 
 from quantum_optimizer import (
     build_qubo,
@@ -90,7 +90,7 @@ class HybridCandidate(BaseModel):
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
     upset_scenario: UpsetScenario | None = None
-    evidence_refs: dict[str, list[str]] = Field(default_factory=dict)
+    evidence_refs: dict[str, list[EvidenceSourceRef]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_prematch_snapshot(self):
