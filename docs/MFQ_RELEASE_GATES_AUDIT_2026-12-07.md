@@ -53,7 +53,7 @@
 
 Сырые сущности с 20+ строками в `entity_match_history` (это НЕ verified coverage): NHL — 77; NBA — 107; KHL — 22; FOOTBALL — 110; MLB — 30; NFL — 32; NCAA Football — 26; TENNIS — 0; VOLLEYBALL — 0. Метки NFL и NCAA Football в сырой таблице не означают, что обе категории имеют готовые модели или verified last-20.
 
-Распределение `research_observations.confidence`: `single_source` — 5,930; `corroborated` — 647; `provisional` — 578; `confirmed` — 68. Значение `single_source` не является подтверждением 1+1. Текущий `verified_research_facts` view требует ровно две observation rows, два source ID, два upstream owner ID, два owner key и совпадение значений факта; он всё равно не проверяет роли primary/control, rights scopes или QC audit.
+Распределение `research_observations.confidence`: `single_source` — 5,930; `corroborated` — 647; `provisional` — 578; `confirmed` — 68. Значение `single_source` не является подтверждением 1+1. Текущий `verified_research_facts` view требует ровно две observation rows, два source ID, два upstream owner ID, два owner key и совпадение значений факта; дополнительно проверяет общий `rights_cleared`, дату/заметку review, owner mapping и HTTPS source URL относительно base URL. Он всё равно не проверяет роли primary/control, scope-level rights или QC audit.
 
 Дополнительно:
 - Live-схема не содержит таблиц primary/control assignments, scope-level source-rights reviews, source-QC audits или QC quarantine.
