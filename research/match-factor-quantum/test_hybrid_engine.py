@@ -275,7 +275,8 @@ class HybridEngineTests(unittest.TestCase):
     def test_tampering_with_probability_after_signing_forces_no_bet(self):
         request = self.signed_request(self.make_request())
         approvals = self.approved_registry(request)
-        request.candidates[0].classical_probability = 0.99
+        for candidate in request.candidates:
+            candidate.classical_probability = 0.99
         tampered_row = request.candidates[0].model_dump()
         self.assertEqual(tampered_row["classical_probability"], 0.99)
         with patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
@@ -292,10 +293,12 @@ class HybridEngineTests(unittest.TestCase):
     def test_tampering_with_evidence_after_signing_forces_no_bet(self):
         request = self.signed_request(self.make_request())
         approvals = self.approved_registry(request)
-        request.candidates[0].evidence_refs["lineups_injuries"] = "fabricated-source"
+        for candidate in request.candidates:
+            candidate.evidence_refs["lineups_injuries"] = "fabricated-source"
         tampered_row = request.candidates[0].model_dump()
         self.assertEqual(tampered_row["evidence_refs"]["lineups_injuries"], "fabricated-source")
-        verified, verify_reason = _verify_inference_record(tampered_row)
+        with patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            verified, verify_reason = _verify_inference_record(tampered_row)
         self.assertFalse(verified, verify_reason)
         with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
             "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
