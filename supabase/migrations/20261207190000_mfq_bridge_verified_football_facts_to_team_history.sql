@@ -159,6 +159,7 @@ oriented_team_rows as (
       and h.entity_type = 'team'
       and h.source_id::text = any(p.source_ids)
       and history_source.upstream_owner_id::text = any(p.owner_ids)
+      and history_owner.owner_key = any(p.owner_keys)
       and h.lineup_context->>'home_away' in ('home', 'away')
       and h.match_date is not null
       and nullif(btrim(h.canonical_entity_key), '') is not null
