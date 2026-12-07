@@ -95,7 +95,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         ]
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
-    def test_duplicate_owner_ids_do_not_count_as_three_independent_sources(self):
+    def test_duplicate_owner_ids_do_not_count_as_independent_sources(self):
         primary = self.row(0, "primary", upstream_owner_id="upstream-a")
         alias = self.row(0, "control", upstream_owner_id="upstream-a")
         independent = self.row(0, "fourth", upstream_owner_id="upstream-c")
@@ -209,7 +209,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("p_min_distinct_owners <> 2", migration_sql)
         self.assertIn("jsonb_array_length(p_sources) <> 2", migration_sql)
         self.assertIn("verified_entity_match_history_1plus1", migration_sql)
-        self.assertNotIn("verified_entity_match_history_3source", migration_sql)
+        self.assertIn("drop view if exists mfq.verified_entity_match_history_3source", migration_sql)
         self.assertIn("prediction archival is disabled until calibration is independently audited and approved", migration_sql)
 
         client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
