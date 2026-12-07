@@ -37,6 +37,15 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         conflict = self.row(0, "control", score="4-2")
         self.assertEqual(len(verified_history_rows([rows[0], conflict], "NHL", "2026-12-01T00:00:00Z")), 0)
 
+    def test_disabled_or_unverified_sources_cannot_corroborate(self):
+        primary = self.row(0, "primary")
+        disabled = self.row(0, "control", source_enabled=False)
+        self.assertEqual(verified_history_rows([primary, disabled], "NHL", "2026-12-01T00:00:00Z"), [])
+        missing_basis = self.row(0, "control", verification_basis="")
+        self.assertEqual(verified_history_rows([primary, missing_basis], "NHL", "2026-12-01T00:00:00Z"), [])
+        missing_owner_id = self.row(0, "control", upstream_owner_id="")
+        self.assertEqual(verified_history_rows([primary, missing_owner_id], "NHL", "2026-12-01T00:00:00Z"), [])
+
     def test_two_urls_from_one_owner_do_not_count_as_two_sources(self):
         primary_a = self.row(0, "primary", source_id="source-a", source_url="https://a.example/game/0")
         primary_b = self.row(0, "primary", source_id="source-b", source_url="https://b.example/game/0")
