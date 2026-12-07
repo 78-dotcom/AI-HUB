@@ -55,6 +55,12 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         conflict = self.row(0, "third", score="4-2")
         self.assertEqual(len(verified_history_rows([rows[0], rows[1], conflict], "NHL", "2026-12-01T00:00:00Z")), 0)
 
+    def test_sport_aliases_normalize_before_source_agreement(self):
+        football_rows = self.three_owner_rows(0, sport="MAJOR_FOOTBALL")
+        self.assertEqual(len(verified_history_rows(football_rows, "FOOTBALL", "2026-12-01T00:00:00Z")), 1)
+        nfl_rows = self.three_owner_rows(0, sport="NFL")
+        self.assertEqual(len(verified_history_rows(nfl_rows, "AMERICAN_FOOTBALL", "2026-12-01T00:00:00Z")), 1)
+
     def test_disabled_unlicensed_or_unverified_sources_cannot_corroborate(self):
         rows = self.three_owner_rows(0)
         disabled = self.row(0, "third", source_enabled=False)
@@ -211,6 +217,51 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("HAVING count(DISTINCT s.upstream_owner_id) >= 3", access_sql)
         self.assertIn("corroborating_upstream_owner_ids", access_sql)
         self.assertIn("when 'bayern munich' then 'bayern munchen'", access_sql)
+        self.assertIn("upper(h.result) AS result", access_sql)
+        self.assertIn("h.score ~ '^[0-9]+-[0-9]+
+        history_migration = root / "supabase/migrations/20261207082300_mfq_verified_entity_match_history_3source.sql"
+        history_sql = history_migration.read_text(encoding="utf-8")
+        self.assertIn("having count(distinct s.upstream_owner_id) >= 3", history_sql)
+        self.assertIn("s.rights_cleared is true", history_sql)
+
+        archive_gate = root / "supabase/migrations/20261207082550_mfq_archive_three_owner_gate.sql"
+        gate_sql = archive_gate.read_text(encoding="utf-8")
+        self.assertIn("p_min_distinct_owners NOT IN (1, 3)", gate_sql)
+        self.assertIn("count(DISTINCT upstream_owner_id)", gate_sql)
+        self.assertIn("'upstream_owner_id', upstream_owner_id", gate_sql)
+
+        archive_rpc = root / "supabase/migrations/20261207082600_mfq_archive_validate_sources_action.sql"
+        archive_sql = archive_rpc.read_text(encoding="utf-8")
+        self.assertIn("v_prediction_time, 3,", archive_sql)
+        self.assertIn("v_settled, 3,", archive_sql)
+        self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
+        self.assertIn("source->>'upstream_owner_id'", archive_sql)
+
+        client_path = root / "research/match-factor-quantum/read_only_research_rpc.py"
+        client_sql = client_path.read_text(encoding="utf-8")
+        self.assertIn("corroborating_upstream_owner_ids", client_sql)
+        self.assertIn("owner_count < 3", client_sql)
+        self.assertIn("verified_3source_research_only", client_sql)
+        self.assertIn("rights_reviewed_at_utc", client_sql)
+        self.assertNotIn("1+1", client_sql)
+
+        edge_function = root / "supabase/functions/mfq-archive/index.ts"
+        edge_sql = edge_function.read_text(encoding="utf-8")
+        self.assertEqual(edge_sql.count("sourceEvidence(payload.data_sources, 3,"), 3)
+        self.assertNotIn("sourceEvidence(payload.data_sources, 2,", edge_sql)
+
+    def test_naive_timestamps_fail_closed(self):
+        rows = self.three_owner_rows(0)
+        rows[0]["collected_at_utc"] = "2026-11-03T00:00:00"
+        self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+", access_sql)
+        self.assertIn("h.score = (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')", access_sql)
+        self.assertIn("h.score = (f.fact_value ->> 'away_score') || '-' || (f.fact_value ->> 'home_score')", access_sql)
+        self.assertNotIn("event_parts.parts", access_sql)
 
         history_migration = root / "supabase/migrations/20261207082300_mfq_verified_entity_match_history_3source.sql"
         history_sql = history_migration.read_text(encoding="utf-8")
