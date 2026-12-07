@@ -7,6 +7,8 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import os
+import re
 from threading import BoundedSemaphore
 from typing import Any
 
@@ -23,6 +25,47 @@ from quantum_optimizer import (
 )
 
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+
+_CALIBRATION_HASH_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _approved_calibration_hashes() -> set[str]:
+    """Hashes explicitly approved by an independent calibration review.
+
+    An operator-supplied hash is not an approval. The deployment allowlist is
+    controlled outside the request payload and remains empty until an audit is
+    completed.
+    """
+    raw = os.environ.get("MFQ_APPROVED_CALIBRATION_ARTIFACTS", "")
+    return {
+        item.strip().lower()
+        for item in raw.split(",")
+        if _CALIBRATION_HASH_RE.fullmatch(item.strip().lower())
+    }
+
+
+def _hybrid_portfolio_enabled() -> bool:
+    return os.environ.get("MFQ_ENABLE_HYBRID_PORTFOLIO", "false").strip().lower() == "true"
+
+
+def _server_side_factor_evidence_gate(row: dict[str, Any]) -> tuple[bool, str]:
+    """Fail closed until each factor has a server-verified 1+1 evidence pair.
+
+    Candidate-supplied URLs/domains are not proof of source ownership, role,
+    rights clearance, or fact-level corroboration.
+    """
+    return False, (
+        "Per-factor 1+1 source ownership, primary/control roles, rights and "
+        "fact-level corroboration are not verified server-side by this endpoint."
+    )
+
+
+def _server_side_last20_gate(row: dict[str, Any]) -> tuple[bool, str]:
+    """Fail closed until a server-verified exact 1+1 last-20 bundle is attached."""
+    return False, (
+        "No server-side verifier is connected for the exact 1+1 last-20 "
+        "history bundle and opponent context; candidate input cannot assert this."
+    )
 
 
 class ProbabilityProvenance(BaseModel):
@@ -121,17 +164,51 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 factors=row["factors"], upset_scenario=row["upset_scenario"],
                 evidence_refs=row.get("evidence_refs") or {},
             ))
+        factor_evidence_ready, factor_evidence_reason = _server_side_factor_evidence_gate(row)
+        history_ready, history_reason = _server_side_last20_gate(row)
         classical_ready = bool(classical and classical["evidence_complete"])
-        probability_ready = row.get("probability_provenance") is not None
+        provenance = row.get("probability_provenance")
+        artifact_hash = (
+            str(provenance.get("calibration_artifact_sha256") or "").strip().lower()
+            if isinstance(provenance, dict) else ""
+        )
+        artifact_approved = bool(
+            artifact_hash and artifact_hash in _approved_calibration_hashes()
+        )
+        portfolio_enabled = _hybrid_portfolio_enabled()
+        probability_ready = bool(
+            provenance is not None and artifact_approved and portfolio_enabled
+        )
+        if provenance is None:
+            probability_gate_reason = "Missing calibrated probability provenance."
+        elif not artifact_approved:
+            probability_gate_reason = (
+                "Calibration artifact hash is not in the server-side independent-audit allowlist."
+            )
+        elif not portfolio_enabled:
+            probability_gate_reason = (
+                "Hybrid portfolio output is disabled by deployment configuration."
+            )
+        else:
+            probability_gate_reason = (
+                "Calibration hash is allowlisted; artifact bytes and independent audit "
+                "records are not verified by this endpoint."
+            )
         evaluated.append({
             **row,
             "classical_assessment": classical,
-            "classical_gate": "READY" if classical_ready else "INCOMPLETE",
-            "probability_gate": "READY" if probability_ready else "INCOMPLETE",
-            "probability_gate_reason": (
-                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
-                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
+            "classical_gate": (
+                "READY" if classical_ready and factor_evidence_ready
+                else "BLOCKED" if classical_ready else "INCOMPLETE"
             ),
+            "factor_evidence_gate": "READY" if factor_evidence_ready else "BLOCKED",
+            "factor_evidence_gate_reason": factor_evidence_reason,
+            "history_gate": "READY" if history_ready else "BLOCKED",
+            "history_gate_reason": history_reason,
+            "probability_gate": (
+                "READY" if probability_ready else "INCOMPLETE" if provenance is None else "BLOCKED"
+            ),
+            "probability_gate_reason": probability_gate_reason,
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
@@ -143,6 +220,8 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         row for row in evaluated
         if row["conservative_ev"] > 0
         and row["classical_gate"] == "READY"
+        and row["factor_evidence_gate"] == "READY"
+        and row["history_gate"] == "READY"
         and row["probability_gate"] == "READY"
     ]
     coverage = {
@@ -159,8 +238,19 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "coverage": coverage,
             "candidates": evaluated,
             "portfolio": [],
-            "reason": "No candidate passed the six-factor evidence gate, calibrated-probability provenance gate and positive conservative EV; optimizer was not run.",
-            "probability_source": "classical model input",
+            "prediction_eligible": False,
+            "research_only": True,
+            "live_betting": False,
+            "reason": (
+                "No candidate passed every release gate: per-factor 1+1 evidence, "
+                "server-verified 1+1 last-20 history, independently allowlisted "
+                "calibration artifact, enabled portfolio configuration and positive "
+                "conservative EV. Optimizer was not run."
+            ),
+            "probability_source": (
+                "Operator-supplied probability; a server-side calibration allowlist "
+                "is required, and this endpoint does not verify the artifact bytes."
+            ),
             "quantum_role": "portfolio optimization and independent solver cross-check only",
             "hardware_qpu": False,
         }
@@ -305,9 +395,17 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "trials": cardinality_trials,
             "chosen_cardinality": selected_count,
         },
-        "classical_probability_source": "operator-supplied probability with declared calibration artifact metadata; independent artifact verification is not performed by this service; unchanged by QAOA",
+        "prediction_eligible": False,
+        "research_only": True,
+        "classical_probability_source": (
+            "Operator-supplied probability; server-side calibration allowlist is "
+            "required; artifact bytes and 1+1 last-20 bundle are not verified here."
+        ),
         "classical_scoring": "six-factor 100-point diagnostic plus favorite-loss scenario; score is not converted into probability",
-        "classical_value_gate": "complete six-factor evidence AND declared calibration artifact metadata/metrics AND positive conservative EV required; independent artifact audit remains a release gate",
+        "classical_value_gate": (
+            "Per-factor 1+1 evidence, exact 1+1 last-20 history, independently "
+            "allowlisted calibration artifact and positive conservative EV are all required."
+        ),
         "portfolio": selected_rows,
         "solver_comparison": {
             "exact_classical": exact,
