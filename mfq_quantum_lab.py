@@ -46,6 +46,10 @@ from supabase_archive_client import ArchiveClientError, archive_call, archive_co
 from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
 from read_only_research_rpc import ResearchDataError, load_research_evidence_bundle  # noqa: E402
+from sports_leader_mcp import (  # noqa: E402
+    SportsLeaderMCPError, get_game_odds, get_game_summary, get_slate,
+    list_sports_and_leagues, list_tools as list_sports_data_tools,
+)
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
 
@@ -97,6 +101,19 @@ def _archive_connection_smoke_check() -> None:
                     continue
                 research_smoke[sport] = {"ok": False, "error": str(exc)[:180]}
     print("[research] Protected RPC eight-sport smoke:", research_smoke)
+    try:
+        sports_tools = list_sports_data_tools()
+        tool_names = sorted(
+            str(item.get("name", "")) for item in sports_tools if item.get("name")
+        )
+        required_tools = {"get_slate", "get_game_odds", "get_game_summary", "get_player_report"}
+        print("[sports-data] MCP provider connected:", {
+            "tool_count": len(tool_names),
+            "required_tools_present": sorted(required_tools.intersection(tool_names)),
+            "missing_required_tools": sorted(required_tools.difference(tool_names)),
+        })
+    except SportsLeaderMCPError as exc:
+        print("[sports-data] MCP provider connection failed:", str(exc)[:240])
 
 
 class CandidateInput(BaseModel):
@@ -225,6 +242,98 @@ def research_bundle(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ResearchDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/sports/provider/catalog")
+def sports_provider_catalog(
+    x_mfq_research_access: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Return sports-leader MCP catalog through the credential-gated server."""
+    expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
+    if not expected or not x_mfq_research_access or not hmac.compare_digest(
+        expected, x_mfq_research_access
+    ):
+        raise HTTPException(status_code=401, detail="Sports provider access denied")
+    try:
+        tools = list_sports_data_tools()
+        catalog = list_sports_and_leagues()
+        return {
+            "provider": "match-factor-sports-data",
+            "protocol": "2026-07-28",
+            "tool_count": len(tools),
+            "tools": sorted(str(item.get("name", "")) for item in tools if item.get("name")),
+            "sports_and_leagues": catalog,
+            "prediction_eligible": False,
+        }
+    except SportsLeaderMCPError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
+
+
+@app.get("/api/sports/provider/slate")
+def sports_provider_slate(
+    sport: str,
+    league: str,
+    date: str,
+    x_mfq_research_access: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Fetch one date/league slate from the connected sports data MCP."""
+    expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
+    if not expected or not x_mfq_research_access or not hmac.compare_digest(
+        expected, x_mfq_research_access
+    ):
+        raise HTTPException(status_code=401, detail="Sports provider access denied")
+    if not re.fullmatch(r"[a-z0-9.\\-]+", sport) or not re.fullmatch(r"[a-z0-9.\\-]+", league):
+        raise HTTPException(status_code=422, detail="sport and league must be valid slugs")
+    if not re.fullmatch(r"\\d{8}", date):
+        raise HTTPException(status_code=422, detail="date must be YYYYMMDD")
+    try:
+        data = get_slate(sport, league, date)
+        return {
+            "provider": "match-factor-sports-data",
+            "sport": sport,
+            "league": league,
+            "date": date,
+            "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+            "data": data,
+            "prediction_eligible": False,
+        }
+    except (ValueError, SportsLeaderMCPError) as exc:
+        raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
+
+
+@app.get("/api/sports/provider/game")
+def sports_provider_game(
+    sport: str,
+    league: str,
+    event_id: str,
+    provider_id: int | None = None,
+    x_mfq_research_access: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Fetch game summary and bookmaker markets for one event."""
+    expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
+    if not expected or not x_mfq_research_access or not hmac.compare_digest(
+        expected, x_mfq_research_access
+    ):
+        raise HTTPException(status_code=401, detail="Sports provider access denied")
+    if not re.fullmatch(r"[a-z0-9.\\-]+", sport) or not re.fullmatch(r"[a-z0-9.\\-]+", league):
+        raise HTTPException(status_code=422, detail="sport and league must be valid slugs")
+    if not event_id.strip():
+        raise HTTPException(status_code=422, detail="event_id is required")
+    try:
+        summary = get_game_summary(sport, league, event_id)
+        odds = get_game_odds(sport, league, event_id, provider_id)
+        return {
+            "provider": "match-factor-sports-data",
+            "sport": sport,
+            "league": league,
+            "event_id": event_id,
+            "summary": summary,
+            "odds": odds,
+            "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+            "prediction_eligible": False,
+        }
+    except SportsLeaderMCPError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
 
 
 @app.get("/api/status")
