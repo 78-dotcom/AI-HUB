@@ -99,6 +99,7 @@ def _normalize_football_team(value: Any) -> str:
         "vfl wolfsburg": "wolfsburg",
         "wolfsburg": "wolfsburg",
         "1 fc union berlin": "union berlin",
+        "fc union berlin": "union berlin",
         "union berlin": "union berlin",
         "fc st pauli 1910": "st pauli",
         "fc st pauli": "st pauli",
@@ -106,6 +107,7 @@ def _normalize_football_team(value: Any) -> str:
         "sc freiburg": "freiburg",
         "freiburg": "freiburg",
         "1 fsv mainz 05": "mainz",
+        "mainz 05": "mainz",
         "mainz": "mainz",
         "sv werder bremen": "werder bremen",
         "werder bremen": "werder bremen",
@@ -123,6 +125,17 @@ def _normalize_football_team(value: Any) -> str:
         "augsburg": "augsburg",
         "tsg 1899 hoffenheim": "tsg hoffenheim",
         "tsg hoffenheim": "tsg hoffenheim",
+        "borussia dortmund": "borussia dortmund",
+        "dortmund": "borussia dortmund",
+        "eintracht frankfurt": "eintracht frankfurt",
+        "frankfurt": "eintracht frankfurt",
+        "hamburger sv": "hamburger sv",
+        "hamburg": "hamburger sv",
+        "hsv": "hamburger sv",
+        "rb leipzig": "rb leipzig",
+        "leipzig": "rb leipzig",
+        "vfb stuttgart": "vfb stuttgart",
+        "stuttgart": "vfb stuttgart",
     }
     return aliases.get(text, text)
 
