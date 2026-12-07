@@ -207,6 +207,8 @@ def load_research_evidence_bundle(
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
                     if (
                         owner_count != 2
+                        or not all(isinstance(value, list) for value in (owner_ids, source_ids, owner_keys, source_names))
+                        or any(len(value) != 2 for value in (owner_ids, source_ids, owner_keys, source_names))
                         or len(unique_owner_ids) != 2
                         or len(unique_owner_ids) != owner_count
                         or len(unique_source_ids) != 2
