@@ -9,10 +9,10 @@ CREATE OR REPLACE VIEW mfq.verified_research_facts AS
     min(o.fact_value::text)::jsonb AS fact_value,
     count(DISTINCT s.upstream_owner_id) AS independent_owner_count,
     array_agg(DISTINCT s.source_name ORDER BY s.source_name) AS corroborating_sources,
-    array_agg(DISTINCT own.owner_key ORDER BY own.owner_key) AS corroborating_owner_keys,
     max(o.observed_at_utc) AS latest_observed_at_utc,
     min(o.canonical_event_key) AS canonical_event_key,
-    min(o.canonical_fact_key) AS canonical_fact_key
+    min(o.canonical_fact_key) AS canonical_fact_key,
+    array_agg(DISTINCT own.owner_key ORDER BY own.owner_key) AS corroborating_owner_keys
    FROM mfq.research_observations o
      JOIN mfq.research_sources s ON s.source_id = o.source_id
      JOIN mfq.source_owner_registry own ON own.upstream_owner_id = s.upstream_owner_id
@@ -39,10 +39,10 @@ CREATE OR REPLACE VIEW mfq.verified_entity_match_history AS
     min(h.lineup_context::text)::jsonb AS lineup_context,
     count(DISTINCT s.upstream_owner_id) AS independent_owner_count,
     array_agg(DISTINCT s.source_name ORDER BY s.source_name) AS corroborating_sources,
-    array_agg(DISTINCT own.owner_key ORDER BY own.owner_key) AS corroborating_owner_keys,
     max(h.collected_at_utc) AS latest_collected_at_utc,
     min(h.canonical_event_key) AS canonical_event_key,
-    min(h.canonical_entity_key) AS canonical_entity_key
+    min(h.canonical_entity_key) AS canonical_entity_key,
+    array_agg(DISTINCT own.owner_key ORDER BY own.owner_key) AS corroborating_owner_keys
    FROM mfq.entity_match_history h
      JOIN mfq.research_sources s ON s.source_id = h.source_id
      JOIN mfq.source_owner_registry own ON own.upstream_owner_id = s.upstream_owner_id
@@ -89,10 +89,10 @@ CREATE OR REPLACE VIEW mfq.verified_score_history AS
         END, 'lineups_verified', false) AS lineup_context,
     f.independent_owner_count,
     f.corroborating_sources,
-    f.corroborating_owner_keys,
     f.latest_observed_at_utc AS latest_collected_at_utc,
     h.canonical_event_key,
-    h.canonical_entity_key
+    h.canonical_entity_key,
+    f.corroborating_owner_keys
    FROM mfq.entity_match_history h
      JOIN mfq.research_sources source ON source.source_id = h.source_id
        AND source.source_name = 'OpenFootball Public Domain Results and Fixtures'::text
