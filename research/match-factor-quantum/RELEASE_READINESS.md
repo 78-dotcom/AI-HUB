@@ -112,3 +112,5 @@ CI recheck after the audit documentation update (head
 - `MFQ quantum simulator tests`: passed (run 47781333208).
 - The read-only research-adapter workflow still has no run recorded for this
   head; adapter unit tests remain unverified on the latest code.
+- Pending migrations were moved after the Production head (20261207082206) so
+  they do not appear out of order when the remaining changes are applied.
