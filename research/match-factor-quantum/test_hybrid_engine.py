@@ -1,5 +1,6 @@
 import sys
 import unittest
+from unittest.mock import patch
 from pydantic import ValidationError
 from pathlib import Path
 
@@ -74,8 +75,23 @@ class HybridEngineTests(unittest.TestCase):
             seed=17,
         )
 
+    def analyze_with_verified_test_fixtures(self, request):
+        # These private gates are patched only to test optimizer mechanics.
+        # Production defaults fail closed until real server-side verifiers exist.
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }), patch(
+            "hybrid_engine._server_side_factor_evidence_gate",
+            return_value=(True, "test-only verified factor evidence"),
+        ), patch(
+            "hybrid_engine._server_side_last20_gate",
+            return_value=(True, "test-only verified 1+1 last-20 bundle"),
+        ):
+            return analyze_hybrid(request)
+
     def test_all_five_sports_flow_through_one_hybrid_portfolio(self):
-        result = analyze_hybrid(self.make_request())
+        result = self.analyze_with_verified_test_fixtures(self.make_request())
         self.assertEqual(result["status"], "ANALYZED")
         self.assertEqual(set(result["coverage"]), {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"})
         self.assertTrue(all(result["coverage"][sport]["submitted"] == 1 for sport in result["coverage"]))
@@ -93,7 +109,7 @@ class HybridEngineTests(unittest.TestCase):
         rows = [item.model_dump() for item in request.candidates]
         for row in rows:
             row["odds"] = 1.1
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_verified_test_fixtures(HybridAnalyzeRequest(
             candidates=rows, max_picks=2,
         ))
         self.assertEqual(result["status"], "NO_BET")
@@ -108,7 +124,7 @@ class HybridEngineTests(unittest.TestCase):
             row["probability_uncertainty"] = 0.02
             row["variance"] = 0.01 if index == 0 else 0.5
             row["correlations"] = {}
-        result = analyze_hybrid(HybridAnalyzeRequest(
+        result = self.analyze_with_verified_test_fixtures(HybridAnalyzeRequest(
             candidates=rows, max_picks=3, risk_aversion=1.0,
             reads=4, sweeps=20, qaoa_grid_size=4, qaoa_shots=128, seed=17,
         ))
@@ -163,6 +179,64 @@ class HybridEngineTests(unittest.TestCase):
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["portfolio"], [])
         self.assertTrue(all(row["probability_gate"] == "INCOMPLETE" for row in result["candidates"]))
+
+    def test_operator_declared_metadata_without_allowlisted_hash_is_blocked(self):
+        request = self.make_request()
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "",
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }), patch(
+            "hybrid_engine._server_side_factor_evidence_gate",
+            return_value=(True, "test-only verified factor evidence"),
+        ), patch(
+            "hybrid_engine._server_side_last20_gate",
+            return_value=(True, "test-only verified 1+1 last-20 bundle"),
+        ):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(row["probability_gate"] == "BLOCKED" for row in result["candidates"]))
+
+    def test_allowlisted_calibration_without_server_verified_last20_is_blocked(self):
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }), patch(
+            "hybrid_engine._server_side_factor_evidence_gate",
+            return_value=(True, "test-only verified factor evidence"),
+        ):
+            result = analyze_hybrid(self.make_request())
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(row["history_gate"] == "BLOCKED" for row in result["candidates"]))
+
+    def test_allowlisted_calibration_without_per_factor_1plus1_evidence_is_blocked(self):
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
+        }), patch(
+            "hybrid_engine._server_side_last20_gate",
+            return_value=(True, "test-only verified 1+1 last-20 bundle"),
+        ):
+            result = analyze_hybrid(self.make_request())
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(row["factor_evidence_gate"] == "BLOCKED" for row in result["candidates"]))
+
+    def test_allowlisted_calibration_with_portfolio_switch_off_is_blocked(self):
+        with patch.dict("os.environ", {
+            "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
+            "MFQ_ENABLE_HYBRID_PORTFOLIO": "false",
+        }), patch(
+            "hybrid_engine._server_side_factor_evidence_gate",
+            return_value=(True, "test-only verified factor evidence"),
+        ), patch(
+            "hybrid_engine._server_side_last20_gate",
+            return_value=(True, "test-only verified 1+1 last-20 bundle"),
+        ):
+            result = analyze_hybrid(self.make_request())
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertTrue(all(row["probability_gate"] == "BLOCKED" for row in result["candidates"]))
 
     def test_stale_probability_calibration_is_rejected(self):
         request = self.make_request()
