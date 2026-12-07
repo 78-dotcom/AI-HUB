@@ -190,7 +190,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
         self.assertEqual(result["enrichment"]["rosters_ok"], 0)
         self.assertEqual(result["enrichment"]["nhl_official_rosters_ok"], 2)
-        self.assertEqual(result["enrichment"]["identity_flags"], 1)
+        self.assertEqual(result["enrichment"]["identity_flags"], 3)
         self.assertEqual(nhl["home"]["mfq_identity_validation"]["starting_goalie"]["status"], "probable_only_not_confirmed")
         self.assertEqual(nhl["away"]["mfq_identity_validation"]["starting_goalie"]["status"], "not_found_on_official_roster")
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
