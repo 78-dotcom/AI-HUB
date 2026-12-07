@@ -236,6 +236,7 @@ def build_last20_verified_score_features(
             if (
                 owner_count != 2
                 or not all(isinstance(value, list) for value in (owner_names, owner_ids, owner_keys, source_ids, source_roles))
+                or any(len(value) != 2 for value in (owner_names, owner_ids, owner_keys, source_ids, source_roles))
                 or sorted(str(value).strip().lower() for value in source_roles) != ["control", "primary"]
             ):
                 continue
