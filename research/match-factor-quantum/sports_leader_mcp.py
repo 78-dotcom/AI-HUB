@@ -228,6 +228,19 @@ def get_team_roster(sport: str, league: str, team_id: str) -> Any:
     })
 
 
+def _nba_tricode(value: str) -> str:
+    aliases = {
+        "GS": "GSW",
+        "NO": "NOP",
+        "NY": "NYK",
+        "SA": "SAS",
+        "PHO": "PHX",
+        "WSH": "WAS",
+    }
+    code = value.strip().upper()
+    return aliases.get(code, code)
+
+
 def get_nba_official_scoreboard() -> list[dict[str, Any]]:
     url = "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json"
     request = urllib.request.Request(
@@ -562,8 +575,8 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             }
             nba_scoreboard_status = "ok"
             for game, direction, sport, league, event_id in nba_games:
-                home = str((game.get("home") or {}).get("abbrev") or "").upper()
-                away = str((game.get("away") or {}).get("abbrev") or "").upper()
+                home = _nba_tricode(str((game.get("home") or {}).get("abbrev") or ""))
+                away = _nba_tricode(str((game.get("away") or {}).get("abbrev") or ""))
                 official = official_pairs.get(frozenset({home, away}))
                 game["mfq_nba_official_scoreboard_validation"] = {
                     "status": "match" if official else "not_found",
