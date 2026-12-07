@@ -195,7 +195,6 @@ def load_research_evidence_bundle(
                         or len(unique_owner_ids) != 2
                         or len(unique_owner_ids) != owner_count
                         or len(unique_source_names) != 2
-                        or len({str(x).strip() for x in row.get("corroborating_sources", []) if str(x).strip()}) != 2
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
