@@ -246,7 +246,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ), patch.object(
             client, "get_team_roster", return_value=roster
         ), patch.object(
-            client, "get_nba_official_scoreboard", return_value=official
+            client, "get_nba_official_scoreboard", return_value={"source": "NBA.com stats.nba.com", "games": official}
         ), patch.object(client.time, "sleep"):
             result = client.get_eight_direction_slates("20261207")
 
