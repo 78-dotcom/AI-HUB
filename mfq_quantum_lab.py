@@ -102,19 +102,6 @@ def _archive_connection_smoke_check() -> None:
                     continue
                 research_smoke[sport] = {"ok": False, "error": str(exc)[:180]}
     print("[research] Protected RPC eight-sport smoke:", research_smoke)
-    try:
-        sports_tools = list_sports_data_tools()
-        tool_names = sorted(
-            str(item.get("name", "")) for item in sports_tools if item.get("name")
-        )
-        required_tools = {"get_slate", "get_game_odds", "get_game_summary", "get_player_report"}
-        print("[sports-data] MCP provider connected:", {
-            "tool_count": len(tool_names),
-            "required_tools_present": sorted(required_tools.intersection(tool_names)),
-            "missing_required_tools": sorted(required_tools.difference(tool_names)),
-        })
-    except SportsLeaderMCPError as exc:
-        print("[sports-data] MCP provider connection failed:", str(exc)[:240])
 
 
 class CandidateInput(BaseModel):
