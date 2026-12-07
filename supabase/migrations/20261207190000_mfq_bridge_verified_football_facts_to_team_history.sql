@@ -1,0 +1,203 @@
+-- Bridge exact 1+1 event-level football score facts into team-perspective history.
+-- The two evidence owners remain OpenFootball (primary) and OpenLigaDB (control).
+-- The team-perspective row is selected only from the OpenFootball member of that pair.
+-- No synthetic OpenLigaDB match ID is created; provider-specific IDs remain source-specific.
+
+create or replace view mfq.verified_score_history as
+with existing_history as (
+    select
+        sport,
+        competition,
+        season,
+        match_id,
+        match_date,
+        entity_type,
+        entity_name,
+        opponent_name,
+        upper(result) as result,
+        score,
+        jsonb_build_object(
+            'data_scope', 'verified_final_score_only',
+            'xg_available', false,
+            'shots_available', false,
+            'player_metrics_available', false
+        ) as stats,
+        case
+            when jsonb_typeof(lineup_context) = 'object' then lineup_context
+            else jsonb_build_object(
+                'home_away',
+                case
+                    when lower(coalesce(venue_or_surface, '')) in ('home', 'away')
+                    then lower(venue_or_surface)
+                    else null
+                end,
+                'lineups_verified', false
+            )
+        end as lineup_context,
+        independent_owner_count,
+        corroborating_sources,
+        latest_collected_at_utc,
+        canonical_event_key,
+        canonical_entity_key,
+        corroborating_upstream_owner_ids,
+        corroborating_source_ids,
+        corroborating_owner_keys,
+        corroborating_source_match_ids
+    from mfq.verified_entity_match_history_1plus1
+    where sport = 'FOOTBALL'
+      and entity_type = 'team'
+      and prediction_eligible is false
+      and score ~ '^[0-9]+-[0-9]+$'
+      and upper(result) =
+          case
+              when split_part(score, '-', 1)::integer > split_part(score, '-', 2)::integer then 'W'
+              when split_part(score, '-', 1)::integer = split_part(score, '-', 2)::integer then 'D'
+              else 'L'
+          end
+),
+paired_facts as (
+    select
+        f.canonical_event_key,
+        f.competition,
+        f.fact_value,
+        array_agg(distinct o.source_id::text order by o.source_id::text) as source_ids,
+        array_agg(distinct s.upstream_owner_id::text order by s.upstream_owner_id::text) as owner_ids,
+        array_agg(distinct own.owner_key order by own.owner_key) as owner_keys,
+        array_agg(distinct s.source_name order by s.source_name) as source_names,
+        max(o.observed_at_utc) as latest_observed_at_utc
+    from mfq.verified_research_facts f
+    join mfq.research_observations o
+      on o.canonical_event_key = f.canonical_event_key
+     and o.canonical_fact_key = f.canonical_fact_key
+     and o.fact_type = f.fact_type
+    join mfq.research_sources s
+      on s.source_id = o.source_id
+     and s.enabled is true
+     and s.rights_cleared is true
+     and s.rights_reviewed_at_utc is not null
+     and nullif(btrim(s.rights_notes), '') is not null
+     and s.upstream_owner_id is not null
+    join mfq.source_owner_registry own
+      on own.upstream_owner_id = s.upstream_owner_id
+     and nullif(btrim(own.owner_key), '') is not null
+     and nullif(btrim(own.verification_basis), '') is not null
+    where f.sport = 'FOOTBALL'
+      and f.fact_type = 'final_score_after_90'
+    group by f.canonical_event_key, f.competition, f.fact_value
+    having count(*) = 2
+       and count(distinct o.source_id) = 2
+       and count(distinct s.upstream_owner_id) = 2
+       and count(distinct own.owner_key) = 2
+),
+oriented_team_rows as (
+    select
+        h.sport,
+        h.competition,
+        h.season,
+        h.match_id,
+        h.match_date,
+        h.entity_type,
+        h.entity_name,
+        h.opponent_name,
+        h.canonical_event_key,
+        h.canonical_entity_key,
+        h.lineup_context,
+        h.collected_at_utc,
+        p.fact_value,
+        p.source_ids,
+        p.owner_ids,
+        p.owner_keys,
+        p.source_names,
+        p.latest_observed_at_utc,
+        case
+            when h.lineup_context->>'home_away' = 'home'
+            then concat(p.fact_value->>'home_score', '-', p.fact_value->>'away_score')
+            when h.lineup_context->>'home_away' = 'away'
+            then concat(p.fact_value->>'away_score', '-', p.fact_value->>'home_score')
+        end as verified_team_score,
+        case
+            when h.lineup_context->>'home_away' = 'home' then
+                case
+                    when (p.fact_value->>'home_score')::integer > (p.fact_value->>'away_score')::integer then 'W'
+                    when (p.fact_value->>'home_score')::integer = (p.fact_value->>'away_score')::integer then 'D'
+                    else 'L'
+                end
+            when h.lineup_context->>'home_away' = 'away' then
+                case
+                    when (p.fact_value->>'away_score')::integer > (p.fact_value->>'home_score')::integer then 'W'
+                    when (p.fact_value->>'away_score')::integer = (p.fact_value->>'home_score')::integer then 'D'
+                    else 'L'
+                end
+        end as verified_team_result,
+        h.score as source_team_score,
+        upper(h.result) as source_team_result
+    from mfq.entity_match_history h
+    join paired_facts p
+      on p.canonical_event_key = h.canonical_event_key
+     and p.competition = h.competition
+    join mfq.research_sources history_source
+      on history_source.source_id = h.source_id
+     and history_source.enabled is true
+     and history_source.rights_cleared is true
+     and history_source.rights_reviewed_at_utc is not null
+     and nullif(btrim(history_source.rights_notes), '') is not null
+    join mfq.source_owner_registry history_owner
+      on history_owner.upstream_owner_id = history_source.upstream_owner_id
+     and history_owner.owner_key = 'openfootball_project'
+     and nullif(btrim(history_owner.verification_basis), '') is not null
+    where h.sport = 'FOOTBALL'
+      and h.entity_type = 'team'
+      and h.source_id::text = any(p.source_ids)
+      and history_source.upstream_owner_id::text = any(p.owner_ids)
+      and h.lineup_context->>'home_away' in ('home', 'away')
+      and h.match_date is not null
+      and nullif(btrim(h.canonical_entity_key), '') is not null
+),
+bridged_history as (
+    select
+        sport,
+        competition,
+        season,
+        match_id,
+        match_date,
+        entity_type,
+        entity_name,
+        opponent_name,
+        verified_team_result as result,
+        verified_team_score as score,
+        jsonb_build_object(
+            'data_scope', 'verified_final_score_only',
+            'xg_available', false,
+            'shots_available', false,
+            'player_metrics_available', false,
+            'event_fact', fact_value,
+            'evidence_rule', 'exactly_one_primary_plus_one_independent_control'
+        ) as stats,
+        case
+            when jsonb_typeof(lineup_context) = 'object' then lineup_context
+            else jsonb_build_object('home_away', null, 'lineups_verified', false)
+        end as lineup_context,
+        2::integer as independent_owner_count,
+        source_names as corroborating_sources,
+        greatest(latest_observed_at_utc, collected_at_utc) as latest_collected_at_utc,
+        canonical_event_key,
+        canonical_entity_key,
+        owner_ids as corroborating_upstream_owner_ids,
+        source_ids as corroborating_source_ids,
+        owner_keys as corroborating_owner_keys,
+        array[match_id]::text[] as corroborating_source_match_ids
+    from oriented_team_rows
+    where verified_team_score is not null
+      and verified_team_result is not null
+      and source_team_score = verified_team_score
+      and source_team_result = verified_team_result
+      and not exists (
+          select 1
+          from existing_history e
+          where e.canonical_event_key = oriented_team_rows.canonical_event_key
+            and e.canonical_entity_key = oriented_team_rows.canonical_entity_key
+      )
+)
+select * from existing_history
+union all
+select * from bridged_history;
