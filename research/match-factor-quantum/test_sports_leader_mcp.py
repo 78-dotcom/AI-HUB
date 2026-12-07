@@ -230,6 +230,16 @@ class SportsLeaderMCPTests(unittest.TestCase):
             names = client.get_official_nhl_roster("NYI")
         self.assertIn("ilyasorokin", names)
 
+    def test_last10_rows_keep_only_completed_games_before_cutoff(self):
+        rows = [
+            {"date": "2026-12-05T00:00:00Z", "status": {"type": {"state": "post", "completed": True}}, "score": "3-1"},
+            {"date": "2026-12-06T00:00:00Z", "status": {"type": {"state": "in", "completed": False}}},
+            {"date": "2026-12-08T00:00:00Z", "status": {"type": {"state": "post", "completed": True}}, "score": "2-0"},
+            {"date": "2026-12-03T00:00:00Z", "status": "Final", "score": "1-0"},
+        ]
+        recent = client._last10_completed_rows({"events": rows}, "20261207")
+        self.assertEqual([row["date"][:10] for row in recent], ["2026-12-05", "2026-12-03"])
+
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
         self.assertEqual(client._event_count({"gameCount": 4}), 4)
