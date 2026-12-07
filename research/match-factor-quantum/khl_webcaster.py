@@ -77,6 +77,16 @@ def _moscow_date_for_event(row: dict[str, Any]) -> str:
     return ""
 
 
+def _event_datetime_iso(row: dict[str, Any]) -> str | None:
+    value = row.get("event_start_at") or row.get("start_at")
+    if value is None:
+        return None
+    try:
+        return datetime.fromtimestamp(float(value) / 1000, timezone.utc).isoformat()
+    except (TypeError, ValueError, OSError):
+        return None
+
+
 def fetch_khl_matches(date: str) -> dict[str, Any]:
     """Fetch KHL regular-season events on the requested Moscow calendar date."""
     if len(date) != 8 or not date.isdigit():
@@ -125,7 +135,9 @@ def fetch_khl_matches(date: str) -> dict[str, Any]:
             "eventId": str(row.get("id") or ""),
             "khlGameId": str(row.get("khl_id") or row.get("match_id") or ""),
             "name": row.get("name") or f"{row.get('team_a_name', 'Team A')} vs {row.get('team_b_name', 'Team B')}",
-            "date": row.get("event_start_at") or row.get("start_at"),
+            "date": _event_datetime_iso(row),
+            "start_at_ms": row.get("start_at"),
+            "event_start_at_ms": row.get("event_start_at"),
             "teamA": {
                 "id": str(row.get("team_a_id") or ""),
                 "khl_id": str(row.get("team_a_khl_id") or ""),
