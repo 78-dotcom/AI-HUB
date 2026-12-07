@@ -375,3 +375,18 @@ The six recovered files in PR #85 improve recovery of specific historical migrat
 - `20261206212330_add_single_source_confidence_for_dependency_tolerant_mfq`: the live `mfq.research_observations_confidence_check` currently permits `confirmed`, `corroborated`, `single_source`, `provisional` and `unverified`; `entity_match_history_quality_status_check` also permits `single_source`. There is no live column or object literally named `single_source_confidence`. The current check constraints are observable effects, not proof of the missing migration's exact SQL.
 
 Keep both versions marked as unrecovered until the original SQL is obtained or a documented current-state baseline is built from catalog snapshots.
+
+
+### Critical hybrid probability gate defect and draft correction
+
+A direct read of the exact Render-deployed commit `b69a28020f956952ac451698d121f7010edd5185` confirmed that its public `/api/hybrid/analyze` route treats the mere presence of client-supplied `probability_provenance` metadata as a READY probability gate. The route does not verify a server-approved calibration artifact, does not verify that the supplied probability was produced by that artifact, and has no authentication/signature requirement. A caller could therefore submit an arbitrary probability plus plausible metadata and receive `ANALYZED` if the other client-supplied evidence fields are populated. This is not a live-betting connection, but it makes the portfolio API output untrusted.
+
+PR #87 contains a draft correction:
+- server-side calibration allowlist keyed by sport/market/model version, empty by default;
+- `MFQ_CALIBRATION_DEPLOYMENT_ENABLED` defaults false;
+- HMAC-signed inference snapshots are required, with `MFQ_INFERENCE_SIGNING_SECRET` minimum length 32 and no public signing endpoint;
+- the signature binds candidate ID, event/market/selection, odds, probability/uncertainty, calibration metadata, six-factor scores, upset scenario, evidence references, variance and correlations, so clients cannot edit those inputs after signing;
+- API status reports the calibration switch, approved-artifact count and signing-secret readiness;
+- tests cover client-only metadata, disabled switch, missing registry, missing signing secret, missing signature, artifact mismatch, wrong market and tampering with probability/evidence.
+
+The live Render service does not currently have `MFQ_CALIBRATION_DEPLOYMENT_ENABLED` or `MFQ_INFERENCE_SIGNING_SECRET`; the in-code allowlist is empty. The correction is on an unmerged draft branch and has **not** been deployed. Until it is reviewed and released, treat all `/api/hybrid/analyze` outputs from the live service as untrusted and do not use them as betting selections. Do not deploy this patch until its CI passes and the release/migration baseline blockers are resolved.
