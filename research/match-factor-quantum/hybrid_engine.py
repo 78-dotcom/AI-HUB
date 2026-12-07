@@ -7,6 +7,8 @@ changes match probabilities. Local QAOA is classical state-vector emulation.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import os
+import re
 from threading import BoundedSemaphore
 from typing import Any
 
@@ -23,6 +25,22 @@ from quantum_optimizer import (
 )
 
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+
+_CALIBRATION_HASH_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _approved_calibration_hashes() -> set[str]:
+    raw = os.environ.get("MFQ_APPROVED_CALIBRATION_ARTIFACTS", "")
+    return {
+        item.strip().lower()
+        for item in raw.split(",")
+        if _CALIBRATION_HASH_RE.fullmatch(item.strip().lower())
+    }
+
+
+def _hybrid_portfolio_enabled() -> bool:
+    return os.environ.get("MFQ_ENABLE_HYBRID_PORTFOLIO", "false").strip().lower() == "true"
+
 
 
 class ProbabilityProvenance(BaseModel):
@@ -122,16 +140,31 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
                 evidence_refs=row.get("evidence_refs") or {},
             ))
         classical_ready = bool(classical and classical["evidence_complete"])
-        probability_ready = row.get("probability_provenance") is not None
+        provenance = row.get("probability_provenance")
+        artifact_hash = (
+            str(provenance.get("calibration_artifact_sha256") or "").strip().lower()
+            if isinstance(provenance, dict) else ""
+        )
+        artifact_approved = bool(artifact_hash and artifact_hash in _approved_calibration_hashes())
+        portfolio_enabled = _hybrid_portfolio_enabled()
+        probability_ready = bool(provenance is not None and artifact_approved and portfolio_enabled)
+        if provenance is None:
+            probability_gate_reason = "Missing calibrated probability provenance."
+        elif not artifact_approved:
+            probability_gate_reason = "Calibration artifact hash is not in the independently approved deployment allowlist."
+        elif not portfolio_enabled:
+            probability_gate_reason = "Hybrid portfolio output is disabled by deployment configuration."
+        else:
+            probability_gate_reason = (
+                "Approved calibration hash and research portfolio switch are present; "
+                "this endpoint still does not verify the three-source last-20 data bundle."
+            )
         evaluated.append({
             **row,
             "classical_assessment": classical,
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
-            "probability_gate": "READY" if probability_ready else "INCOMPLETE",
-            "probability_gate_reason": (
-                "Calibration artifact metadata and metrics declared; independent audit still pending" if probability_ready
-                else "Missing source, model version, method, 100+ samples, market, artifact SHA-256 or validation metrics"
-            ),
+            "probability_gate": "APPROVED_FOR_RESEARCH" if probability_ready else "BLOCKED",
+            "probability_gate_reason": probability_gate_reason,
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
             "conservative_probability": round(conservative_p, 6),
@@ -143,7 +176,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         row for row in evaluated
         if row["conservative_ev"] > 0
         and row["classical_gate"] == "READY"
-        and row["probability_gate"] == "READY"
+        and row["probability_gate"] == "APPROVED_FOR_RESEARCH"
     ]
     coverage = {
         sport: {
@@ -156,11 +189,14 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         return {
             "mode": "hybrid_classical_plus_local_qaoa",
             "status": "NO_BET",
+            "prediction_eligible": False,
+            "research_only": True,
+            "live_betting": False,
             "coverage": coverage,
             "candidates": evaluated,
             "portfolio": [],
             "reason": "No candidate passed the six-factor evidence gate, calibrated-probability provenance gate and positive conservative EV; optimizer was not run.",
-            "probability_source": "classical model input",
+            "probability_source": "operator-supplied probability with independently allowlisted calibration artifact; data-bundle eligibility is not verified by this endpoint",
             "quantum_role": "portfolio optimization and independent solver cross-check only",
             "hardware_qpu": False,
         }
@@ -325,11 +361,14 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
             "not a vote that can replace the exact solution or change match probabilities."
         ),
         "hardware_qpu": False,
+        "prediction_eligible": False,
+        "research_only": True,
         "live_betting": False,
         "warning": (
-            "Research/paper mode. The local QAOA is classical state-vector "
-            "emulation, not a physical QPU and not evidence of quantum advantage. "
-            "Missing sport coverage is shown explicitly."
+            "Research-only optimizer output, not a betting recommendation. "
+            "This endpoint does not verify three-source last-20 data; prediction_eligible "
+            "therefore remains false. The local QAOA is classical state-vector emulation, "
+            "not a physical QPU and not evidence of quantum advantage."
         ),
     }
 
