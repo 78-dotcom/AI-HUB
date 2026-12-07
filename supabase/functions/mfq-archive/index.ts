@@ -236,17 +236,51 @@ async function validateSources(payload: Record<string, unknown>) {
   if (!SPORTS.has(sport)) throw new Error("unsupported sport for source validation");
   const cutoff = timestamp(payload.cutoff_utc, "cutoff_utc");
   if (cutoff > Date.now() + 30_000) throw new Error("cutoff_utc cannot be in the future");
-  const sources = sourceEvidence(payload.data_sources, cutoff);
-  const { data, error } = await admin.rpc("mfq_archive_rpc", {
-    p_action: "validate_sources",
-    p_payload: {
-      sport,
-      cutoff_utc: new Date(cutoff).toISOString(),
-      data_sources: sources,
-    },
-  });
-  if (error) throw error;
-  return data;
+  if (!Array.isArray(payload.evidence_pairs) || payload.evidence_pairs.length !== 6) {
+    throw new Error("source validation requires exactly six factor evidence pairs");
+  }
+  const requiredKinds = new Set([
+    "statistics_form", "lineups_injuries", "tactics_opponent",
+    "motivation_psychology", "fatigue_schedule", "odds_movement",
+  ]);
+  const seenKinds = new Set<string>();
+  const verifiedEvidence = [];
+  for (const pair of payload.evidence_pairs) {
+    if (!isRecord(pair)) throw new Error("each factor evidence pair must be an object");
+    const evidenceKind = requiredString(pair.evidence_kind, "evidence_kind", 40);
+    if (!requiredKinds.has(evidenceKind) || seenKinds.has(evidenceKind)) {
+      throw new Error("evidence pairs must contain each of the six factor kinds exactly once");
+    }
+    seenKinds.add(evidenceKind);
+    const sources = sourceEvidence(pair.data_sources, cutoff);
+    const { data, error } = await admin.rpc("mfq_archive_rpc", {
+      p_action: "validate_sources",
+      p_payload: {
+        sport,
+        cutoff_utc: new Date(cutoff).toISOString(),
+        evidence_kind: evidenceKind,
+        data_sources: sources,
+      },
+    });
+    if (error) throw error;
+    if (!isRecord(data) || data.ok !== true || !Array.isArray(data.verified_sources) || data.verified_sources.length !== 2) {
+      throw new Error("factor evidence pair did not pass the database source registry gate");
+    }
+    verifiedEvidence.push({
+      evidence_kind: evidenceKind,
+      verified_sources: data.verified_sources,
+    });
+  }
+  if (seenKinds.size !== 6) throw new Error("all six factor evidence pairs are required");
+  return {
+    ok: true,
+    action: "validate_sources",
+    sport,
+    cutoff_utc: new Date(cutoff).toISOString(),
+    verified_evidence: verifiedEvidence,
+    evidence_validation_passed: true,
+    prediction_eligible: false,
+  };
 }
 
 Deno.serve(async (req: Request) => {
