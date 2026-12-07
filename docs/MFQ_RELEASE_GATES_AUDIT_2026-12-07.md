@@ -348,3 +348,23 @@ The live `render-mfq` archive key is enabled and was last used at 2026-12-07 11:
 The anon SELECT RLS policies on `research_sources`, `source_owner_registry`, `research_observations` and `entity_match_history` currently check only `mfq_archive_request_authorized()`. They do not independently filter source rights/enabled status. The protected bundle RPC applies its own source filters, but anyone who obtains the long-lived archive bearer key can query the raw tables directly and read quarantined/unlicensed rows.
 
 No unauthorised access was observed, and the key is not exposed in the client or logs inspected. Nevertheless, the key currently has broad raw-archive read scope and no expiry. High-priority hardening for a future reviewed migration: add key expiry/rotation and scope; split eligible-data reads from quarantine/admin reads; make anon RLS on the public research path enforce enabled + rights-cleared + owner-mapped sources, while retaining service-role-only access for quarantine review. Do not change the live policy or rotate the key during this frozen audit without a coordinated deployment and rollback plan.
+
+
+### Full live-ledger vs branch-file reconciliation
+
+A corrected version-prefix comparison of the **81 live applied migration versions** against actual GitHub migration filenames shows that no reviewed branch is a complete, replayable baseline:
+
+| Branch | SQL files in branch | Live versions missing from branch | Branch files not applied live | Versions in common |
+|---|---:|---:|---:|---:|
+| Render production branch `mfq-quantum-lab-service` | 9 | **77** | 5 | 4 |
+| PR #87 base `mfq/review-production-1plus1-sync-2026-12-07` | 9 | **77** | 5 | 4 |
+| `mfq/primary-control-policy-2026-12-06` | 70 | **45** | 34 | 36 |
+| `mfq/field-lineage-evidence-table-2026-12-06` | 75 | **45** | 39 | 36 |
+| PR #85 audit branch `mfq/revision-hard-gates-2026-12-07` | 15 | **71** | 5 | 10 |
+| Default branch `main` | 5 | not a baseline | not a baseline | not a baseline |
+
+The 70-file branch is the branch previously identified as having 34 unapplied branch files and 45 missing live versions. The 75-file branch has the same 45 missing live versions and 39 unapplied files. The Render production branch and PR #87 base are substantially worse: each contains only four versions that match the 81-version live ledger.
+
+The six recovered files in PR #85 improve recovery of specific historical migrations, but do not change the fact that its 15-file directory is missing 71 live versions. The two unrecovered versions (155933 and 06212330) remain missing, and 37 other live versions are also absent from the 70-file branch.
+
+**Release consequence:** no branch may be used for `supabase db push`, reset/replay, or migration deployment. A correct recovery requires an ordered 81-version manifest, exact SQL recovery where possible, schema/ACL/trigger/function snapshots for every unrecovered migration, and a clean isolated replay proving equivalence to live. Do not copy all files from the 70/75-file branches: their 34/39 unapplied migrations are not in the live ledger and may contain superseded or conflicting state.
