@@ -5,9 +5,9 @@ from read_only_research_rpc import load_research_evidence_bundle, ResearchDataEr
 
 
 class ReadOnlyResearchRpcTests(unittest.TestCase):
-    def bundle(self, verified_rows):
+    def bundle(self, verified_rows, sport="FOOTBALL"):
         return {
-            "sport_filter": "FOOTBALL",
+            "sport_filter": sport,
             "cutoff_utc": "2026-12-01T00:00:00+00:00",
             "prediction_eligible": False,
             "research_observations": {"total": 0, "rows": []},
@@ -58,6 +58,39 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
                 "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
             )
 
+
+    @patch("read_only_research_rpc._rpc")
+    def test_tennis_verified_history_accepts_player_entity_type(self, rpc):
+        row = {
+            "sport": "TENNIS", "competition": "ATP", "match_date": "2026-11-20",
+            "entity_type": "player", "entity_name": "Player A", "opponent_name": "Player B",
+            "result": "W", "score": "6-4 6-4", "independent_owner_count": 3,
+            "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
+            "canonical_event_key": "tennis-event-1", "canonical_entity_key": "player-a",
+            "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
+        }
+        payload = self.bundle([], sport="TENNIS")
+        payload["verified_entity_match_history"] = {"total": 1, "rows": [row]}
+        rpc.return_value = payload
+        result = load_research_evidence_bundle("TENNIS", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
+        self.assertEqual(len(result["verified_entity_match_history"]), 1)
+        self.assertEqual(result["verified_entity_match_history"][0]["eligibility_status"], "verified_3source_research_only")
+
+    @patch("read_only_research_rpc._rpc")
+    def test_team_sports_reject_non_team_verified_entity(self, rpc):
+        row = {
+            "sport": "NBA", "competition": "NBA", "match_date": "2026-11-20",
+            "entity_type": "athlete", "entity_name": "Player A", "opponent_name": "Player B",
+            "result": "W", "score": "110-100", "independent_owner_count": 3,
+            "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
+            "canonical_event_key": "nba-event-1", "canonical_entity_key": "player-a",
+            "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
+        }
+        payload = self.bundle([], sport="NBA")
+        payload["verified_entity_match_history"] = {"total": 1, "rows": [row]}
+        rpc.return_value = payload
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle("NBA", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
 
 if __name__ == "__main__":
     unittest.main()
