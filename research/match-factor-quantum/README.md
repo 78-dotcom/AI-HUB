@@ -1,74 +1,84 @@
 # Match-Factor Quantum — research module
 
-A research-only classical + quantum-simulation decision system for Match-Factor. The dedicated Render service is separate from the main AI HUB application.
+This isolated module is being developed alongside AI HUB's existing Match-Factor odds page.
 
-## Current service
+## Current functionality
+- Pre-match snapshot validation: odds/data capture must be strictly before event start.
+- Fair odds, expected value and uncertainty-adjusted EV.
+- Historical Brier score, log loss, hit rate, flat-stake ROI and closing-line value.
+- Fractional Kelly sizing with a hard 1% per-pick cap and portfolio exposure cap.
+- Separate QUBO portfolio optimizer: exact enumeration and classical simulated annealing baselines, plus optional D-Wave quantum-annealing QPU execution. The hardware path has not yet been run.
 
-- Render service: `mfq-quantum-lab`
-- API: https://mfq-quantum-lab.onrender.com
-- Interactive API docs: https://mfq-quantum-lab.onrender.com/docs
-- Deployment branch: `mfq-quantum-lab-service`
-- Runtime: Render Free, Frankfurt, one instance.
+## Honest terminology
+The legacy `engine.py` shortlist remains a **classical simulated-annealing heuristic**. The separate `quantum_optimizer.py` formulates portfolio selection as QUBO and includes an optional, genuine D-Wave quantum-annealing QPU adapter. No QPU job has yet been submitted; no quantum advantage is claimed. The quantum optimizer selects from supplied EV, variance and correlation estimates; it does not predict matches. The module does not generate independent probabilities yet. The local leakage-aware team-form prototype defaults to the last 20 completed matches strictly before kickoff; the stricter verified-history builder and read-only `/api/research/last20` route are on PR #76 and remain research-only.
 
-## Integrated five-sport workflow
+## Run
+```bash
+python research/match-factor-quantum/engine.py research/match-factor-quantum/candidates_template.csv
+```
 
-The API currently supports NHL, NBA, KHL, major football and tennis. NFL, volleyball and MLB are not yet implemented in the model/API and must not be presented as supported until sport-specific data contracts, features and tests exist.
+## Input contract
+Required columns: event_id, event_time, captured_at, sport, market, selection, bookmaker, odds, probability.
+Optional: uncertainty, outcome (1 win / 0 loss), closing_odds, correlation_group.
+Timestamps must be ISO-8601 with timezone. A row is rejected if captured_at is at or after event_time.
 
-1. `POST /api/classical/score` — six-factor diagnostic score: statistics/form 25, lineups/injuries 20, tactics/opponent 15, motivation/psychology 20, fatigue/schedule 10, odds movement 10. Every factor needs a source/evidence reference. The endpoint also scores five favorite-loss scenarios.
-2. `POST /api/classical/probability` — bounded sport-specific Monte Carlo distributions from operator-supplied pre-match parameters: Poisson scores for NHL/KHL/football, normal-score approximation for NBA, and point-level serve simulation for tennis.
-3. `POST /api/hybrid/analyze` — joins six-factor evidence, upset scenario, separately calibrated probability, odds, uncertainty, variance and correlations. A candidate is eligible only with complete evidence, positive conservative EV and probability provenance. Missing declarations return `NO_BET`.
+## Experimental protocol
+1. Keep raw source snapshots and capture timestamps immutable.
+2. Build chronological walk-forward train/test splits; never leak post-event information.
+3. Compare classical baseline, calibrated model and quantum-kernel experiment on identical fixtures.
+4. Report Brier, log loss, calibration, closing-line value and ROI with uncertainty intervals.
+5. Keep all selections in paper-trading until out-of-sample results are convincing.
 
-### Portfolio selection
+## Next stages
+- Obtain written permissions or use clearly licensed datasets before automated collection. Restricted source records have been disabled: Sportsleader/ESPN, NHL.com/NHL EDGE/MoneyPuck, NBA.com, KHL.ru/Webcaster, MLB Official Stats/Statcast, NCAA.com and NFL official feeds. FIVB VIS and BallDontLie were already disabled. OpenFootball/OpenLigaDB remain the only sizeable active independent 1+1 pair.
+- Find rights-cleared, genuinely independent source pairs for all eight directions, including verified player availability, lineups, confirmed goalies, tennis surface and market prices. nflverse is licensed CC BY 4.0 but shares the NFL upstream owner and cannot independently corroborate NFL official data.
+- Complete rights-cleared current-season last-20 history for all eight directions, then add sport-specific feature sets and calibrated outcome distributions. The branch currently has only a historical Bundesliga 2025/2026 1+1 score baseline, not current all-eight coverage.
+- Evaluate a gate-model QAOA adapter (e.g. IBM Quantum) against D-Wave annealing and classical baselines on identical QUBO instances before selecting another quantum provider.
+- Connect the module to the existing Match-Factor API only after source-rights checks, out-of-sample validation, tests and review.
 
-`max_picks` is a ceiling, not a required number of bets. The hybrid layer evaluates every feasible portfolio size from zero through the requested cap, including the empty portfolio. If every non-empty portfolio has worse risk-adjusted objective than passing, it returns `NO_BET`.
 
-For the bounded hybrid request (maximum 12 candidates), exact classical enumeration chooses the final portfolio. Classical simulated annealing and local state-vector QAOA then cross-check the same QUBO at the chosen cardinality. Approximate solver outputs cannot overrule the exact optimum. Candidate variance must be supplied explicitly and must be positive; missing risk data is not silently treated as zero.
+## Quantum optimizer quick start
 
-**Important:** the 0–100 diagnostic score is not a win probability. Probability inputs are not invented or altered by QAOA. The current service does not automatically collect last-10-game features, lineups, injuries, confirmed NHL goalies or bookmaker prices. Inputs must be supplied from verified, permitted sources and probability models must be calibrated out of sample.
-
-## API endpoints
-
-- `GET /health` — application health response.
-- `GET /api/status` — capabilities and hard resource limits.
-- `GET /api/quantum/self-test` — deterministic simulator/QAOA self-test.
-- `POST /api/classical/score` — six-factor and favorite-loss diagnostics.
-- `POST /api/classical/probability` — five-sport conditional Monte Carlo distributions.
-- `POST /api/hybrid/analyze` — shared five-sport portfolio analysis.
-- `POST /api/quantum/simulate` — ideal dense state-vector circuit simulation.
-- `POST /api/quantum/dual-backend` — compare NumPy and pure-Python state distributions.
-- `POST /api/quantum/benchmark` and `GET /api/quantum/benchmark-suite` — bounded simulator benchmarks.
-- `POST /api/quantum/qaoa` — local QAOA experiment against classical baselines.
-- `POST /api/optimize` — bounded classical portfolio optimizer.
-
-## Simulator limits
-
-- State-vector: 1–20 qubits, up to 1,000 gates and 10,000 shots.
-- Local QAOA: up to 12 candidate qubits, grid size 4–16 and 5,000 shots.
-- Dense state-vector memory grows exponentially; limits are deliberately conservative for the current small Render instance.
-- Busy simulation requests are rejected with HTTP 429 rather than queued without bound.
-
-This is classical simulation of quantum amplitudes, not a physical QPU. No hardware QPU job, live bet execution or paid quantum compute is triggered automatically. No quantum advantage is claimed.
-
-## Validation and deployment status
-
-- PR #46's GitHub Actions tests, quantum simulator/API tests and compile checks passed before merge.
-- Render deployed commit `37f593a5c583e7cb73bbf01795423773495a10eb`; build and deploy both succeeded, application startup completed, and the root route returned HTTP 200.
-- Application startup confirmed a Supabase archive connection. The prediction, odds-snapshot and settlement archive counts were all zero at the last startup check.
-- The live smoke workflow is opt-in (workflow dispatch or a `[live-smoke]` commit tag). Tagged run #18 passed `/health`, `/api/status`, `/api/quantum/self-test`, `/api/quantum/dual-backend` and `/api/quantum/simulate`; the Bell-state NumPy/Python probability distributions matched exactly (maximum absolute delta 0.0). The smoke suite did not directly exercise `/api/hybrid/analyze`; the new at-most-K hybrid selection is covered by repository and research unit tests. The live benchmark remains opt-in and its latest run was skipped.
-- No D-Wave or IBM hardware job has been submitted. Local QAOA is an ideal classical state-vector emulation.
-
-Probability provenance is an auditable operator-supplied declaration, not independent proof that a model is genuinely calibrated. The service must still verify calibration artifacts and run chronological out-of-sample backtests before promotion. Paper mode remains mandatory.
+See `DATA_SOURCES.md` for the QUBO formulation, platform comparison, example
+input, and commands for classical benchmarking and explicitly enabled D-Wave
+QPU runs. Install the optional adapter with
+`pip install -r requirements-quantum.txt`. A Leap token and applicable QPU
+access are required for hardware execution; no hardware job runs by default.
 
 ## Data licensing guardrails
 
-Free endpoint access is not a data license. NBA.com statistics must not be used for gambling-related analysis under NBA.com Terms of Use Section 9. Automated NHL collection remains disabled pending written permission. Football and tennis sources require source-specific rights review before public or revenue-generating use. See `DATA_SOURCES.md` and `RELEASE_READINESS.md`.
+Free endpoint access is not a data license. NBA.com statistics must not be
+used for gambling-related analysis under NBA.com Terms of Use Section 9.
+Automated NHL.com and MoneyPuck ingestion is disabled pending written permission. Sportsleader/ESPN, KHL Webcaster/KHL.ru and FIVB VIS calls also require explicit rights-clearance flags; their source records are disabled where rights are restricted.
+Tennis and football datasets also require source-specific rights review before
+use in any public or revenue-generating product. See `DATA_SOURCES.md`.
 
-## Next engineering gates
 
-1. Independently verify calibration artifacts and enforce a trusted registry.
-2. Accumulate genuine timestamped pre-match predictions, odds and settlements in the connected Supabase archive.
-3. Implement licensed sport-specific last-10-game, lineup, injury, goalie and player-prop adapters.
-4. Add NFL, volleyball and MLB only after their data, probability models, market settlement rules and tests are ready.
-5. Run chronological walk-forward validation and prospective paper trading; report Brier, log loss, calibration, closing-line value and ROI with uncertainty intervals.
-6. Verify current Render endpoints with a live smoke test and benchmark the deployed commit.
-7. Keep live betting disabled until all data-rights, model-validation, risk and operational gates pass.
+## Release readiness
+
+See [RELEASE_READINESS.md](RELEASE_READINESS.md) for the current production
+gate register. The project is research-only until every data-rights,
+validation, model, portfolio-risk, integration and operations gate is met.
+
+
+## Quantum backends and fair benchmarking
+
+- D-Wave quantum annealing QPU: `requirements-quantum.txt`, token via
+  `DWAVE_API_TOKEN`.
+- IBM gate-model QAOA: `requirements-ibm-quantum.txt`, saved IBM Quantum account
+  or `IBM_QUANTUM_TOKEN`. Uses Qiskit QAOAAnsatz and Runtime Sampler V2.
+- Run a reproducible 10-trial classical benchmark:
+  `python research/match-factor-quantum/quantum_optimizer.py --input portfolio.json --benchmark --benchmark-repeats 10`
+- Explicitly add D-Wave and/or IBM hardware with `--include-dwave` and
+  `--include-ibm-qaoa`. These submit real hardware jobs and may incur charges.
+  Do not enable until credentials, access and budget are configured.
+- The benchmark compares identical QUBO objective energy, feasibility,
+  repeated-run distribution, selection frequency and elapsed time against an
+  exact optimum for small cases. No quantum advantage is claimed; hardware
+  results are not yet available.
+
+
+The QUBO now derives a sufficiently large cardinality penalty from the input
+objective coefficients and rejects correlations referencing unknown candidates
+or conflicting reverse entries. These checks protect the hardware formulation
+from malformed or under-penalized portfolio inputs.
