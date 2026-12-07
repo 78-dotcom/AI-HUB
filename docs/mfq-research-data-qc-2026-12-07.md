@@ -69,6 +69,7 @@ The raw entity-history table contains rows for several other directions, but tho
 - `20261207112139_mfq_validate_factor_source_types` — validates each six-factor evidence pair against its factor-specific source types.
 - `20261207112308_mfq_allow_independent_community_controls` — permits registered, rights-cleared community sources as factual controls; odds movement remains restricted to odds sources.
 - `20261207113502_mfq_correct_policy_provenance_note` — removes stale contradictory provenance text and records the user-confirmed exact 1+1 policy.
+- `20261207114043_mfq_expose_verified_source_ids` — exposes exactly two corroborating source IDs in verified views so the protected reader independently checks source IDs, owner IDs and owner-registry keys.
 
 The earlier `20261207101556` migration temporarily restored the rejected three-owner rule. It remains in migration history as an applied historical migration and is superseded by the forward migrations above. Applied migrations are not edited in place.
 
