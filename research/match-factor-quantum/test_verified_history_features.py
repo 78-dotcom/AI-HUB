@@ -41,47 +41,46 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         row.update(changes)
         return row
 
-    def three_owner_rows(self, i=0, sport="NHL", **changes):
+    def two_owner_rows(self, i=0, sport="NHL", **changes):
         return [
             self.row(i, "primary", sport=sport, **changes),
             self.row(i, "control", sport=sport, **changes),
-            self.row(i, "third", sport=sport, **changes),
         ]
 
-    def test_requires_three_independent_owners_and_exact_agreement(self):
-        rows = self.three_owner_rows(0)
+    def test_requires_primary_plus_independent_control_and_exact_agreement(self):
+        rows = self.two_owner_rows(0)
         self.assertEqual(len(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z")), 1)
-        self.assertEqual(verified_history_rows(rows[:2], "NHL", "2026-12-01T00:00:00Z"), [])
-        conflict = self.row(0, "third", score="4-2")
-        self.assertEqual(verified_history_rows([rows[0], rows[1], conflict], "NHL", "2026-12-01T00:00:00Z"), [])
+        self.assertEqual(verified_history_rows(rows[:1], "NHL", "2026-12-01T00:00:00Z"), [])
+        conflict = self.row(0, "control", score="4-2")
+        self.assertEqual(verified_history_rows([rows[0], conflict], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_sport_aliases_normalize_before_source_agreement(self):
-        football_rows = self.three_owner_rows(0, sport="MAJOR_FOOTBALL")
+        football_rows = self.two_owner_rows(0, sport="MAJOR_FOOTBALL")
         self.assertEqual(len(verified_history_rows(football_rows, "FOOTBALL", "2026-12-01T00:00:00Z")), 1)
-        nfl_rows = self.three_owner_rows(0, sport="NFL")
+        nfl_rows = self.two_owner_rows(0, sport="NFL")
         self.assertEqual(len(verified_history_rows(nfl_rows, "AMERICAN_FOOTBALL", "2026-12-01T00:00:00Z")), 1)
 
     def test_disabled_unlicensed_or_unverified_sources_cannot_corroborate(self):
-        rows = self.three_owner_rows(0)
+        rows = self.two_owner_rows(0)
         for replacement in (
-            self.row(0, "third", source_enabled=False),
-            self.row(0, "third", source_rights_cleared=False),
-            self.row(0, "third", rights_reviewed_at_utc=""),
-            self.row(0, "third", rights_notes=""),
-            self.row(0, "third", verification_basis=""),
-            self.row(0, "third", upstream_owner_id=""),
+            self.row(0, "control", source_enabled=False),
+            self.row(0, "control", source_rights_cleared=False),
+            self.row(0, "control", rights_reviewed_at_utc=""),
+            self.row(0, "control", rights_notes=""),
+            self.row(0, "control", verification_basis=""),
+            self.row(0, "control", upstream_owner_id=""),
         ):
-            self.assertEqual(verified_history_rows([rows[0], rows[1], replacement], "NHL", "2026-12-01T00:00:00Z"), [])
+            self.assertEqual(verified_history_rows([rows[0], replacement], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_source_url_must_match_registered_source_host(self):
-        rows = self.three_owner_rows(0)
-        rows[2]["source_url"] = "https://unrelated.example/game/0"
+        rows = self.two_owner_rows(0)
+        rows[1]["source_url"] = "https://unrelated.example/game/0"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_venue_is_optional_for_team_sports_but_tennis_surface_is_required(self):
-        nfl_rows = self.three_owner_rows(0, sport="NFL", venue_or_surface="")
+        nfl_rows = self.two_owner_rows(0, sport="NFL", venue_or_surface="")
         self.assertEqual(len(verified_history_rows(nfl_rows, "NFL", "2026-12-01T00:00:00Z")), 1)
-        tennis_rows = self.three_owner_rows(0, sport="TENNIS", venue_or_surface="")
+        tennis_rows = self.two_owner_rows(0, sport="TENNIS", venue_or_surface="")
         self.assertEqual(verified_history_rows(tennis_rows, "TENNIS", "2026-12-01T00:00:00Z"), [])
 
     def test_multiple_urls_from_one_owner_do_not_count_as_independent(self):
@@ -92,24 +91,25 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         ]
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
-    def test_three_owner_keys_with_only_two_upstream_owners_do_not_pass(self):
+    def test_duplicate_owner_keys_do_not_count_as_two_independent_sources(self):
         primary = self.row(0, "primary", upstream_owner_id="upstream-a")
         alias = self.row(0, "control", upstream_owner_id="upstream-a")
-        third = self.row(0, "third", upstream_owner_id="upstream-b")
-        self.assertEqual(verified_history_rows([primary, alias, third], "NHL", "2026-12-01T00:00:00Z"), [])
+        self.assertEqual(verified_history_rows([primary, alias], "NHL", "2026-12-01T00:00:00Z"), [])
+        independent = self.row(0, "third", upstream_owner_id="upstream-b")
+        self.assertEqual(verified_history_rows([primary, alias, independent], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
-        rows = self.three_owner_rows(0)
-        rows[2]["collected_at_utc"] = "2026-12-02T00:00:00Z"
+        rows = self.two_owner_rows(0)
+        rows[1]["collected_at_utc"] = "2026-12-02T00:00:00Z"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
-        rows = self.three_owner_rows(0)
-        rows[2]["prediction_eligible"] = True
+        rows = self.two_owner_rows(0)
+        rows[1]["prediction_eligible"] = True
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_last20_window_and_no_imputation(self):
         rows = []
         for i in range(23):
-            rows.extend(self.three_owner_rows(i))
+            rows.extend(self.two_owner_rows(i))
         result = build_last20_entity_features(rows, "NHL", "Team A", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 20)
         self.assertEqual(result["last_games"][0]["date"], "2026-11-04")
@@ -118,12 +118,12 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIsNone(result["data_warning"])
 
     def test_real_short_history_is_reported(self):
-        result = build_last20_entity_features(self.three_owner_rows(0), "NHL", "Team A", "2026-12-01T00:00:00Z")
+        result = build_last20_entity_features(self.two_owner_rows(0), "NHL", "Team A", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 1)
         self.assertIsNotNone(result["data_warning"])
         self.assertFalse(result["prediction_eligible"])
 
-    def test_verified_score_history_builds_last20_only_with_three_owners(self):
+    def test_verified_score_history_builds_last20_with_one_plus_one(self):
         rows = []
         for i in range(23):
             rows.append({
@@ -136,9 +136,9 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
                 "opponent_name": f"Opponent {i}",
                 "result": "W" if i % 2 == 0 else "L",
                 "score": "3-1" if i % 2 == 0 else "1-2",
-                "independent_owner_count": 3,
-                "corroborating_sources": ["OpenFootball", "OpenLigaDB", "Independent Control"],
-                "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb", "owner-third"],
+                "independent_owner_count": 2,
+                "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
+                "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
                 "lineup_context": {"home_away": "home", "lineups_verified": False},
                 "latest_collected_at_utc": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
                 "canonical_event_key": f"event-{i}",
@@ -150,12 +150,12 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["last_games"][0]["date"], "2026-10-04")
         self.assertEqual(result["last_games"][-1]["date"], "2026-10-23")
         self.assertEqual(result["last_games"][0]["home_away"], "home")
-        self.assertEqual(result["verification_rule"], "three independent upstream owners")
+        self.assertEqual(result["verification_rule"], "one primary plus one independent control source")
         self.assertFalse(result["current_form_complete"])
         self.assertIn("2026/2027", result["data_warning"])
         self.assertFalse(result["prediction_eligible"])
 
-    def test_verified_score_history_rejects_one_or_two_owners_and_post_cutoff(self):
+    def test_verified_score_history_rejects_one_owner_and_accepts_two(self):
         row = {
             "sport": "FOOTBALL", "competition": "Bundesliga", "season": "2025/2026",
             "match_date": "2026-11-01", "entity_type": "team",
@@ -173,10 +173,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
-        self.assertEqual(result["sample_size"], 0)
-        row["independent_owner_count"] = 3
-        row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Independent Control"]
-        row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb", "owner-third"]
+        self.assertEqual(result["sample_size"], 1)
         row["latest_collected_at_utc"] = "2026-12-02T00:00:00Z"
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)
@@ -221,7 +218,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("prediction archival is disabled until calibration is independently audited and approved", edge_sql)
 
     def test_naive_timestamps_fail_closed(self):
-        rows = self.three_owner_rows(0)
+        rows = self.two_owner_rows(0)
         rows[0]["collected_at_utc"] = "2026-11-03T00:00:00"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
