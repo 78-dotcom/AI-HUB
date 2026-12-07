@@ -59,6 +59,18 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
 
 
     @patch("read_only_research_rpc._rpc")
+    def test_rejects_verified_score_row_with_two_owners(self, rpc):
+        row = self.row()
+        row["independent_owner_count"] = 2
+        row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
+        row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
+        rpc.return_value = self.bundle([row])
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
+            )
+
+    @patch("read_only_research_rpc._rpc")
     def test_tennis_verified_history_accepts_player_entity_type(self, rpc):
         row = {
             "sport": "TENNIS", "competition": "ATP", "match_date": "2026-11-20",
