@@ -191,9 +191,10 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(result["enrichment"]["rosters_ok"], 0)
         self.assertEqual(result["enrichment"]["nhl_official_rosters_ok"], 2)
         self.assertEqual(result["enrichment"]["identity_flags"], 1)
-        self.assertEqual(nhl["home"]["mfq_identity_validation"]["probable_goalie"]["status"], "on_official_roster")
-        self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found_on_official_roster")
+        self.assertEqual(nhl["home"]["mfq_identity_validation"]["starting_goalie"]["status"], "probable_only_not_confirmed")
+        self.assertEqual(nhl["away"]["mfq_identity_validation"]["starting_goalie"]["status"], "not_found_on_official_roster")
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
+        self.assertIn("NHL_STARTER_NOT_CONFIRMED", nhl["mfq_data_qc_flags"])
 
     def test_soccer_last20_schedule_rows_receive_historical_game_summaries(self):
         historical = {
@@ -292,6 +293,15 @@ class SportsLeaderMCPTests(unittest.TestCase):
         recent = client._last20_completed_rows({"events": rows}, "20261207")
         self.assertEqual([row["date"][:10] for row in recent], ["2026-12-05", "2026-12-03"])
 
+    def test_rows_with_score_but_no_explicit_final_status_are_not_completed(self):
+        rows = [
+            {"date": "2026-12-05", "score": "2-1"},
+            {"date": "2026-12-04", "status": "Scheduled", "score": "1-0"},
+            {"date": "2026-12-03", "status": "Final", "score": "3-0"},
+        ]
+        recent = client._last20_completed_rows({"events": rows}, "20261207")
+        self.assertEqual([row["date"] for row in recent], ["2026-12-03"])
+
     def test_last20_rows_caps_at_twenty_and_team_stats_requests_twenty(self):
         rows = [
             {"date": f"2026-12-{day:02d}T00:00:00Z", "status": "Final", "score": "1-0"}
@@ -336,8 +346,10 @@ class SportsLeaderMCPTests(unittest.TestCase):
 
         directions = result["sports_directions"]
         self.assertEqual(len(directions), 8)
-        self.assertEqual(directions["KHL"]["status"], "not_supported_by_provider")
-        self.assertEqual(directions["VOLLEYBALL"]["status"], "no_matches_in_fivb_scope")
+        self.assertEqual(directions["KHL"]["status"], "blocked_pending_rights_review")
+        self.assertEqual(directions["VOLLEYBALL"]["status"], "blocked_pending_rights_review")
+        self.assertEqual(directions["KHL"]["last20_history_status"], "not_implemented")
+        self.assertEqual(directions["VOLLEYBALL"]["last20_history_status"], "not_implemented")
         self.assertEqual(len(directions["FOOTBALL"]["leagues"]), 6)
         self.assertEqual(len(directions["AMERICAN_FOOTBALL"]["leagues"]), 2)
         self.assertFalse(result["prediction_eligible"])
