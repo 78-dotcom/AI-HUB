@@ -483,7 +483,6 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         for sport, league in supported:
             tasks[(direction, sport, league)] = (direction, sport, league)
 
-    enrichment["nba_official_scoreboard_status"] = nba_scoreboard_status
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
             pool.submit(get_slate, sport, league, date): key
@@ -751,6 +750,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                     "prediction_eligible": False,
                 }
 
+    enrichment["nba_official_scoreboard_status"] = nba_scoreboard_status
     if include_identity_checks and (roster_tasks or league_catalog_tasks):
         # Wait for the sports-leader shared request window to reset before
         # requesting provider rosters and league membership.
