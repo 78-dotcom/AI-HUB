@@ -43,7 +43,7 @@ jobs:
           sudo apt-get install --yes postgresql-client
       - name: Create isolated exact 1+1 fixture
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f research/match-factor-quantum/sql/test_football_history_bridge_fixture.sql
-      - name: Apply migration to isolated fixture only
+      - name: Apply migration to isolated fixture only (never production)
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207190000_mfq_bridge_verified_football_facts_to_team_history.sql
       - name: Assert two team rows and exact 1+1 provenance
         run: |
