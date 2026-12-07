@@ -83,7 +83,7 @@ The earlier `20261207101556` migration temporarily restored the rejected three-o
 - Protected research RPC reads the explicit `verified_entity_match_history_1plus1` view. The obsolete `verified_entity_match_history_3source` view is absent.
 - All eight directions return no prediction-eligible last-20 sample.
 - The service scoring and hybrid portfolio layers accept all eight directions. Conditional probability models currently exist for five directions only: NHL, KHL, football, NBA and tennis. NFL, volleyball and MLB probability generation remains disabled until sport-specific models and out-of-sample calibration exist.
-- Render service health and deployment state have not been verified in this session because no Render workspace was selected. No Render configuration was changed.
+- Render service health and deployment state have not been verified in this session because no Render workspace was selected. The repository Blueprint on `main` configures the `AI-HUB` web service to auto-deploy from `main`; the two Draft PR branches are not deployed by that Blueprint. No Render configuration was changed.
 
 ## Remaining blockers
 
