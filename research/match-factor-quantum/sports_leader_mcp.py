@@ -488,6 +488,38 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
     if len(date) != 8 or not date.isdigit():
         raise ValueError("date must be YYYYMMDD")
 
+    if os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() != "true":
+        directions = {}
+        for direction in EIGHT_DIRECTION_SLATE_PLAN:
+            if direction == "KHL":
+                source = "KHL Webcaster"
+                reason = "Blocked pending owner-rights and sanctions review."
+            elif direction == "VOLLEYBALL":
+                source = "FIVB VIS"
+                reason = "Blocked pending commercial-use rights review."
+            else:
+                source = "Sportsleader MCP / ESPN-origin data"
+                reason = "Blocked pending express permission for automated collection, model training and commercial betting use."
+            directions[direction] = {
+                "status": "blocked_pending_rights_review",
+                "source": source,
+                "scope_note": reason,
+                "leagues": [],
+                "last20_history_status": "not_collected",
+                "prediction_eligible": False,
+            }
+        return {
+            "provider": "match-factor-sports-data",
+            "date": date,
+            "sports_directions": directions,
+            "enrichment": {
+                "sportsleader_espn_status": "disabled_pending_rights_review",
+                "khl_webcaster_status": "disabled_pending_rights_review",
+                "fivb_volleyball_status": "disabled_pending_rights_review",
+            },
+            "prediction_eligible": False,
+        }
+
     catalog = list_sports_and_leagues()
     league_rows = catalog.get("leagues", []) if isinstance(catalog, dict) else []
     available = {
