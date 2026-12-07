@@ -46,21 +46,33 @@ def _decode_response(raw: bytes, content_type: str) -> dict[str, Any]:
 
 
 def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    request_params = dict(params or {})
+    request_params["_meta"] = {
+        "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
+        "io.modelcontextprotocol/clientInfo": {
+            "name": "match-factor-mfq",
+            "version": "1.0.0",
+        },
+        "io.modelcontextprotocol/clientCapabilities": {},
+    }
     body = json.dumps({
         "jsonrpc": "2.0",
         "id": 1,
-        "_meta": {},
         "method": method,
-        **({"params": params} if params is not None else {}),
+        "params": request_params,
     }).encode("utf-8")
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        "MCP-Protocol-Version": PROTOCOL_VERSION,
+        "Mcp-Method": method,
+    }
+    if method == "tools/call" and request_params.get("name"):
+        headers["Mcp-Name"] = str(request_params["name"])
     request = urllib.request.Request(
         _endpoint(),
         data=body,
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream",
-            "MCP-Protocol-Version": PROTOCOL_VERSION,
-        },
+        headers=headers,
         method="POST",
     )
     try:
@@ -71,9 +83,7 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
             )
     except urllib.error.HTTPError as exc:
         detail = exc.read(500).decode("utf-8", errors="replace")
-        raise SportsLeaderMCPError(
-            f"Sports data MCP HTTP {exc.code}: {detail}"
-        ) from exc
+        raise SportsLeaderMCPError(f"Sports data MCP HTTP {exc.code}: {detail}") from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise SportsLeaderMCPError("Sports data MCP endpoint is unreachable.") from exc
 
@@ -86,7 +96,6 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     if not isinstance(result, dict):
         raise SportsLeaderMCPError("Sports data MCP response has no result object.")
     return result
-
 
 def list_tools() -> list[dict[str, Any]]:
     result = _rpc("tools/list")
