@@ -5,6 +5,22 @@ from read_only_research_rpc import load_research_evidence_bundle, ResearchDataEr
 
 
 class ReadOnlyResearchRpcTests(unittest.TestCase):
+    def test_source_role_registry_is_exact_and_sport_scoped(self):
+        from source_roles import exact_primary_control
+        self.assertTrue(exact_primary_control(
+            ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"],
+            "FOOTBALL",
+        ))
+        self.assertFalse(exact_primary_control(
+            ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"],
+            "NHL",
+        ))
+        self.assertFalse(exact_primary_control(["unknown-a", "unknown-b"], "FOOTBALL"))
+        self.assertFalse(exact_primary_control(
+            ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3180465d-c3da-4b1f-9097-6443564cce83"],
+            "FOOTBALL",
+        ))
+
     def bundle(self, verified_rows, sport="FOOTBALL"):
         return {
             "sport_filter": sport,
