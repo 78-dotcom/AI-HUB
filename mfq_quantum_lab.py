@@ -283,7 +283,7 @@ def sports_provider_slate(
         expected, x_mfq_research_access
     ):
         raise HTTPException(status_code=401, detail="Sports provider access denied")
-    if not re.fullmatch(r"[a-z0-9.-]+", sport) or not re.fullmatch(r"[a-z0-9.\\-]+", league):
+    if not re.fullmatch(r"[a-z0-9.-]+", sport) or not re.fullmatch(r"[a-z0-9.-]+", league):
         raise HTTPException(status_code=422, detail="sport and league must be valid slugs")
     if not re.fullmatch(r"\d{8}", date):
         raise HTTPException(status_code=422, detail="date must be YYYYMMDD")
@@ -316,7 +316,7 @@ def sports_provider_game(
         expected, x_mfq_research_access
     ):
         raise HTTPException(status_code=401, detail="Sports provider access denied")
-    if not re.fullmatch(r"[a-z0-9.\\-]+", sport) or not re.fullmatch(r"[a-z0-9.\\-]+", league):
+    if not re.fullmatch(r"[a-z0-9.-]+", sport) or not re.fullmatch(r"[a-z0-9.-]+", league):
         raise HTTPException(status_code=422, detail="sport and league must be valid slugs")
     if not event_id.strip():
         raise HTTPException(status_code=422, detail="event_id is required")
