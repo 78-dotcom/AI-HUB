@@ -54,7 +54,8 @@ existing_history as (
         corroborating_upstream_owner_ids,
         corroborating_source_ids,
         corroborating_owner_keys,
-        corroborating_source_match_ids
+        corroborating_source_match_ids,
+        array['control','primary']::text[] as corroborating_source_roles
     from mfq.verified_entity_match_history_1plus1
     where sport = 'FOOTBALL'
       and entity_type = 'team'
@@ -230,7 +231,8 @@ bridged_history as (
         owner_ids as corroborating_upstream_owner_ids,
         source_ids as corroborating_source_ids,
         owner_keys as corroborating_owner_keys,
-        array[match_id]::text[] as corroborating_source_match_ids
+        array[match_id]::text[] as corroborating_source_match_ids,
+        source_roles as corroborating_source_roles
     from oriented_team_rows
     where verified_team_score is not null
       and verified_team_result is not null
@@ -259,6 +261,8 @@ begin
            or cardinality(corroborating_upstream_owner_ids) <> 2
            or cardinality(corroborating_owner_keys) <> 2
            or cardinality(corroborating_sources) <> 2
+           or cardinality(corroborating_source_roles) <> 2
+           or corroborating_source_roles @> array['primary','control']::text[] is false
     ) then
         raise exception 'verified_score_history contains a row outside the exact 1+1 evidence contract';
     end if;
