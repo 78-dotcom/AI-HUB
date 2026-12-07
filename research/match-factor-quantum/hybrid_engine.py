@@ -98,6 +98,10 @@ class HybridCandidate(BaseModel):
             raise ValueError("event_start_utc and captured_at_utc must include timezone")
         if self.captured_at_utc >= self.event_start_utc:
             raise ValueError("snapshot must be captured strictly before event start")
+        for references in self.evidence_refs.values():
+            for reference in references:
+                if reference.captured_at_utc > self.captured_at_utc:
+                    raise ValueError("evidence source capture cannot postdate the candidate snapshot")
         if self.probability_provenance is not None:
             calibrated_at = self.probability_provenance.calibrated_at_utc
             if calibrated_at > self.captured_at_utc:
