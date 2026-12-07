@@ -22,6 +22,14 @@ class SportsLeaderMCPError(RuntimeError):
     """Raised when the sports-leader MCP provider cannot return usable data."""
 
 
+def sportsleader_rights_authorized() -> bool:
+    """True only when provider use is explicitly enabled and written rights are cleared."""
+    return (
+        os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
+        and os.environ.get("MFQ_ESPN_RIGHTS_CLEARED", "").strip().lower() == "true"
+    )
+
+
 def _endpoint() -> str:
     value = os.environ.get("SPORTS_LEADER_MCP_URL", DEFAULT_MCP_URL).strip()
     if not value.startswith("https://") or not value.endswith("/mcp"):
@@ -53,6 +61,10 @@ def _decode_response(raw: bytes, content_type: str) -> dict[str, Any]:
 
 
 def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    if not sportsleader_rights_authorized():
+        raise SportsLeaderMCPError(
+            "Sportsleader/ESPN provider calls are blocked until written rights clearance and explicit enablement are both configured."
+        )
     request_params = dict(params or {})
     request_params["_meta"] = {
         "io.modelcontextprotocol/protocolVersion": PROTOCOL_VERSION,
@@ -488,9 +500,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
     if len(date) != 8 or not date.isdigit():
         raise ValueError("date must be YYYYMMDD")
 
-    sportsleader_requested = os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
-    sportsleader_rights_cleared = os.environ.get("MFQ_ESPN_RIGHTS_CLEARED", "").strip().lower() == "true"
-    sportsleader_enabled = sportsleader_requested and sportsleader_rights_cleared
+    sportsleader_enabled = sportsleader_rights_authorized()
     if sportsleader_enabled:
         catalog = list_sports_and_leagues()
         league_rows = catalog.get("leagues", []) if isinstance(catalog, dict) else []
