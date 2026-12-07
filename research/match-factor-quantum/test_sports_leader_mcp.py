@@ -232,6 +232,44 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
         self.assertIn("NHL_STARTER_NOT_CONFIRMED", nhl["mfq_data_qc_flags"])
 
+    def test_nhl_official_roster_call_is_blocked_without_rights_clearance(self):
+        game = {"eventId": "nhl-event-2", "home": {"id": "2", "abbrev": "NYI"}, "away": {"id": "7", "abbrev": "COL"}}
+        catalog = {"leagues": [{"sport": "hockey", "league": "nhl"}]}
+        with patch.dict(os.environ, {"MFQ_NHL_RIGHTS_CLEARED": "false"}), patch.object(
+            client, "list_sports_and_leagues", return_value=catalog
+        ), patch.object(
+            client, "get_slate", return_value={"gameCount": 1, "games": [game]}
+        ), patch.object(
+            client, "get_game_preview", return_value={}
+        ), patch.object(
+            client, "get_team_game_stats", return_value={"games": []}
+        ), patch.object(
+            client, "get_official_nhl_roster"
+        ) as roster_call, patch.object(client.time, "sleep"):
+            result = client.get_eight_direction_slates("20261207")
+        roster_call.assert_not_called()
+        nhl_game = result["sports_directions"]["NHL"]["leagues"][0]["data"]["games"][0]
+        self.assertEqual(nhl_game["mfq_nhl_official_roster_validation"]["status"], "blocked_pending_rights_review")
+
+    def test_nba_official_scoreboard_call_is_blocked_without_rights_clearance(self):
+        game = {"eventId": "nba-event-2", "home": {"id": "home-id", "abbrev": "NO"}, "away": {"id": "away-id", "abbrev": "GS"}}
+        catalog = {"leagues": [{"sport": "basketball", "league": "nba"}]}
+        with patch.dict(os.environ, {"MFQ_NBA_RIGHTS_CLEARED": "false"}), patch.object(
+            client, "list_sports_and_leagues", return_value=catalog
+        ), patch.object(
+            client, "get_slate", return_value={"gameCount": 1, "games": [game]}
+        ), patch.object(
+            client, "get_game_preview", return_value={}
+        ), patch.object(
+            client, "get_team_game_stats", return_value={"games": []}
+        ), patch.object(
+            client, "get_nba_official_scoreboard"
+        ) as scoreboard_call, patch.object(client.time, "sleep"):
+            result = client.get_eight_direction_slates("20261207", include_identity_checks=False)
+        scoreboard_call.assert_not_called()
+        nba_game = result["sports_directions"]["NBA"]["leagues"][0]["data"]["games"][0]
+        self.assertEqual(nba_game["mfq_nba_official_scoreboard_validation"]["status"], "blocked_pending_rights_review")
+
     def test_soccer_last20_schedule_rows_receive_historical_game_summaries(self):
         historical = {
             "id": "historic-1",
