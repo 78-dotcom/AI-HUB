@@ -3,6 +3,9 @@
 
 create schema mfq;
 
+-- Sentinel: this bridge must never populate the QC-verified model-history view.
+create table mfq.verified_score_history (sentinel integer);
+
 create table mfq.verified_entity_match_history_1plus1 (
     sport text, competition text, season text, match_id text, match_date date,
     entity_type text, entity_name text, opponent_name text, venue_or_surface text,
