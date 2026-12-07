@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.request
@@ -76,17 +77,36 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         headers=headers,
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            payload = _decode_response(
-                response.read(),
-                response.headers.get("Content-Type", "application/json"),
-            )
-    except urllib.error.HTTPError as exc:
-        detail = exc.read(500).decode("utf-8", errors="replace")
-        raise SportsLeaderMCPError(f"Sports data MCP HTTP {exc.code}: {detail}") from exc
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise SportsLeaderMCPError("Sports data MCP endpoint is unreachable.") from exc
+    payload = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                payload = _decode_response(
+                    response.read(),
+                    response.headers.get("Content-Type", "application/json"),
+                )
+            break
+        except urllib.error.HTTPError as exc:
+            body = exc.read(1000)
+            if exc.code == 429 and attempt == 0:
+                retry_after = 0
+                try:
+                    retry_after = int(json.loads(body.decode("utf-8", errors="replace")).get("retryAfter", 0))
+                except (ValueError, TypeError, json.JSONDecodeError):
+                    retry_after = 0
+                if not retry_after:
+                    try:
+                        retry_after = int(exc.headers.get("Retry-After", "0"))
+                    except (ValueError, TypeError):
+                        retry_after = 0
+                time.sleep(min(max(retry_after + 1, 1), 120))
+                continue
+            detail = body.decode("utf-8", errors="replace")
+            raise SportsLeaderMCPError(f"Sports data MCP HTTP {exc.code}: {detail}") from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise SportsLeaderMCPError("Sports data MCP endpoint is unreachable.") from exc
+    if payload is None:
+        raise SportsLeaderMCPError("Sports data MCP request failed after retry.")
 
     if payload.get("error"):
         error = payload["error"]
