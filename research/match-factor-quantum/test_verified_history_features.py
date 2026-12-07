@@ -56,6 +56,14 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         third = self.row(0, "third")
         self.assertEqual(verified_history_rows([*rows, third], "NHL", "2026-12-01T00:00:00Z"), [])
 
+    def test_requires_exactly_one_primary_and_one_control_role(self):
+        rows = self.pair_rows(0)
+        rows[0]["source_role"] = "control"
+        self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
+        rows = self.pair_rows(0)
+        rows[1]["source_role"] = "unreviewed"
+        self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
+
     def test_sport_aliases_normalize_before_source_agreement(self):
         football_rows = self.pair_rows(0, sport="MAJOR_FOOTBALL")
         self.assertEqual(len(verified_history_rows(football_rows, "FOOTBALL", "2026-12-01T00:00:00Z")), 1)
