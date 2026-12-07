@@ -228,8 +228,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("'upstream_owner_id', upstream_owner_id", gate_sql)
 
         archive_sql = (root / "supabase/migrations/20261207082600_mfq_archive_validate_sources_action.sql").read_text(encoding="utf-8")
-        self.assertIn("v_prediction_time, 3,", archive_sql)
-        self.assertIn("v_settled, 3,", archive_sql)
+        self.assertRegex(archive_sql, r"v_prediction_time,\s*3,")
+        self.assertRegex(archive_sql, r"v_settled,\s*3,")
         self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
         self.assertIn("source->>'upstream_owner_id'", archive_sql)
         self.assertIn("prediction archival is disabled until calibration is independently audited and approved", archive_sql)
