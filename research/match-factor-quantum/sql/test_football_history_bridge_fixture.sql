@@ -1,6 +1,10 @@
 -- Isolated PostgreSQL fixture for the exact 1+1 football history bridge.
 -- Exactly two upstream owners are seeded: OpenFootball and OpenLigaDB.
 
+DO $ begin create role anon nologin; exception when duplicate_object then null; end; $;
+DO $ begin create role authenticated nologin; exception when duplicate_object then null; end; $;
+DO $ begin create role service_role nologin; exception when duplicate_object then null; end; $;
+
 create schema mfq;
 
 -- Sentinel: this bridge must never populate the QC-verified model-history view.
