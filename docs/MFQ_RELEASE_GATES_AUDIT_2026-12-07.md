@@ -330,3 +330,12 @@ The dedicated `mfq.openligadb_match_staging` table currently has zero rows. The 
 The enabled OpenFootball team-history source currently spans 2024-08-15 through **2026-09-20**. At the 2026-12-07 audit date, the current 2026/27 season history is therefore stale by roughly eleven weeks. Its own source limitations explicitly state that the current-season files stop at 2026-09-20 and provide final/halftime scores only—not xG, shots, lineups, player statistics, injuries or event-level tracking.
 
 The 294 OpenFootball + OpenLigaDB 1+1 facts used by PR #88 are final-score facts only. They are useful for historical score diagnostics, but they do not satisfy the user's full last-10/last-20 requirements (opponent strength at match date, lineup/injury context, goalie status, shots/chances, special teams, player-level form and schedule/fatigue). The model must remain prediction-ineligible until current-season history and the required feature fields are independently sourced, rights-cleared, QC-audited and point-in-time validated.
+
+
+### Quarantined raw-data volume and retention risk
+
+A direct source-status join confirms the application-side rights gate excludes the following rows:
+- `research_observations`: 7,223 total; 1,092 from enabled + rights-cleared + owner-mapped sources; **6,131 quarantined**. Of these, 952 are from sources both disabled and rights-uncleared; 5,178 are from the disabled UW-Madison 2019 volleyball dataset (rights-cleared but no owner mapping); one is from disabled AcesAPI (rights-cleared but no owner mapping).
+- `entity_match_history`: 32,778 total; 7,206 from enabled + rights-cleared + owner-mapped OpenFootball; **25,572 quarantined** from disabled and rights-uncleared sources.
+
+The protected research RPC filters these rows out, so they are not eligible for model features or backtests. However, the rows remain persisted in Supabase. This is a separate data-retention/licence review item: determine whether each disabled/uncleared dataset may be retained even in quarantine. Do not read/use them for analysis, and do not bulk-delete them without an approved retention decision and backup/recovery plan.
