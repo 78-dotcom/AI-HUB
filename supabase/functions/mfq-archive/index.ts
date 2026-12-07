@@ -220,6 +220,24 @@ async function archiveSettlement(payload: Record<string, unknown>) {
   return data;
 }
 
+async function validateSources(payload: Record<string, unknown>) {
+  const sport = requiredString(payload.sport, "sport", 20).toUpperCase();
+  if (!SPORTS.has(sport)) throw new Error("unsupported sport for source validation");
+  const cutoff = timestamp(payload.cutoff_utc, "cutoff_utc");
+  if (cutoff > Date.now() + 30_000) throw new Error("cutoff_utc cannot be in the future");
+  const sources = sourceEvidence(payload.data_sources, 2, cutoff);
+  const { data, error } = await admin.rpc("mfq_archive_rpc", {
+    p_action: "validate_sources",
+    p_payload: {
+      sport,
+      cutoff_utc: new Date(cutoff).toISOString(),
+      data_sources: sources,
+    },
+  });
+  if (error) throw error;
+  return data;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const declaredLength = Number(req.headers.get("content-length") ?? "0");
@@ -241,6 +259,9 @@ Deno.serve(async (req: Request) => {
         break;
       case "settlement":
         result = await archiveSettlement(body.payload);
+        break;
+      case "validate_sources":
+        result = await validateSources(body.payload);
         break;
       case "health":
         const { data, error } = await admin.rpc("mfq_archive_rpc", { p_action: "health", p_payload: {} });
