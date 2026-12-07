@@ -41,15 +41,15 @@ create table mfq.entity_match_history (
 );
 
 insert into mfq.source_owner_registry values
-('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','openfootball_project','Public-domain upstream project'),
-('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','openligadb_project','Independent community database');
+('374cea6d-db35-42c3-9e93-af7ca5da1b1a','openfootball_project','Public-domain upstream project'),
+('bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3','openligadb_project','Independent community database');
 
 insert into mfq.research_sources values
-('11111111-1111-4111-8111-111111111111','OpenFootball Public Domain Results and Fixtures',
- 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true,true,'2026-12-07T00:00:00Z',
+('beeabad2-f90b-4507-ab6a-53a9ff801f3e','OpenFootball Public Domain Results and Fixtures',
+ '374cea6d-db35-42c3-9e93-af7ca5da1b1a',true,true,'2026-12-07T00:00:00Z',
  'Public-domain dataset; attribution retained','https://github.com/openfootball/football.json'),
-('22222222-2222-4222-8222-222222222222','OpenLigaDB Community Match Results',
- 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true,true,'2026-12-07T00:00:00Z',
+('3e3d66d5-4889-4202-86ed-5f12d73356d9','OpenLigaDB Community Match Results',
+ 'bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3',true,true,'2026-12-07T00:00:00Z',
  'Community results API; attribution retained','https://www.openligadb.de');
 
 insert into mfq.verified_research_facts values
@@ -58,11 +58,11 @@ insert into mfq.verified_research_facts values
 
 insert into mfq.research_observations values
 ('event-2025-08-22-bayern-leipzig','fact-final-score-1','final_score_after_90',
- '11111111-1111-4111-8111-111111111111',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
  'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
  '2025-08-23T12:00:00Z'),
 ('event-2025-08-22-bayern-leipzig','fact-final-score-1','final_score_after_90',
- '22222222-2222-4222-8222-222222222222',
+ '3e3d66d5-4889-4202-86ed-5f12d73356d9',
  'https://www.openligadb.de/api/getmatchdata/bl1/2025',
  '2025-08-23T12:05:00Z');
 
@@ -70,12 +70,12 @@ insert into mfq.entity_match_history values
 ('FOOTBALL','Bundesliga (Germany)','2025/2026',
  'OPENFOOTBALL|match-1','2025-08-22','team','FC Bayern München','RB Leipzig','W','2-1',
  '{"home_away":"home","lineups_verified":false}'::jsonb,
- '11111111-1111-4111-8111-111111111111',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
  'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
  '2025-08-23T12:00:00Z','event-2025-08-22-bayern-leipzig','team-bayern'),
 ('FOOTBALL','Bundesliga (Germany)','2025/2026',
  'OPENFOOTBALL|match-1','2025-08-22','team','RB Leipzig','FC Bayern München','L','1-2',
  '{"home_away":"away","lineups_verified":false}'::jsonb,
- '11111111-1111-4111-8111-111111111111',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
  'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
  '2025-08-23T12:00:00Z','event-2025-08-22-bayern-leipzig','team-leipzig');
