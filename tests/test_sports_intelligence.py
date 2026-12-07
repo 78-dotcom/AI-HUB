@@ -94,7 +94,7 @@ class SportsIntelligenceTests(unittest.TestCase):
             "variance": 0.02,
                 "market_odds": {"home": 1.8, "away": 2.2},
                 "market_bookmaker": "Pinnacle",
-                "market_source": "https://primary.example/odds",
+                "market_source": "https://primary.example/odds_movement",
                 "evidence_refs": {"odds_movement": evidence_pair("odds")},
             }]
         }).candidates[0]
