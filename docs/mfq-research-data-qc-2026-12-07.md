@@ -89,6 +89,23 @@ The earlier `20261207101556` migration temporarily restored the rejected three-o
 - The service scoring and hybrid portfolio layers accept all eight directions. Rights-gated normalized CSV ingestion now accepts all eight directions; each import remains raw/unverified until its independent control pair is registered and agrees. Conditional probability models currently exist for five directions only: NHL, KHL, football, NBA and tennis. NFL, volleyball and MLB probability generation remains disabled until sport-specific models and out-of-sample calibration exist.
 - Render service health and deployment state have not been verified in this session because no Render workspace was selected. The repository Blueprint on `main` configures the `AI-HUB` web service to auto-deploy from `main`; the two Draft PR branches are not deployed by that Blueprint. No Render configuration was changed.
 
+## Read-only revalidation: football fact-to-team-history bridge
+
+A second read-only SQL pass found that the football team-history gap is an integration/projection gap, not a lack of a valid second source:
+
+- `mfq.verified_research_facts` contains 294 `FOOTBALL/final_score_after_90` facts. Every row has exactly two source records, two source IDs, two distinct upstream owners and two owner-registry keys: OpenFootball + OpenLigaDB. No third source is used.
+- All 294 canonical event keys overlap with the rights-cleared OpenFootball team-perspective history. This produces 588 team-perspective rows across 18 Bundesliga teams.
+- The team-perspective rows carry `lineup_context.home_away`. Using that field (not the sorted team order in the canonical event key), the independent 1+1 final score was checked against the team's score string and W/D/L result: **588/588 score matches and 588/588 result matches**.
+- A read-only last-20 simulation, with the point-in-time cutoff at 2026-12-07, returns exactly 20 rows per team for all 18 teams. Each of the 360 projected rows retains two source IDs, two owner IDs and two owner keys. Per-team source history has 29–34 matches in the 2025/26 Bundesliga season.
+- The most recent match date in this slice is 2026-05-16. This is historical backtest material, **not current 2026/27 season form**.
+- The OpenLigaDB staging table remains empty and immutable. No rows were inserted, no staging payload or provider match ID was fabricated, and no production view or table was changed by this read-only test.
+
+### Required forward repair
+
+Create a forward-only migration that extends `mfq.verified_score_history` with a derived projection from the already verified 1+1 event facts joined to the matching OpenFootball team-perspective rows. Preserve both source IDs, owner IDs, owner keys, source names, source URLs and the latest observation timestamp. Retain the OpenFootball team-perspective match ID where it exists; do not invent an OpenLigaDB provider match ID. Keep the existing exact-pair entity-history projection for other directions and future data. The projection must continue to enforce the same two-source/two-owner/two-owner-key gate and the point-in-time cutoff.
+
+This bridge is not active in production yet: `verified_entity_match_history_1plus1` and `verified_score_history` remain at zero until the forward migration is generated, tested and reviewed. No prediction or current-season feature is enabled by this read-only proof.
+
 ## Remaining blockers
 
 1. Ingest matching team-perspective entity-history records from one primary source and one independent control source for football.
