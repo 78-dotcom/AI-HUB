@@ -39,6 +39,22 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(payload["limits"]["benchmark_qubits"], [4, 6, 8, 10, 12, 14, 16, 18, 20])
         self.assertEqual(payload["limits"]["dual_backend_qubits"], 18)
         self.assertEqual(payload["limits"]["sparse_validation_qubits"], 20)
+        self.assertEqual(
+            set(payload["supported_sports"]),
+            {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"},
+        )
+        self.assertEqual(
+            set(payload["prediction_model_sports"]),
+            {"NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"},
+        )
+        self.assertEqual(
+            set(payload["unsupported_prediction_model_sports"]),
+            {"AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"},
+        )
+        self.assertFalse(payload["prediction_eligible"])
+        self.assertTrue(payload["research_only"])
+        self.assertEqual(payload["limits"]["max_betting_recommendations"], 3)
+        self.assertIn("deployed_commit", payload)
 
     def test_self_test_all_checks_pass(self):
         response = self.client.get("/api/quantum/self-test")
@@ -249,7 +265,7 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertIsNone(result["probability"])
         self.assertTrue(result["evidence_complete"])
 
-    def test_hybrid_endpoint_requires_classical_evidence_and_positive_ev(self):
+    def test_hybrid_endpoint_fails_closed_without_server_verified_release_gates(self):
         candidate = {
             "id": "hybrid-1", "sport": "NHL", "event_id": "game-1",
             "event_start_utc": "2026-12-03T19:00:00Z",
@@ -298,10 +314,17 @@ class QuantumLabAPITests(unittest.TestCase):
         })
         self.assertEqual(response.status_code, 200, response.text)
         payload = response.json()
-        self.assertEqual(payload["status"], "ANALYZED")
-        self.assertEqual(len(payload["portfolio"]), 1)
-        self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
+        self.assertEqual(payload["status"], "NO_BET")
+        self.assertEqual(payload["portfolio"], [])
+        self.assertFalse(payload["prediction_eligible"])
+        self.assertTrue(payload["research_only"])
         self.assertFalse(payload["hardware_qpu"])
+        self.assertTrue(all(
+            row["factor_evidence_gate"] == "BLOCKED"
+            and row["history_gate"] == "BLOCKED"
+            and row["probability_gate"] == "BLOCKED"
+            for row in payload["candidates"]
+        ))
 
         candidate["evidence_refs"].pop("lineups_injuries")
         incomplete = self.client.post("/api/hybrid/analyze", json={

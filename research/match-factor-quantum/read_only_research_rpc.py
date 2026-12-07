@@ -14,6 +14,8 @@ from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
+from provenance_contract import ProvenanceContractError, validate_primary_control_qc
+
 RPC_NAME = "mfq_read_research_bundle"
 MAX_PAGE_SIZE = 500
 MAX_ROWS = 5000
@@ -181,25 +183,25 @@ def load_research_evidence_bundle(
                     if event_date >= cutoff.date():
                         raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
                 if key in {"verified_score_history", "verified_entity_match_history"}:
-                    owner_ids = row.get("corroborating_upstream_owner_ids")
-                    owner_count = int(row.get("independent_owner_count") or 0)
-                    unique_owner_ids = (
-                        {str(x).strip() for x in owner_ids if str(x).strip()}
-                        if isinstance(owner_ids, list) else set()
-                    )
+                    try:
+                        pair_provenance = validate_primary_control_qc(row, cutoff)
+                    except ProvenanceContractError as exc:
+                        raise ResearchDataError(
+                            f"{key} failed its exact primary/control plus QC provenance gate: {exc}"
+                        ) from exc
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
                     if (
-                        owner_count < 3
-                        or len(unique_owner_ids) < 3
-                        or len(unique_owner_ids) != owner_count
-                        or not row.get("canonical_event_key")
+                        not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
                         or not row.get("result")
                         or not row.get("score")
                     ):
-                        raise ResearchDataError(f"{key} failed its three-independent-upstream-owner provenance gate.")
-                    eligibility_status = "verified_3source_research_only"
+                        raise ResearchDataError(
+                            f"{key} is missing canonical event/entity or participant result fields."
+                        )
+                    item_provenance = pair_provenance
+                    eligibility_status = "verified_primary_control_dependency_qc_research_only"
                 else:
                     if (
                         row.get("source_enabled") is not True
@@ -217,6 +219,8 @@ def load_research_evidence_bundle(
                         raise ResearchDataError(f"{key} contains a disabled, unlicensed or incomplete source record.")
                     eligibility_status = "research_only_unverified"
                 item = dict(row)
+                if key in {"verified_score_history", "verified_entity_match_history"}:
+                    item.update(item_provenance)
                 item["_mfq_table"] = key
                 item["eligibility_status"] = eligibility_status
                 target.append(item)
@@ -239,5 +243,13 @@ def load_research_evidence_bundle(
         "counts": totals,
         "prediction_eligible": False,
         "status": "research_only",
-        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the three-independent-upstream-owner and documented-rights gate. Raw research is rights-cleared and owner-mapped but remains unverified until three-source agreement. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
+        "warning": (
+            "Only verified_score_history and verified_entity_match_history rows that carry "
+            "an explicit primary/control pair, distinct upstream dependency keys, current rights "
+            "approvals and a passing, unexpired QC audit can enter verified history. "
+            "Raw rows remain unverified. The live bundle currently lacks the role, "
+            "dependency-lineage and QC fields, so those rows are rejected until the "
+            "role-aware SQL read path is deployed. All returned rows remain "
+            "prediction-ineligible; score-only rows do not imply verified xG, shots or lineups."
+        ),
     }

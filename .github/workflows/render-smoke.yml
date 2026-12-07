@@ -15,13 +15,13 @@ concurrency:
 
 jobs:
   live-smoke:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[live-smoke]')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Verify live API and both simulator backends
         env:
           BASE_URL: https://mfq-quantum-lab.onrender.com
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -58,16 +58,45 @@ jobs:
           assert health.get("status") == "ok", health
           report["checks"].append({"name": "health", "passed": True})
 
-          status = request("/api/status")
+          expected_commit = os.environ["EXPECTED_COMMIT"]
+          deadline = time.monotonic() + 540
+          status = None
+          last_seen = None
+          while time.monotonic() < deadline:
+              try:
+                  status = request("/api/status")
+                  last_seen = status.get("deployed_commit")
+                  if last_seen == expected_commit:
+                      break
+              except Exception as exc:
+                  last_seen = str(exc)
+              time.sleep(10)
+          else:
+              raise AssertionError(
+                  f"Live Render service did not deploy expected commit "
+                  f"{expected_commit}; last seen: {last_seen}"
+              )
+
           assert status.get("hardware_qpu") == "disabled", status
           assert status.get("live_betting") == "disabled", status
           assert set(status.get("supported_sports", [])) == {
-              "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"
+              "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
+              "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
           }, status
+          assert set(status.get("prediction_model_sports", [])) == {
+              "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
+          }, status
+          assert set(status.get("unsupported_prediction_model_sports", [])) == {
+              "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB",
+          }, status
+          assert status.get("prediction_eligible") is False, status
+          assert status.get("research_only") is True, status
           report["checks"].append({
-              "name": "status_and_safety_flags",
+              "name": "deployed_commit_and_safety_flags",
               "passed": True,
-              "sports": status["supported_sports"],
+              "deployed_commit": status["deployed_commit"],
+              "research_directions": status["supported_sports"],
+              "prediction_model_sports": status["prediction_model_sports"],
               "hardware_qpu": status["hardware_qpu"],
               "live_betting": status["live_betting"],
           })
@@ -203,21 +232,24 @@ jobs:
               "qaoa_shots": 128,
               "seed": 7802,
           })
-          assert hybrid.get("status") == "ANALYZED", hybrid
-          assert hybrid.get("recommendations", {}).get("primary", {}).get("id") == "live-smoke-nhl", hybrid
-          solvers = hybrid.get("solver_comparison", {})
-          assert "exact_classical" in solvers, hybrid
-          assert "classical_simulated_annealing" in solvers, hybrid
-          assert "local_qaoa_statevector" in solvers, hybrid
+          assert hybrid.get("status") == "NO_BET", hybrid
+          assert hybrid.get("portfolio") == [], hybrid
+          assert hybrid.get("prediction_eligible") is False, hybrid
+          assert hybrid.get("research_only") is True, hybrid
+          assert hybrid.get("recommendations", {}).get("primary") is None, hybrid
+          candidate_status = hybrid.get("candidates", [{}])[0]
+          assert candidate_status.get("factor_evidence_gate") == "BLOCKED", hybrid
+          assert candidate_status.get("history_gate") == "BLOCKED", hybrid
           assert hybrid.get("hardware_qpu") is False, hybrid
           report["checks"].append({
-              "name": "joint_classical_sports_and_local_qaoa_flow",
+              "name": "synthetic_candidate_blocked_without_verified_inputs",
               "passed": True,
               "probability_model": probability_payload.get("model"),
-              "selected": hybrid["recommendations"]["primary"]["id"],
-              "solvers": sorted(solvers),
+              "status": hybrid["status"],
+              "factor_evidence_gate": candidate_status["factor_evidence_gate"],
+              "history_gate": candidate_status["history_gate"],
               "hardware_qpu": hybrid["hardware_qpu"],
-              "note": "Synthetic smoke fixture only; not a real sports forecast or betting recommendation.",
+              "note": "A synthetic candidate must never become a betting recommendation.",
           })
 
           report["all_passed"] = all(item["passed"] for item in report["checks"])

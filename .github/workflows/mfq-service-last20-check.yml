@@ -43,7 +43,10 @@ jobs:
       - name: Test feature engineering
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_features
-      - name: Test three-source last-20 feature gate
+      - name: Test primary/control and QC provenance contract
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_provenance_contract
+      - name: Test primary/control QC 1+1 last-20 feature gate
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_verified_history_features
       - name: Test research RPC reader
@@ -56,4 +59,4 @@ jobs:
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_khl_webcaster
       - name: Compile MFQ service modules and tests
-        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/provenance_contract.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/features.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/khl_webcaster.py
