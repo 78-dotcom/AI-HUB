@@ -190,7 +190,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_rpc_migrations_expose_rights_and_three_owner_lineage(self):
         root = Path(__file__).resolve().parents[2]
-        rpc_sql = (root / "supabase/migrations/20261207082400_mfq_read_research_bundle_source_enabled.sql").read_text(encoding="utf-8")
+        rpc_sql = (root / "supabase/migrations/20261207082400_mfq_read_research_bundle_source_enabled.sql").read_text(encoding="utf-8").lower()
         self.assertEqual(rpc_sql.count("s.enabled as source_enabled"), 2)
         self.assertEqual(rpc_sql.count("s.rights_cleared as source_rights_cleared"), 2)
         self.assertGreaterEqual(rpc_sql.count("s.rights_reviewed_at_utc"), 4)
