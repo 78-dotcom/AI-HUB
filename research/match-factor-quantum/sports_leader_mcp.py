@@ -82,7 +82,7 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     payload = None
     for attempt in range(2):
         try:
-            with urllib.request.urlopen(request, timeout=90) as response:
+            with urllib.request.urlopen(request, timeout=45) as response:
                 payload = _decode_response(
                     response.read(),
                     response.headers.get("Content-Type", "application/json"),
@@ -696,12 +696,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         game["mfq_athlete_log_error"] = str(exc)[:240]
 
     soccer_summary_tasks: dict[tuple[str, str, str], None] = {}
+    # Two newest completed match summaries per team; all ten schedule rows remain
+    # attached for form/context, while detailed summaries stay within provider budget.
     for game, direction, sport, league, event_id in preview_tasks.values():
         if direction != "FOOTBALL":
             continue
         for side in ("home", "away"):
             team_obj = game.get(side) or {}
-            for row in team_obj.get("mfq_last10_team_games", []) or []:
+            for row in (team_obj.get("mfq_last10_team_games", []) or [])[:2]:
                 if not isinstance(row, dict):
                     continue
                 historical_event_id = str(row.get("id") or row.get("eventId") or "").strip()
