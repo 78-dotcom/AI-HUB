@@ -76,9 +76,14 @@ only after source permissions are resolved.
 
 ## What is actually verified now
 
-The latest checked GitHub Actions run for the current quantum-engineering head
-passed 93 tests and Python compilation. Neither the D-Wave nor IBM QAOA adapter
-has been run on hardware; both require separately configured provider accounts,
-credentials, available hardware and budget approval. No licensed
-five-sport dataset, live Pinnacle feed, or profitable walk-forward result is
-currently available in this branch.
+The latest checked PR-branch GitHub Actions runs passed the research-adapter,
+eight-direction rights-gate, and quantum-simulator workflows. The adapter suite
+now tests strict 1+1 provenance, verified football score-history access,
+freshness selection, and restricted-source call gates. Neither the D-Wave nor
+IBM QAOA adapter has been run on hardware; both require separately configured
+provider accounts, credentials, available hardware and budget approval.
+
+The only sizeable verified historical score set is 588 team-perspective rows
+from Bundesliga 2025/2026 (18 teams × 34 matches). It is not current 2026/2027
+form. No rights-cleared complete eight-direction dataset, live Pinnacle feed,
+or profitable walk-forward result is currently available in this branch.
