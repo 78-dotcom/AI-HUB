@@ -24,7 +24,7 @@ The required historical-data standard is at least three genuinely independent up
 - **Zero** canonical entity-match history groups currently have three mapped independent owners.
 - **Zero** research fact groups remain at three owners after excluding explicitly provisional owner mappings.
 - The initial 29 football fact groups that appeared to have three owners were all Bundesliga final-score records for Borussia Mönchengladbach. Their third owner was `wikipedia_community`; the owner registry explicitly says its row-level independence review is provisional and it must not enter verified views. They therefore have only two eligible owner groups at present.
-- Football currently has 294 fact groups with two mapped owners, 382 with one owner, and 261 with no mapped owner.
+- Football currently has 294 fact groups with two mapped owners, 624 with one mapped owner, and 19 with no mapped owner. The increase in one-owner groups includes the newly mapped Football Charts Chinese Super League dataset; its owner identity is recorded, but its upstream lineage is still provisional and it does not count toward the three-source threshold.
 - American football combines source labels `NFL` and `NCAA_FOOTBALL` into one Match-Factor direction; the RPC returns 81 observations and 2,190 history rows for that combined direction. Football also includes the legacy `MAJOR_FOOTBALL` observation label.\n- Volleyball has 5,200 research observations, but 5,178 come from one UW-Madison-hosted 2019 NCAA women's dataset whose upstream owner is not yet mapped. This is not multi-source corroboration.
 - `quality_status='cross_checked'` is not equivalent to the three-independent-owner standard. Several such groups have only one or two distinct owner mappings, or have missing lineage.
 
