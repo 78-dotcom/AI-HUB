@@ -3,7 +3,7 @@
 -- independently report the same canonical event/entity and agree on the
 -- essential historical fields. Raw history is never promoted by its label.
 
-create or replace view mfq.verified_entity_match_history as
+create or replace view mfq.verified_entity_match_history_1plus1 as
 select
   h.sport,
   min(h.competition) as competition,
@@ -39,6 +39,7 @@ where nullif(btrim(h.canonical_event_key), '') is not null
   and nullif(btrim(h.score), '') is not null
 group by h.sport, h.canonical_event_key, h.canonical_entity_key
 having count(distinct s.upstream_owner_id) >= 2
+   and count(distinct h.season) <= 1
    and count(distinct h.match_date) = 1
    and count(distinct h.competition) = 1
    and count(distinct h.entity_type) = 1
@@ -48,5 +49,5 @@ having count(distinct s.upstream_owner_id) >= 2
    and count(distinct h.score) = 1
    and count(distinct h.venue_or_surface) <= 1;
 
-comment on view mfq.verified_entity_match_history is
+comment on view mfq.verified_entity_match_history_1plus1 is
 'Historical entity results verified by at least two independent enabled upstream owners with exact agreement on canonical identity, date, competition, entity/opponent, result and score. Not prediction-eligible until the feature pipeline validates its point-in-time window.';
