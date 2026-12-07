@@ -204,5 +204,38 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         with self.assertRaises(ResearchDataError):
             load_research_evidence_bundle("NBA", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100)
 
+    @patch("read_only_research_rpc._rpc")
+    def test_rejects_missing_or_invalid_qc_audit(self, rpc):
+        cases = []
+        missing_audit = self.row()
+        missing_audit.pop("qc_audit_id")
+        cases.append(("missing audit id", missing_audit))
+        expired_audit = self.row()
+        expired_audit["qc_expires_at_utc"] = "2026-11-30T23:59:59Z"
+        cases.append(("expired audit", expired_audit))
+        unresolved = self.row()
+        unresolved["qc_unresolved_material_discrepancies"] = 1
+        cases.append(("unresolved discrepancy", unresolved))
+        for label, bad_row in cases:
+            with self.subTest(label=label):
+                rpc.return_value = self.bundle([bad_row])
+                with self.assertRaises(ResearchDataError):
+                    load_research_evidence_bundle(
+                        "FOOTBALL", "2026-12-01T00:00:00Z",
+                        page_size=250, max_rows_per_table=100,
+                    )
+
+    @patch("read_only_research_rpc._rpc")
+    def test_rejects_qc_role_fields_that_conflict_with_reviewed_source_roles(self, rpc):
+        bad = self.row()
+        bad["primary_source_id"] = "3e3d66d5-4889-4202-86ed-5f12d73356d9"
+        rpc.return_value = self.bundle([bad])
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "FOOTBALL", "2026-12-01T00:00:00Z",
+                page_size=250, max_rows_per_table=100,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
