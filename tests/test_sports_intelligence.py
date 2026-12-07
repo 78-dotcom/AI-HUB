@@ -17,6 +17,23 @@ from sports_intelligence import (  # noqa: E402
 from supabase_archive_client import ArchiveClientError
 
 
+def evidence_pair(name):
+    return [
+        {
+            "source_id": "11111111-1111-4111-8111-111111111111",
+            "upstream_owner_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "captured_at_utc": "2027-01-01T17:30:00Z",
+            "url": f"https://primary.example/{name}",
+        },
+        {
+            "source_id": "22222222-2222-4222-8222-222222222222",
+            "upstream_owner_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "captured_at_utc": "2027-01-01T17:30:00Z",
+            "url": f"https://control.example/{name}",
+        },
+    ]
+
+
 class SportsIntelligenceTests(unittest.TestCase):
     def test_recommendations_are_limited_to_primary_plus_two_backups(self):
         rows = [
@@ -77,7 +94,8 @@ class SportsIntelligenceTests(unittest.TestCase):
             "variance": 0.02,
                 "market_odds": {"home": 1.8, "away": 2.2},
                 "market_bookmaker": "Pinnacle",
-                "market_source": "verified snapshot",
+                "market_source": "https://primary.example/odds",
+                "evidence_refs": {"odds_movement": evidence_pair("odds")},
             }]
         }).candidates[0]
         result = market_comparison(candidate)
@@ -99,6 +117,8 @@ class SportsIntelligenceTests(unittest.TestCase):
             "classical_probability": 0.62,
             "variance": 0.02,
             "market_odds": {"home": 1.8, "away": 2.2},
+            "market_source": "https://primary.example/odds",
+            "evidence_refs": {"odds_movement": evidence_pair("odds")},
         }
         with self.assertRaises(ValidationError):
             SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
