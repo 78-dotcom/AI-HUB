@@ -202,7 +202,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("verified_entity_match_history_3source", rpc_sql)
         self.assertIn("set statement_timeout to '10s'", rpc_sql)
         self.assertIn("no_rights_cleared_owner_mapped_source_for_sport", rpc_sql)
-        self.assertIn("IF 'FOOTBALL' = ANY(v_sport_labels)", rpc_sql)
+        self.assertIn("if 'football' = any(v_sport_labels)", rpc_sql)
 
         access_sql = (root / "supabase/migrations/20261207082500_mfq_verified_score_history_invoker_access.sql").read_text(encoding="utf-8")
         self.assertEqual(access_sql.count("security_invoker = true"), 2)
