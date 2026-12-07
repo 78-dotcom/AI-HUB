@@ -137,7 +137,7 @@ async function archivePrediction(payload: Record<string, unknown>) {
   if (predicted >= kickoff || now >= kickoff) throw new Error("prediction must be archived before kickoff");
   if (predicted > now + 30_000) throw new Error("prediction_time_utc cannot be in the future");
   const probs = probabilities(payload.probabilities);
-  const sources = sourceEvidence(payload.data_sources, 3, predicted);
+  const sources = sourceEvidence(payload.data_sources, 2, predicted);
   const hash = payload.feature_snapshot_sha256 == null ? null : requiredString(payload.feature_snapshot_sha256, "feature_snapshot_sha256", 64);
   if (hash !== null && !SHA256_RE.test(hash)) throw new Error("feature_snapshot_sha256 must be a SHA-256 hex digest");
   const notes = typeof payload.notes === "string" ? payload.notes.slice(0, 4000) : "";
@@ -204,7 +204,7 @@ async function archiveSettlement(payload: Record<string, unknown>) {
   const rule = requiredString(payload.settlement_rule, "settlement_rule", 500);
   const settled = timestamp(payload.settled_at_utc, "settled_at_utc");
   if (settled > Date.now() + 30_000) throw new Error("settled_at_utc cannot be in the future");
-  const sources = sourceEvidence(payload.data_sources, 3, settled);
+  const sources = sourceEvidence(payload.data_sources, 2, settled);
   const { data, error } = await admin.rpc("mfq_archive_rpc", {
     p_action: "settlement",
     p_payload: {
@@ -225,7 +225,7 @@ async function validateSources(payload: Record<string, unknown>) {
   if (!SPORTS.has(sport)) throw new Error("unsupported sport for source validation");
   const cutoff = timestamp(payload.cutoff_utc, "cutoff_utc");
   if (cutoff > Date.now() + 30_000) throw new Error("cutoff_utc cannot be in the future");
-  const sources = sourceEvidence(payload.data_sources, 3, cutoff);
+  const sources = sourceEvidence(payload.data_sources, 2, cutoff);
   const { data, error } = await admin.rpc("mfq_archive_rpc", {
     p_action: "validate_sources",
     p_payload: {
