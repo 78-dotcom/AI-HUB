@@ -55,7 +55,7 @@ BEGIN
             src.item->>'url' AS source_url,
             lower(regexp_replace(
                 substring(src.item->>'url' from '^https://([^/:?#]+)'),
-                '^www\\.', ''
+                '^www\.', ''
             )) AS source_host
         FROM jsonb_array_elements(p_sources) AS src(item)
     ),
@@ -99,17 +99,17 @@ BEGIN
                 supplied.source_host =
                   lower(regexp_replace(
                     substring(s.base_url from '^https?://([^/:?#]+)'),
-                    '^www\\.', ''
+                    '^www\.', ''
                   ))
                 OR supplied.source_host LIKE '%.' ||
                   lower(regexp_replace(
                     substring(s.base_url from '^https?://([^/:?#]+)'),
-                    '^www\\.', ''
+                    '^www\.', ''
                   ))
                 OR (
                     lower(regexp_replace(
                       substring(s.base_url from '^https?://([^/:?#]+)'),
-                      '^www\\.', ''
+                      '^www\.', ''
                     )) = 'github.com'
                     AND supplied.source_host = 'raw.githubusercontent.com'
                 )
