@@ -129,28 +129,28 @@ Most non-FTN nflverse data is CC BY 4.0; FTN data is CC BY-SA 4.0. Commercial us
 - License: https://github.com/nflverse/nflverse-data/blob/main/LICENSE.md
 - Licensing notes: https://github.com/nflverse
 
-## Three-owner coverage outcome
+## Exact 1+1 coverage outcome
 
-No sport currently has three active, rights-cleared, independently mapped owners:
+A verified fact requires exactly one primary source and exactly one independent control source, with two distinct registered upstream owners and exact agreement. A third source is neither required nor counted.
 
-| Direction | Active rights-cleared owners | Current result |
-|---|---:|---|
-| Major football | 2 | Not eligible for verified history |
-| MLB | 1 | Not eligible |
-| NFL/NCAA | 0 active; CFBD rights-cleared but disabled | Not eligible |
-| Tennis | 0 active; AcesAPI rights-cleared but disabled | Not eligible |
-| NHL | 0 | Not eligible |
-| NBA | 0 | Not eligible |
-| KHL | 0 | Not eligible |
-| Volleyball | 0 | Not eligible |
+| Direction | Current rights-cleared owner position | Verified 1+1 status |
+|---|---|---|
+| Major football | OpenFootball + OpenLigaDB | 294 verified event-fact groups; protected team-history bridge still pending |
+| MLB | Retrosheet only | Not eligible: no independent control |
+| NFL/NCAA | CFBD rights-cleared but disabled; no independent control enabled | Not eligible |
+| Tennis | AcesAPI rights-cleared but disabled; no independent control enabled | Not eligible |
+| NHL | No enabled rights-cleared pair | Not eligible |
+| NBA | No enabled rights-cleared pair | Not eligible |
+| KHL | No enabled rights-cleared pair | Not eligible |
+| Volleyball | No enabled rights-cleared pair | Not eligible |
 
-This is intentional. The system must return no verified sample rather than lower the threshold, treat mirrors as independent, or substitute unlicensed sources.
+This is intentional. The system must return no verified sample rather than lower the evidence threshold, treat mirrors as independent, or substitute unlicensed sources.
 
 ## Operational controls
 
 - `research_sources.enabled=false` for all sources without documented rights clearance.
 - The research RPC requires enabled sources, rights clearance, reviewed rights notes, a mapped owner, and registered source-host matching.
-- The three-source views require three distinct upstream owner IDs and exact agreement on event/entity identity and core result fields.
-- The legacy two-owner entity-history view is not exposed to `anon`.
-- Odds snapshots use one quote source; factual verification and settlements require three owners.
+- Verified-fact, entity-history, archive and protected-reader gates require exactly two distinct upstream owner IDs and exact agreement on event/entity identity and required factual fields.
+- The obsolete three-owner view has been dropped; the protected reader uses `verified_entity_match_history_1plus1`.
+- Odds snapshots retain both records in the exact 1+1 pair, and the bookmaker quote must belong to that pair; factual verification and settlements require exactly two owners.
 - Prediction archival is disabled until calibration is independently audited and approved.
