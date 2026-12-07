@@ -138,6 +138,7 @@ oriented_team_rows as (
         p.owner_ids,
         p.owner_keys,
         p.source_names,
+        p.source_roles,
         p.latest_observed_at_utc,
         case
             when h.lineup_context->>'home_away' = 'home'
