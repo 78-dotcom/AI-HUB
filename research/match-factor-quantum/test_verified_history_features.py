@@ -242,6 +242,9 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         policy_migration = (root / "supabase/migrations/20261207113502_mfq_correct_policy_provenance_note.sql").read_text(encoding="utf-8").lower()
         self.assertIn("user confirmed the exact 1+1 evidence policy", policy_migration)
         self.assertNotIn("three genuinely independent sources as mandatory", policy_migration)
+        archived_policy = (root / "research/match-factor-quantum/ARCHIVED_SUPERSEDED_SOURCE_POLICY_PROPOSAL_2026-12-07.md").read_text(encoding="utf-8").lower()
+        self.assertIn("historical only", archived_policy)
+        self.assertIn("exactly one primary source plus exactly one independent control source", archived_policy)
 
     def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
         root = Path(__file__).resolve().parents[2]
