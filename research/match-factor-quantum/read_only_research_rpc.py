@@ -188,17 +188,20 @@ def load_research_evidence_bundle(
                         if isinstance(owner_ids, list) else set()
                     )
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
+                    source_names = row.get("corroborating_sources")
+                    unique_source_names = {str(x).strip() for x in source_names if str(x).strip()} if isinstance(source_names, list) else set()
                     if (
-                        owner_count < 2
-                        or len(unique_owner_ids) < 2
+                        owner_count != 2
+                        or len(unique_owner_ids) != 2
                         or len(unique_owner_ids) != owner_count
+                        or len(unique_source_names) != 2
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
                         or not row.get("result")
                         or not row.get("score")
                     ):
-                        raise ResearchDataError(f"{key} failed its two-independent-upstream-owner provenance gate.")
+                        raise ResearchDataError(f"{key} failed its exactly-two-independent-upstream-owner provenance gate.")
                     eligibility_status = "verified_1plus1_research_only"
                 else:
                     if (
