@@ -96,7 +96,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         )
         result = load_research_evidence_bundle("FOOTBALL", CUTOFF, page_size=1, max_rows_per_table=1)
         row = result["verified_score_history"][0]
-        self.assertEqual(row["eligibility_status"], "verified_primary_control_qc_research_only")
+        self.assertEqual(row["eligibility_status"], "verified_primary_control_dependency_qc_research_only")
         self.assertEqual(row["independent_owner_count"], 2)
         self.assertEqual(row["primary_source_id"], "source-primary")
         self.assertEqual(row["control_source_id"], "source-control")
