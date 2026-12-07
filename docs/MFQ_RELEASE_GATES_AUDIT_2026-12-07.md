@@ -212,7 +212,7 @@ The RPC reader now requires exactly two unique source IDs, two unique upstream-o
 
 ### PR #87 — role + QC enforcement at the application boundary
 
-The reader now cross-checks the exact source-role registry against the returned primary/control fields and validates current rights, distinct dependency keys, QC audit identity/policy, non-expired passing status, sample reconciliation, discrepancy threshold and zero unresolved material discrepancies. The feature builder also rejects rows without that contract. Integrated tests cover missing/expired QC and role mismatch. Service/last-20 and quantum simulator CI both pass at head `5b55f7af59bd33cadc04702a58170525f403e51e`.
+The reader now cross-checks the exact source-role registry against the returned primary/control fields and validates current rights, distinct dependency keys, QC audit identity/policy, non-expired passing status, sample reconciliation, discrepancy threshold and zero unresolved material discrepancies. The feature builder also rejects rows without that contract. Integrated tests cover missing/expired QC and role mismatch. Service/last-20 and quantum simulator CI both pass at head `187d137ba19b1e369140f6210f237b34d3c0e46d`.
 
 The live Supabase views/RPC still do not emit the required Primary/Control + dependency + QC fields. This is intentionally a fail-closed mismatch: current live verified history is empty, so no production rows become model-eligible. Do not weaken the Python contract to accept the legacy view.
 
@@ -390,3 +390,6 @@ PR #87 contains a draft correction:
 - tests cover client-only metadata, disabled switch, missing registry, missing signing secret, missing signature, artifact mismatch, wrong market and tampering with probability/evidence.
 
 The live Render service does not currently have `MFQ_CALIBRATION_DEPLOYMENT_ENABLED` or `MFQ_INFERENCE_SIGNING_SECRET`; the in-code allowlist is empty. The correction is on an unmerged draft branch and has **not** been deployed. Until it is reviewed and released, treat all `/api/hybrid/analyze` outputs from the live service as untrusted and do not use them as betting selections. Do not deploy this patch until its CI passes and the release/migration baseline blockers are resolved.
+
+
+PR #87 latest verified head `187d137ba19b1e369140f6210f237b34d3c0e46d` now passes both the service/last-20 workflow and the full quantum/API test suite. This includes the new signed-inference tamper tests and API-level signed-candidate test. The branch remains Draft and has not been merged or deployed.
