@@ -8,18 +8,34 @@ For every upcoming event, request and retain up to the **20 most recent complete
 
 The cutoff is the scheduled event date. Rows on or after the cutoff date, rows not marked completed, and rows without a parseable event date are excluded. Results are sorted newest-first before taking the 20-row window. If fewer than 20 valid rows are returned, retain the actual count; do not pad or silently treat the sample as complete.
 
-## Current collection paths
+## Current history coverage
 
-| MFQ direction | Current history source | Window |
-|---|---|---:|
-| NHL | Sportsleader/ESPN-origin team-game-stat adapter exists, but collection is disabled pending express rights | Not collected; rights hold |
-| NBA | Sportsleader/ESPN-origin adapter and NBA.com cross-check are disabled for MFQ model collection pending rights | Not collected; rights hold |
-| KHL | KHL Webcaster adapter exists, but live hosted fetch is disabled pending owner-rights and sanctions review | Not collected; rights hold |
-| Association football | Sportsleader/ESPN-origin schedule and summaries are disabled pending express rights; football-data.org remains separately gated | Not collected; rights hold |
-| Tennis | Sportsleader/ESPN-origin athlete logs are disabled pending express rights; alternative archive not yet wired | Not collected; rights hold |
-| American football (NFL + NCAA) | Sportsleader/ESPN-origin game stats disabled; nflverse schedule/results candidate pinned but not ingested | Not collected; rights/source gap |
-| Volleyball | FIVB VIS adapter exists, but live hosted fetch is disabled pending commercial-use rights review | Not collected; rights hold |
-| MLB | Sportsleader/ESPN-origin team-game-stat adapter disabled pending express rights; Retrosheet archive not yet ingested | Not collected; rights/source gap |
+| MFQ direction | Available evidence | Verified 20-game status |
+|---|---|---|
+| NHL | 11,236 raw rows; 64 teams have 20+ raw scored events. Sportsleader/ESPN, NHL.com Stats and MoneyPuck are disabled pending rights. | No verified 20 |
+| NBA | 9,679 raw rows; 30 teams have 20+ raw scored events. Sportsleader/ESPN and NBA.com feeds are blocked pending rights. | No verified 20 |
+| KHL | 835 raw rows; 22 teams have 20+ raw scored events. KHL.ru and KHL Webcaster are disabled; they are one upstream owner. | No verified 20 |
+| Association football | 7,248 raw rows; 110 teams have 20+ raw scored events. OpenFootball + OpenLigaDB produce 588 verified team-perspective score rows for 18 Bundesliga teams × 34 matches in 2025/2026. | Historical 20+ exists for 18 teams, but no verified 2026/2027 current-form window |
+| Tennis | 10 raw player rows; no entity has 20 scored matches. Valuebetennis is a result-data candidate with field-level rights limitations; no independent pair is integrated. | No verified 20 |
+| American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. NFL has only 2 exact 1+1 event groups; nflverse shares the NFL upstream owner. | No verified 20 |
+| Volleyball | 52 entity-history rows; separate 4,846 match-result observations and 332 season aggregates are from one 2019 UW-Madison dataset with unmapped per-match provenance. FIVB VIS is disabled pending rights. | No verified 20 |
+| MLB | 1,528 raw rows; 30 teams have 20+ raw scored events, but all lack canonical event keys. Retrosheet is licensed for commercial use with attribution but is not yet ingested. | No verified 20 |
+
+The 588 verified football score rows are not a current-season sample: the latest match date is in May 2026. They must not be described as the latest 20 for a December 2026 fixture.
+
+## Collection and integration status
+
+The provider collector can request up to 20 completed games where the API supports it, but restricted feeds are blocked until written rights clearance. The Sportsleader/ESPN provider must not be called merely to list tools or inspect data before clearance. KHL Webcaster and FIVB VIS adapters also have in-code rights gates.
+
+PR #76 adds a read-only /api/research/last20 endpoint that:
+- validates strict pre-event cutoffs;
+- requires enabled sources and complete upstream-owner provenance for raw 1+1 rows;
+- reads the pre-verified football score view under the same archive-key RLS gate;
+- chooses the freshest verified sample rather than preferring a larger stale sample;
+- labels 2025/2026 Bundesliga history as historical baseline only;
+- keeps prediction_eligible=false.
+
+This code and its migrations are not deployed to the live Render service. No current-season all-eight-direction last-20 collection is active.
 
 ## Detail and eligibility
 
