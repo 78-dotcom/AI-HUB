@@ -12,6 +12,7 @@ import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 AGREEMENT_FIELDS = (
     "sport", "competition", "match_date", "entity_type", "entity_name",
@@ -28,6 +29,21 @@ def _utc(value: Any) -> datetime:
 
 def _field_signature(row: dict[str, Any]) -> tuple[str, ...]:
     return tuple(str(row.get(field) or "").strip() for field in AGREEMENT_FIELDS)
+
+
+def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
+    source_url = str(row.get("source_url") or "").strip()
+    base_url = str(row.get("base_url") or "").strip()
+    try:
+        source = urlparse(source_url)
+        base = urlparse(base_url)
+    except ValueError:
+        return False
+    if source.scheme != "https" or not source.hostname or base.scheme not in {"https", "http"} or not base.hostname:
+        return False
+    source_host = source.hostname.lower().removeprefix("www.")
+    base_host = base.hostname.lower().removeprefix("www.")
+    return source_host == base_host or source_host.endswith("." + base_host) or (base_host == "github.com" and source_host == "raw.githubusercontent.com")
 
 
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
