@@ -87,7 +87,7 @@ The earlier `20261207101556` migration temporarily restored the rejected three-o
 - Protected research RPC reads the explicit `verified_entity_match_history_1plus1` view. The obsolete `verified_entity_match_history_3source` view is absent.
 - All eight directions return no prediction-eligible last-20 sample.
 - The service scoring and hybrid portfolio layers accept all eight directions. Rights-gated normalized CSV ingestion now accepts all eight directions; each import remains raw/unverified until its independent control pair is registered and agrees. Conditional probability models currently exist for five directions only: NHL, KHL, football, NBA and tennis. NFL, volleyball and MLB probability generation remains disabled until sport-specific models and out-of-sample calibration exist.
-- Render service health and deployment state have not been verified in this session because no Render workspace was selected. The repository Blueprint on `main` configures the `AI-HUB` web service to auto-deploy from `main`; the two Draft PR branches are not deployed by that Blueprint. No Render configuration was changed.
+- Render service `mfq-quantum-lab` (`srv-dc83i168bjmc73dbimf0`) was checked in the connected workspace: service is not suspended, its latest deployment is `live`, plan is Free, region Frankfurt, and `autoDeploy=yes` from branch `mfq-quantum-lab-service`. The live deployment is commit `b69a28020f956952ac451698d121f7010edd5185` (2026-12-07 11:20 UTC). This is still the pre-1+1-sync production commit; Draft PR #87 is not deployed. No Render environment variables, settings or deployments were changed. The separate repository Blueprint on `main` was not changed.
 
 ## Read-only revalidation: football fact-to-team-history bridge
 
