@@ -197,6 +197,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("public.mfq_read_research_bundle", migration_sql)
         self.assertIn("public.mfq_archive_rpc", migration_sql)
         self.assertIn("data_sources", migration_sql)
+        self.assertIn("from mfq.verified_entity_match_history_1plus1 h", migration_sql)
+        self.assertNotIn("home_score", migration_sql.split("create or replace view mfq.verified_score_history", 1)[1].split("comment on view mfq.verified_research_facts", 1)[0])
         self.assertIn("prediction archival is disabled until calibration is independently audited and approved", migration_sql)
         self.assertIn("rights_reviewed_at_utc", migration_sql)
         self.assertIn("rights_notes", migration_sql)
