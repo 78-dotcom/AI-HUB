@@ -262,25 +262,20 @@ def _nba_tricode(value: str) -> str:
 def get_nba_official_scoreboard(date: str) -> dict[str, Any]:
     if len(date) != 8 or not date.isdigit():
         raise ValueError("NBA.com scoreboard date must be YYYYMMDD")
-    game_date = f"{date[4:6]}%2F{date[6:8]}%2F{date[:4]}"
-    url = (
-        "https://stats.nba.com/stats/scoreboardv2"
-        f"?GameDate={game_date}&LeagueID=00&DayOffset=0"
-    )
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json, text/plain, */*",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-            "Referer": "https://www.nba.com/",
-            "Origin": "https://www.nba.com",
-            "Accept-Language": "en-US,en;q=0.9",
-            "x-nba-stats-origin": "stats",
-            "x-nba-stats-token": "true",
-        },
-    )
+    game_date = f"{date[:4]}-{date[4:6]}-{date[6:8]}"
+    headers = {
+        "Accept": "application/json, text/plain, */*",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+        "Referer": "https://www.nba.com/",
+        "Origin": "https://www.nba.com",
+        "Accept-Language": "en-US,en;q=0.9",
+        "x-nba-stats-origin": "stats",
+        "x-nba-stats-token": "true",
+    }
+    url = f"https://stats.nba.com/stats/scoreboardv3?GameDate={game_date}&LeagueID=00"
+    request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=25) as response:
+        with urllib.request.urlopen(request, timeout=45) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read(500).decode("utf-8", errors="replace")
@@ -290,45 +285,11 @@ def get_nba_official_scoreboard(date: str) -> dict[str, Any]:
     except (TimeoutError, json.JSONDecodeError) as exc:
         raise SportsLeaderMCPError(f"NBA.com stats scoreboard response invalid: {exc}") from exc
 
-    result_sets = payload.get("resultSets", []) if isinstance(payload, dict) else []
-    game_header = next((item for item in result_sets if item.get("name") == "GameHeader"), None)
-    line_score = next((item for item in result_sets if item.get("name") == "LineScore"), None)
-    if not isinstance(game_header, dict) or not isinstance(line_score, dict):
-        raise SportsLeaderMCPError("NBA.com stats scoreboard omitted GameHeader or LineScore.")
-
-    header_columns = game_header.get("headers", [])
-    line_columns = line_score.get("headers", [])
-    game_rows = game_header.get("rowSet", [])
-    line_rows = line_score.get("rowSet", [])
-    try:
-        game_id_idx = header_columns.index("GAME_ID")
-        home_id_idx = header_columns.index("HOME_TEAM_ID")
-        away_id_idx = header_columns.index("VISITOR_TEAM_ID")
-        game_date_idx = header_columns.index("GAME_DATE_EST")
-        team_id_idx = line_columns.index("TEAM_ID")
-        team_abbrev_idx = line_columns.index("TEAM_ABBREVIATION")
-    except ValueError as exc:
-        raise SportsLeaderMCPError("NBA.com stats scoreboard schema changed unexpectedly.") from exc
-
-    abbreviations = {
-        str(row[team_id_idx]): str(row[team_abbrev_idx]).upper()
-        for row in line_rows if len(row) > max(team_id_idx, team_abbrev_idx)
-    }
-    games = []
-    for row in game_rows:
-        if len(row) <= max(game_id_idx, home_id_idx, away_id_idx, game_date_idx):
-            continue
-        home = abbreviations.get(str(row[home_id_idx]))
-        away = abbreviations.get(str(row[away_id_idx]))
-        if not home or not away:
-            continue
-        games.append({
-            "gameId": str(row[game_id_idx]),
-            "gameTimeUTC": str(row[game_date_idx]),
-            "homeTeam": {"teamTricode": home},
-            "awayTeam": {"teamTricode": away},
-        })
-    return {"source": "NBA.com stats.nba.com", "games": games}
+    scoreboard = payload.get("scoreboard", {}) if isinstance(payload, dict) else {}
+    games = scoreboard.get("games", []) if isinstance(scoreboard, dict) else []
+    if not isinstance(games, list):
+        raise SportsLeaderMCPError("NBA.com scoreboardv3 returned an unexpected games payload.")
+    return {"source": "NBA.com stats.nba.com scoreboardv3", "games": [g for g in games if isinstance(g, dict)]}
 
 
 
@@ -839,7 +800,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                 game["mfq_nba_official_scoreboard_validation"] = {
                     "status": "match" if official else "not_found",
                     "source": nba_scoreboard_source,
-                    "source_url": "https://stats.nba.com/stats/scoreboardv2",
+                    "source_url": "https://stats.nba.com/stats/scoreboardv3",
                     "official_game_id": official.get("gameId") if official else None,
                     "official_game_time_utc": official.get("gameTimeUTC") if official else None,
                     "prediction_eligible": False,
