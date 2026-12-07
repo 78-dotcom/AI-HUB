@@ -42,9 +42,16 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         event_key = str(row.get("canonical_event_key") or "").strip()
         entity_key = str(row.get("canonical_entity_key") or "").strip()
         owner = str(row.get("owner_key") or "").strip()
+        upstream_owner_id = str(row.get("upstream_owner_id") or "").strip()
+        verification_basis = str(row.get("verification_basis") or "").strip()
         source_id = str(row.get("source_id") or "").strip()
         source_url = str(row.get("source_url") or "").strip()
-        if not (event_key and entity_key and owner and source_id and source_url):
+        # Disabled sources and incomplete ownership provenance must never
+        # corroborate a match, even if their rows happen to agree.
+        if row.get("source_enabled") is not True:
+            continue
+        if not (event_key and entity_key and owner and upstream_owner_id
+                and verification_basis and source_id and source_url):
             continue
         try:
             captured = _utc(row.get("collected_at_utc"))
