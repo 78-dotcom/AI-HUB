@@ -24,7 +24,7 @@ from quantum_optimizer import (
     simulated_annealing,
 )
 
-SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
 
 _CALIBRATION_HASH_RE = re.compile(r"^[a-f0-9]{64}$")
 
@@ -76,7 +76,7 @@ class ProbabilityProvenance(BaseModel):
 
 class HybridCandidate(BaseModel):
     id: str = Field(min_length=1, max_length=80)
-    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
+    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS|AMERICAN_FOOTBALL|VOLLEYBALL|MLB)$")
     event_id: str = Field(min_length=1, max_length=120)
     event_start_utc: datetime
     captured_at_utc: datetime
