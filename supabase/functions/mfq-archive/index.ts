@@ -179,6 +179,10 @@ async function archiveOdds(payload: Record<string, unknown>) {
   if (!UUID_RE.test(idempotencyKey)) throw new Error("idempotency_key must be a UUID");
   const captured = timestamp(payload.captured_at_utc, "captured_at_utc");
   if (captured > Date.now() + 30_000) throw new Error("captured_at_utc cannot be in the future");
+  const sources = sourceEvidence(payload.data_sources, 2, captured);
+  if (!sources.some((source) => source.source_id === sourceId && source.url === parsedSourceUrl.toString())) {
+    throw new Error("primary odds source must be included in the 1+1 source pair");
+  }
   if (!isRecord(payload.odds)) throw new Error("odds must be a complete outcome object");
   for (const raw of Object.values(payload.odds)) {
     if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 1) {
