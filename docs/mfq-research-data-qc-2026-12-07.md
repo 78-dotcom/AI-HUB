@@ -94,7 +94,7 @@ The 4,846 volleyball match-result observations and 332 team-season aggregates or
 
 ## Remaining engineering gaps
 
-1. The raw history contains 32,778 rows. The event-level `verified_research_facts` view has 294 exact 1+1 groups; the team-perspective `verified_score_history` and `verified_entity_match_history_1plus1` views remain empty because a second independent entity-history source is not yet ingested. The former 588-row score projection was removed as unsafe.
+1. The raw history contains 32,778 rows. The event-level `verified_research_facts` view has 294 exact 1+1 groups, all in FOOTBALL. NHL, NBA, KHL, TENNIS, AMERICAN_FOOTBALL (NFL + NCAA), VOLLEYBALL and MLB currently have zero verified event-fact groups. The team-perspective `verified_score_history` and `verified_entity_match_history_1plus1` views remain empty because a second independent entity-history source is not yet ingested. The former 588-row score projection was removed as unsafe.
 2. PR #76 adds a read-only /api/research/last20 path that consumes `verified_score_history` separately from raw entity history. Under the corrected view it will return no team-form rows until the exact 1+1 entity-level pair exists; raw rows remain excluded. Every row remains prediction_eligible=false. The change is on the PR branch, not deployed.
 3. Current-season 2026/2027 football results are not present in the verified score view. The 2025/2026 baseline must not be presented as the latest current-season form.
 4. Seven directions have no 20+ verified history at all. Football has a 20+ verified sample only for 18 teams in the stale 2025/2026 Bundesliga dataset; none of the eight directions has a complete current-season 2026/2027 verified last-20 window.
