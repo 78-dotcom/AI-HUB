@@ -110,6 +110,13 @@ Audit snapshot: 2026-12-07 08:20 UTC, PR #76 head
   with PostgreSQL statement timeout; the other seven directions return
   responses, all with `prediction_eligible=false`. The NHL query path and
   indexes still need inspection.
+- The deployed `mfq-quantum-lab-service` branch is also behind PR #76's
+  research-reader changes. Its protected `/api/research/bundle` client labels
+  every row research-only but does not independently enforce rights-cleared
+  status or upstream-owner provenance. The endpoint requires the archive key,
+  so this is not an anonymous public exposure; it is still a data-compliance
+  and model-ingestion blocker. PR #76 adds the rights/three-owner client gate
+  and `/api/research/last20`, but neither is deployed.
 - The three-source Python gate and regression tests are committed on the Draft
   PR branch, but the latest three-source changes have not been CI-tested or
   deployed. The old Production `verified_entity_match_history` view is
