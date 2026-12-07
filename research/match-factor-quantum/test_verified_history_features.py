@@ -232,7 +232,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
         client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
         self.assertIn("corroborating_upstream_owner_ids", client_sql)
-        self.assertIn("owner_count < 2", client_sql)
+        self.assertIn("owner_count != 2", client_sql)
         self.assertIn("verified_1plus1_research_only", client_sql)
         self.assertIn("rights_reviewed_at_utc", client_sql)
         self.assertIn("1+1", client_sql)
