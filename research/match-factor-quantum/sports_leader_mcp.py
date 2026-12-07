@@ -301,7 +301,7 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
         ("AMERICAN_FOOTBALL", "college-football"): "cfb",
         ("MLB", "mlb"): "mlb",
     }
-    preview_tasks: dict[str, tuple[dict[str, Any], str, str, str, str]] = {}
+    preview_tasks: dict[tuple[str, str, str], tuple[dict[str, Any], str, str, str, str]] = {}
     team_history_tasks: dict[tuple[str, str], None] = {}
     for direction, result in output.items():
         for league_result in result.get("leagues", []):
@@ -316,7 +316,7 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
                 if not isinstance(game, dict) or not game.get("eventId"):
                     continue
                 event_id = str(game["eventId"])
-                preview_tasks[event_id] = (game, direction, sport, league, event_id)
+                preview_tasks[(sport, league, event_id)] = (game, direction, sport, league, event_id)
                 if history_league:
                     for side in ("home", "away"):
                         team_obj = game.get(side) or {}
@@ -335,8 +335,8 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
             pool.submit(
                 get_game_preview, sport, league, event_id,
                 ["injuries", "probables", "lineups", "markets"],
-            ): ("preview", event_id)
-            for event_id, (game, direction, sport, league, event_id) in preview_tasks.items()
+             ): ("preview", (sport, league, event_id))
+            for (sport, league, event_id), (game, direction, sport, league, event_id) in preview_tasks.items()
         }
         futures.update({
             pool.submit(get_team_game_stats, league, team, 10): ("history", (league, team))
