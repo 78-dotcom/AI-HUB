@@ -117,7 +117,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         }
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        if len(upstream_owners) < 2 or len(signatures) != 1:
+        if len(candidates) != 2 or len(upstream_owners) != 2 or len(signatures) != 1:
             continue
         # The newest copy is used only after all required fields agree.
         selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
@@ -215,12 +215,12 @@ def build_last20_verified_score_features(
             owner_ids = row.get("corroborating_upstream_owner_ids")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count < 2 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
+            if owner_count != 2 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
                 continue
             unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
-            if len(unique_owner_ids) < 2 or len(unique_owner_ids) != owner_count:
+            if len(unique_owner_ids) != 2 or len(unique_owner_ids) != owner_count:
                 continue
-            if len({str(x).strip() for x in owner_names if str(x).strip()}) < 2:
+            if len({str(x).strip() for x in owner_names if str(x).strip()}) != 2:
                 continue
             if not all(str(row.get(field) or "").strip() for field in (
                 "competition", "season", "entity_name", "opponent_name", "result", "score",
