@@ -314,7 +314,7 @@ class QuantumLabAPITests(unittest.TestCase):
         with patch.dict("os.environ", {
             "MFQ_APPROVED_CALIBRATION_ARTIFACTS": "a" * 64,
             "MFQ_ENABLE_HYBRID_PORTFOLIO": "true",
-        }):
+        }), patch("hybrid_engine.validate_registered_evidence"):
             response = self.client.post("/api/hybrid/analyze", json={
                 "candidates": [candidate], "max_picks": 1,
                 "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
