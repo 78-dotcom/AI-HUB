@@ -33,7 +33,7 @@ def archive_call(action: str, payload: dict[str, Any] | None = None) -> dict[str
     secret = os.environ.get("MFQ_ARCHIVE_KEY", "").strip()
     if not url or not secret:
         raise ArchiveClientError("Supabase archive is not configured on this service", 503)
-    if action not in {"health", "prediction", "odds", "settlement"}:
+    if action not in {"health", "prediction", "odds", "settlement", "validate_sources"}:
         raise ArchiveClientError("Unsupported archive action", 422)
     body = json.dumps(
         {"action": action, "payload": payload or {}},
