@@ -71,7 +71,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
             self.row(0, "control", verification_basis=""),
             self.row(0, "control", upstream_owner_id=""),
         ):
-            self.assertEqual(verified_history_rows([rows[0], rows[1], replacement], "NHL", "2026-12-01T00:00:00Z"), [])
+            self.assertEqual(verified_history_rows([rows[0], replacement], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_source_url_must_match_registered_source_host(self):
         rows = self.pair_rows(0)
