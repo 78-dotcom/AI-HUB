@@ -13,6 +13,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "research_observations": {"total": 0, "rows": []},
             "entity_match_history": {"total": 0, "rows": []},
             "verified_score_history": {"total": len(verified_rows), "rows": verified_rows},
+            "verified_entity_match_history": {"total": 0, "rows": []},
         }
 
     def row(self):
@@ -26,8 +27,10 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "opponent_name": "Opponent",
             "result": "W",
             "score": "3-1",
-            "independent_owner_count": 2,
-            "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
+            "independent_owner_count": 3,
+            "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb", "owner-third"],
+            "entity_type": "team",
+            "corroborating_sources": ["OpenFootball", "OpenLigaDB", "Independent Control"],
             "latest_collected_at_utc": "2026-11-21T00:00:00Z",
             "canonical_event_key": "event-1",
             "canonical_entity_key": "bayern",
@@ -41,7 +44,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
         )
         self.assertEqual(len(result["verified_score_history"]), 1)
-        self.assertEqual(result["verified_score_history"][0]["eligibility_status"], "verified_1plus1_research_only")
+        self.assertEqual(result["verified_score_history"][0]["eligibility_status"], "verified_3source_research_only")
         self.assertFalse(result["prediction_eligible"])
 
     @patch("read_only_research_rpc._rpc")
