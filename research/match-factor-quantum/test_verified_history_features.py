@@ -56,6 +56,10 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         third = self.row(0, "third")
         self.assertEqual(verified_history_rows([*rows, third], "NHL", "2026-12-01T00:00:00Z"), [])
 
+    def test_cross_checked_label_alone_never_replaces_second_source_record(self):
+        single = self.row(0, "primary", quality_status="cross_checked")
+        self.assertEqual(verified_history_rows([single], "NHL", "2026-12-01T00:00:00Z"), [])
+
     def test_requires_exactly_one_primary_and_one_control_role(self):
         rows = self.pair_rows(0)
         rows[0]["source_role"] = "control"
