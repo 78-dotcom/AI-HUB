@@ -22,7 +22,7 @@ jobs:
       - name: Test last-20 leakage-aware feature builder
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_features
-      - name: Test three-source verified-history last-20 feature gate
+      - name: Test exact 1+1 verified-history last-20 feature gate
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_verified_history_features
       - name: Test verified-score research RPC reader
