@@ -229,6 +229,10 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("rights_cleared = true", rights_sql)
         self.assertIn("free tier", rights_sql)
         self.assertIn("underlying source lineage is not disclosed", rights_sql)
+        sportapi_sql = (root / "supabase/migrations/20261207095534_mfq_register_sportapi_candidate_disabled_20261207.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("sportapi.ai read-only sports api", sportapi_sql)
+        self.assertIn("false", sportapi_sql)
+        self.assertIn("no owner mapping", sportapi_sql)
 
     def test_naive_timestamps_fail_closed(self):
         rows = self.two_owner_rows(0)
