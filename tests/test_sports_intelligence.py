@@ -12,8 +12,8 @@ from sports_intelligence import (  # noqa: E402
     SportsIntelligenceRequest,
     build_recommendations,
     market_comparison,
-    validate_registered_evidence,
 )
+from evidence_registry import validate_registered_evidence
 from supabase_archive_client import ArchiveClientError
 
 
@@ -205,8 +205,8 @@ class SportsIntelligenceTests(unittest.TestCase):
             }
             for kind, references in candidate_model.evidence_refs.items()
         ]
-        with patch("sports_intelligence.archive_configured", return_value=True), patch(
-            "sports_intelligence.archive_call",
+        with patch("evidence_registry.archive_configured", return_value=True), patch(
+            "evidence_registry.archive_call",
             return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": verified_evidence},
         ) as archive:
             validate_registered_evidence(candidate_model)
@@ -221,8 +221,8 @@ class SportsIntelligenceTests(unittest.TestCase):
             "verified_sources": [dict(source) for source in mismatched[0]["verified_sources"]],
         }
         mismatched[0]["verified_sources"][0]["upstream_owner_id"] = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-        with patch("sports_intelligence.archive_configured", return_value=True), patch(
-            "sports_intelligence.archive_call",
+        with patch("evidence_registry.archive_configured", return_value=True), patch(
+            "evidence_registry.archive_call",
             return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": mismatched},
         ):
             with self.assertRaises(ArchiveClientError):
