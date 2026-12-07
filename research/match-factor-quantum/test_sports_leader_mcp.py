@@ -186,6 +186,8 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertIn("mfq_provider_preview", nhl)
         self.assertEqual(len(nhl["home"]["mfq_last20_team_games"]["games"]), 20)
         self.assertEqual(len(nhl["away"]["mfq_last20_team_games"]["games"]), 20)
+        self.assertEqual(nhl["home"]["mfq_last20_history_status"], "complete_20")
+        self.assertEqual(nhl["away"]["mfq_last20_history_status"], "complete_20")
         self.assertEqual(result["enrichment"]["previews_ok"], 1)
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
         self.assertEqual(result["enrichment"]["rosters_ok"], 0)
@@ -232,9 +234,38 @@ class SportsLeaderMCPTests(unittest.TestCase):
             football_game["away"]["mfq_last20_team_games"][0]["mfq_game_summary"]["score"],
             "2-1",
         )
+        self.assertEqual(football_game["home"]["mfq_last20_history_status"], "insufficient_history")
         self.assertEqual(result["enrichment"]["soccer_game_summaries_requested"], 1)
         self.assertEqual(result["enrichment"]["soccer_game_summaries_ok"], 1)
         summary_call.assert_called_once()
+
+    def test_tennis_last_twenty_matches_are_attached_per_player(self):
+        games = [
+            {"date": f"2026-11-{day:02d}", "status": "Final", "score": "2-0"}
+            for day in range(1, 21)
+        ]
+        game = {
+            "eventId": "atp-event-1",
+            "competitors": [
+                {"id": "player-1", "name": "Player One"},
+                {"id": "player-2", "name": "Player Two"},
+            ],
+        }
+        catalog = {"leagues": [{"sport": "tennis", "league": "atp"}]}
+        with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
+            client, "get_slate", return_value={"events": [game]}
+        ), patch.object(
+            client, "get_game_preview", return_value={}
+        ), patch.object(
+            client, "get_athlete_gamelog", return_value={"events": games}
+        ):
+            result = client.get_eight_direction_slates("20261207")
+
+        match = result["sports_directions"]["TENNIS"]["leagues"][0]["data"]["games"][0]
+        self.assertEqual(len(match["competitors"][0]["mfq_last20_player_games"]), 20)
+        self.assertEqual(len(match["competitors"][1]["mfq_last20_player_games"]), 20)
+        self.assertEqual(match["competitors"][0]["mfq_last20_history_status"], "complete_20")
+        self.assertEqual(match["competitors"][1]["mfq_last20_history_status"], "complete_20")
 
     def test_nba_slate_matches_official_nba_com_scoreboard_aliases(self):
         game = {
