@@ -571,12 +571,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                     for side in ("home", "away"):
                         team_obj = game.get(side) or {}
                         team = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
+                        team_obj["mfq_last20_history_status"] = "pending" if team else "missing_team_identifier"
                         if team:
                             team_history_tasks[(history_league, team)] = None
                 if direction == "FOOTBALL":
                     for side in ("home", "away"):
                         team_obj = game.get(side) or {}
                         team_id = str(team_obj.get("id") or "").strip()
+                        team_obj["mfq_last20_history_status"] = "pending" if team_id else "missing_team_identifier"
                         if team_id:
                             team_schedule_tasks[(sport, league, team_id)] = None
                 if direction == "TENNIS":
@@ -592,6 +594,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             or competitor.get("id")
                             or ""
                         ).strip()
+                        competitor["mfq_last20_history_status"] = "pending" if athlete_id else "missing_athlete_identifier"
                         if athlete_id:
                             athlete_log_tasks[(sport, league, athlete_id)] = None
 
@@ -649,6 +652,8 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                     "games": recent_games,
                                 } if isinstance(result_data, dict) else {"games": recent_games}
                                 team_obj["mfq_last20_team_game_count"] = len(recent_games)
+                                team_obj["mfq_last20_history_status"] = "complete_20" if len(recent_games) == 20 else "insufficient_history"
+                                team_obj["mfq_last20_history_complete"] = len(recent_games) == 20
                                 team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
                 elif kind == "team_schedule":
@@ -663,6 +668,8 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                 team_obj["mfq_last20_team_games"] = last20
                                 team_obj["mfq_last20_team_schedule_source"] = "sports-leader-mcp get_team schedule"
                                 team_obj["mfq_last20_team_schedule_rows"] = len(last20)
+                                team_obj["mfq_last20_history_status"] = "complete_20" if len(last20) == 20 else "insufficient_history"
+                                team_obj["mfq_last20_history_complete"] = len(last20) == 20
                                 team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["soccer_team_schedules_ok"] += 1
                 else:
@@ -686,6 +693,8 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             if candidate == athlete_id:
                                 competitor["mfq_last20_player_games"] = last20
                                 competitor["mfq_last20_player_log_rows"] = len(last20)
+                                competitor["mfq_last20_history_status"] = "complete_20" if len(last20) == 20 else "insufficient_history"
+                                competitor["mfq_last20_history_complete"] = len(last20) == 20
                                 competitor["mfq_last20_prediction_eligible"] = False
                     enrichment["tennis_player_logs_ok"] += 1
             except (SportsLeaderMCPError, ValueError) as exc:
@@ -702,6 +711,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
                                 team_obj["mfq_last20_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_history_status"] = "provider_error"
                 elif kind == "team_schedule":
                     sport, league, team_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
@@ -711,12 +721,16 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") == team_id:
                                 team_obj["mfq_last20_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_history_status"] = "provider_error"
                 else:
                     sport, league, athlete_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
                         if direction != "TENNIS" or (game_sport, game_league) != (sport, league):
                             continue
                         game["mfq_athlete_log_error"] = str(exc)[:240]
+                        for competitor in game.get("competitors", []) or [game.get("home") or {}, game.get("away") or {}]:
+                            if isinstance(competitor, dict) and str(competitor.get("athleteId") or competitor.get("playerId") or competitor.get("id") or "") == athlete_id:
+                                competitor["mfq_last20_history_status"] = "provider_error"
 
     soccer_summary_tasks: dict[tuple[str, str, str], None] = {}
     # Two newest completed match summaries per team; all twenty schedule rows remain
