@@ -36,6 +36,24 @@ class SportAPIError(RuntimeError):
     """Provider, transport or response validation failure."""
 
 
+class SportAPIRightsError(SportAPIError):
+    """Provider access is blocked until rights are documented and explicitly enabled."""
+
+
+def sportapi_rights_authorized() -> bool:
+    return (
+        os.environ.get("MFQ_ENABLE_SPORTAPI", "").strip().lower() == "true"
+        and os.environ.get("MFQ_SPORTAPI_RIGHTS_CLEARED", "").strip().lower() == "true"
+    )
+
+
+def _require_sportapi_rights() -> None:
+    if not sportapi_rights_authorized():
+        raise SportAPIRightsError(
+            "SportAPI access is disabled pending documented commercial and automated-use rights."
+        )
+
+
 def validate_day(day: str) -> str:
     try:
         parsed = date.fromisoformat(day)
@@ -124,12 +142,14 @@ def _envelope(sport: str, path: str, params: dict[str, str], payload: dict[str, 
 
 
 def fetch_games(sport: str, day: str) -> dict[str, Any]:
+    _require_sportapi_rights()
     sport = sport.upper()
     path, params = games_route(sport, day)
     return _envelope(sport, path, params, _fetch_json(path, params))
 
 
 def fetch_game(sport: str, game_id: int, kind: str) -> dict[str, Any]:
+    _require_sportapi_rights()
     sport = sport.upper()
     path = game_route(sport, game_id, kind)
     return _envelope(sport, path, {}, _fetch_json(path))
@@ -145,6 +165,9 @@ def create_sportapi_router():
         return {
             "provider": "SportAPI",
             "configured": bool(os.environ.get("SPORTAPI_API_KEY", "").strip()),
+            "enabled": os.environ.get("MFQ_ENABLE_SPORTAPI", "").strip().lower() == "true",
+            "rights_cleared": os.environ.get("MFQ_SPORTAPI_RIGHTS_CLEARED", "").strip().lower() == "true",
+            "eligible": sportapi_rights_authorized() and bool(os.environ.get("SPORTAPI_API_KEY", "").strip()),
             "supported_sports": ["NHL", "NBA", "FOOTBALL"],
             "unsupported_sports": ["KHL", "TENNIS"],
             "odds_available": False,
@@ -157,6 +180,8 @@ def create_sportapi_router():
             return fetch_games(sport, day)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except SportAPIRightsError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except SportAPIError as exc:
             status = 503 if "not configured" in str(exc) else 502
             raise HTTPException(status_code=status, detail=str(exc)) from exc
@@ -167,6 +192,8 @@ def create_sportapi_router():
             return fetch_game(sport, game_id, kind)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except SportAPIRightsError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except SportAPIError as exc:
             status = 503 if "not configured" in str(exc) else 502
             raise HTTPException(status_code=status, detail=str(exc)) from exc
