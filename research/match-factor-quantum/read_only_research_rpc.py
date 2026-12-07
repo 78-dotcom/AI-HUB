@@ -190,6 +190,10 @@ def load_research_evidence_bundle(
                     allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
                     source_names = row.get("corroborating_sources")
                     unique_source_names = {str(x).strip() for x in source_names if str(x).strip()} if isinstance(source_names, list) else set()
+                    source_ids = row.get("corroborating_source_ids")
+                    unique_source_ids = {str(x).strip() for x in source_ids if str(x).strip()} if isinstance(source_ids, list) else set()
+                    owner_keys = row.get("corroborating_owner_keys")
+                    unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()}
                     if (
                         owner_count != 2
                         or len(unique_owner_ids) != 2
