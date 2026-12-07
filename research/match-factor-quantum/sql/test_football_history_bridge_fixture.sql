@@ -79,3 +79,62 @@ insert into mfq.entity_match_history values
  'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
  'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
  '2025-08-23T12:00:00Z','event-2025-08-22-bayern-leipzig','team-leipzig');
+
+-- Negative provenance cases: duplicate Primary observations are not independent;
+-- an unregistered source cannot act as Control; and a missing Control is rejected.
+insert into mfq.source_owner_registry values
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','unregistered_test_owner','Fixture-only unregistered owner');
+
+insert into mfq.research_sources values
+('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Unregistered fixture source',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true,true,'2026-12-07T00:00:00Z',
+ 'Fixture-only; must not be admitted','https://unregistered.example');
+
+insert into mfq.verified_research_facts values
+('event-negative-duplicate-primary','fact-negative-1','FOOTBALL',
+ 'final_score_after_90','Bundesliga (Germany)','{"home_score":3,"away_score":0}'::jsonb),
+('event-negative-unregistered-control','fact-negative-2','FOOTBALL',
+ 'final_score_after_90','Bundesliga (Germany)','{"home_score":4,"away_score":0}'::jsonb),
+('event-negative-missing-control','fact-negative-3','FOOTBALL',
+ 'final_score_after_90','Bundesliga (Germany)','{"home_score":0,"away_score":1}'::jsonb);
+
+insert into mfq.research_observations values
+('event-negative-duplicate-primary','fact-negative-1','final_score_after_90',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:00:00Z'),
+('event-negative-duplicate-primary','fact-negative-1','final_score_after_90',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:01:00Z'),
+('event-negative-unregistered-control','fact-negative-2','final_score_after_90',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:00:00Z'),
+('event-negative-unregistered-control','fact-negative-2','final_score_after_90',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+ 'https://unregistered.example/match/2','2025-08-23T12:05:00Z'),
+('event-negative-missing-control','fact-negative-3','final_score_after_90',
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:00:00Z');
+
+insert into mfq.entity_match_history values
+('FOOTBALL','Bundesliga (Germany)','2025/2026',
+ 'OPENFOOTBALL|negative-duplicate-primary','2025-08-22','team','Negative Duplicate Primary','Opponent','W','3-0',
+ '{"home_away":"home","lineups_verified":false}'::jsonb,
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:00:00Z','event-negative-duplicate-primary','negative-team-1'),
+('FOOTBALL','Bundesliga (Germany)','2025/2026',
+ 'OPENFOOTBALL|negative-unregistered-control','2025-08-22','team','Negative Unregistered Control','Opponent','W','4-0',
+ '{"home_away":"home","lineups_verified":false}'::jsonb,
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:00:00Z','event-negative-unregistered-control','negative-team-2'),
+('FOOTBALL','Bundesliga (Germany)','2025/2026',
+ 'OPENFOOTBALL|negative-missing-control','2025-08-22','team','Negative Missing Control','Opponent','L','0-1',
+ '{"home_away":"home","lineups_verified":false}'::jsonb,
+ 'beeabad2-f90b-4507-ab6a-53a9ff801f3e',
+ 'https://raw.githubusercontent.com/openfootball/football.json/master/2025-26/de.1.json',
+ '2025-08-23T12:00:00Z','event-negative-missing-control','negative-team-3');
