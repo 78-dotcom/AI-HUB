@@ -230,16 +230,25 @@ def build_last20_verified_score_features(
             "qc_policy_version": provenance["qc_policy_version"],
             "qc_sample_size": row["qc_sample_size"],
             "qc_discrepancy_count": row["qc_discrepancy_count"],
+            "opponent_strength": row.get("opponent_strength"),
+            "stats": row.get("stats") or {},
+            "lineup_context": row.get("lineup_context") or {},
             "lineups_verified": False,
             "xg_available": False,
             "shots_available": False,
         } for row, provenance in games],
         "data_warning": (
-            "Fewer than requested primary/control QC-verified completed matches; no missing games were imputed."
-            if count < n else
-            "Score-only history is not a complete performance model: opponent strength, xG, shots, player metrics and verified lineups are unavailable."
-        ),
-        "verification_rule": "exactly one primary plus one independent control with current rights and passing QC",
+            "Fewer than requested primary/control QC-verified completed matches; no missing games were imputed. "
+            if count < n else ""
+        ) + "Score-only history is not a complete performance model: opponent strength on match date, "
+            "verified lineups/absences, xG, shots and player metrics are unavailable.",
+        "context_gaps": [
+            "opponent_strength_on_match_date",
+            "verified_lineups_and_absences",
+            "confirmed_starting_goalie_for_hockey",
+            "sport_specific_metrics_where_applicable",
+        ],
+        "verification_rule": "exactly one primary plus one independent control with distinct dependency lineage, current rights and passing QC",
         "history_source": "server-verified primary/control QC history",
         "most_recent_verified_match_date": str(games[-1][0]["match_date"]) if games else None,
         "current_form_complete": False,
@@ -334,11 +343,23 @@ def build_last20_entity_features(
             "control_dependency_key": r["control_dependency_key"],
             "qc_audit_id": r["qc_audit_id"],
             "qc_policy_version": r["qc_policy_version"],
+            "stats": r.get("stats") or {},
+            "lineup_context": r.get("lineup_context") or {},
+            "opponent_strength": r.get("opponent_strength"),
+            "lineups_verified": False,
         } for r in games],
         "data_warning": (
-            "Fewer than requested primary/control QC-verified completed matches; no missing games were imputed."
-            if count < n else None
-        ),
-        "verification_rule": "exactly one primary plus one independent control with current rights and passing QC",
+            "Fewer than requested primary/control QC-verified completed matches; no missing games were imputed. "
+            if count < n else ""
+        ) + "History context is incomplete: opponent strength on match date, verified lineups/absences, "
+            "and sport-specific performance metrics are not fully verified.",
+        "context_gaps": [
+            "opponent_strength_on_match_date",
+            "verified_lineups_and_absences",
+            "confirmed_starting_goalie_for_hockey",
+            "sport_specific_metrics_where_applicable",
+        ],
+        "current_form_complete": False,
+        "verification_rule": "exactly one primary plus one independent control with distinct dependency lineage, current rights and passing QC",
         "prediction_eligible": False,
     }
