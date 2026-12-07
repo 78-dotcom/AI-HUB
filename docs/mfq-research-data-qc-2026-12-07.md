@@ -80,6 +80,7 @@ The earlier `20261207101556` migration temporarily restored the rejected three-o
 - Supabase archive health check: OK; append-only protection is true.
 - Edge Function `mfq-archive`: ACTIVE, version 12.
 - Exact 1+1 source validation accepts the registered OpenFootball + OpenLigaDB football pair.
+- A rollback-only SQL regression inserted two synthetic team-perspective rows with different provider match IDs but identical canonical event/entity keys; both verified entity and score views returned the exact 1+1 pair with source IDs, owner keys and both provider match IDs. The transaction was rolled back and no fixture rows remain.
 - Two OpenFootball feeds from the same upstream owner are rejected.
 - A one-source payload and a three-record payload are rejected.
 - A statistics/community pair is rejected for the odds-movement category.
