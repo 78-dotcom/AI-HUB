@@ -138,7 +138,7 @@ def load_research_evidence_bundle(
                 if not isinstance(row, dict) or row.get("prediction_eligible") is not False:
                     raise ResearchDataError(f"{key} contains an unsafe row.")
                 captured = _utc(str(row.get(time_field)))
-                if captured > cutoff:
+                if captured >= cutoff:
                     raise ResearchDataError(f"{key} contains post-cutoff evidence.")
                 if not row.get("source_id") or not row.get("source_url"):
                     raise ResearchDataError(f"{key} contains a row without provenance.")
