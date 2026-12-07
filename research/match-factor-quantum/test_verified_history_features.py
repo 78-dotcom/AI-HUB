@@ -120,6 +120,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["last_games"][0]["date"], "2026-10-04")
         self.assertEqual(result["last_games"][-1]["date"], "2026-10-23")
         self.assertEqual(result["verification_rule"], "one primary plus one independent control source")
+        self.assertFalse(result["current_form_complete"])
+        self.assertIn("2026/2027", result["data_warning"])
         self.assertFalse(result["prediction_eligible"])
 
     def test_verified_score_history_rejects_single_owner_and_post_cutoff(self):
