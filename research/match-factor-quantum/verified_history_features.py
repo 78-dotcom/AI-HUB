@@ -204,6 +204,10 @@ def build_last20_verified_score_features(
             "competition": r["competition"],
             "season": r["season"],
             "venue_or_surface": None,
+            "home_away": (
+                (r.get("lineup_context") or {}).get("home_away")
+                if isinstance(r.get("lineup_context"), dict) else None
+            ),
             "independent_owner_count": int(r["independent_owner_count"]),
             "corroborating_sources": sorted({str(x) for x in r["corroborating_sources"]}),
             "lineups_verified": False,
