@@ -234,6 +234,13 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("false", sportapi_sql)
         self.assertIn("no owner mapping", sportapi_sql)
 
+    def test_legacy_three_source_view_is_removed_after_reader_migration(self):
+        root = Path(__file__).resolve().parents[2]
+        migration_sql = (root / "supabase/migrations/20261207111500_mfq_drop_legacy_three_source_alias.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("drop view if exists mfq.verified_entity_match_history_3source", migration_sql)
+        self.assertIn("deprecated three-source view", migration_sql)
+        self.assertIn("verified_entity_match_history_1plus1", (root / "supabase/migrations/20261207110000_mfq_global_exact_1plus1_source_policy.sql").read_text(encoding="utf-8"))
+
     def test_naive_timestamps_fail_closed(self):
         rows = self.two_owner_rows(0)
         rows[0]["collected_at_utc"] = "2026-11-03T00:00:00"
