@@ -49,10 +49,10 @@ function timestamp(value: unknown, name: string): number {
 }
 
 function sourceEvidence(value: unknown, minSources: number, cutoffMs: number) {
-  if (!Array.isArray(value) || value.length < minSources || value.length > 20) {
-    throw new Error(`data_sources must contain ${minSources} to 20 registered source records`);
+  if (minSources !== 2 || !Array.isArray(value) || value.length !== 2) {
+    throw new Error("data_sources must contain exactly one primary and one independent control source");
   }
-  return value.map((raw, index) => {
+  const evidence = value.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
     const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36);
     if (!UUID_RE.test(sourceId)) throw new Error(`data_sources[${index}].source_id must be a UUID`);
@@ -67,6 +67,9 @@ function sourceEvidence(value: unknown, minSources: number, cutoffMs: number) {
       url: parsed.toString(),
     };
   });
+  const sourceIds = new Set(evidence.map((source) => source.source_id));
+  if (sourceIds.size !== 2) throw new Error("primary and control source records must be distinct");
+  return evidence;
 }
 
 function probabilities(value: unknown): Record<string, number> {
