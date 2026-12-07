@@ -118,3 +118,24 @@ CI recheck after the audit documentation update (head
   it returns `evidence_validation_passed=true` and `prediction_eligible=false`.
   An unsafe intermediate migration that briefly returned `prediction_eligible=true`
   was removed from the Draft branch.
+
+
+## Additional audit blockers — 2026-12-07
+
+- Supabase Edge Function `mfq-archive` is active at version 5 and already
+  contains the `validate_sources` action. Production
+  `public.mfq_archive_rpc` does not yet implement that action; migration
+  `20261207082600` is pending. No post-deployment calls to the new action were
+  observed in the available function logs. Until the migration is applied,
+  invoking `validate_sources` will fail at the database RPC boundary.
+- The Production `mfq.predictions` table has no calibration-provenance columns.
+  The archive `prediction` action checks timestamp, probability normalization
+  and source rights/independence, but does not enforce a calibration artifact,
+  sample size, validation window or calibration metrics. The hybrid API checks
+  declared calibration metadata but explicitly does not independently audit
+  the artifact. Therefore the storage boundary can accept an uncalibrated
+  probability if called directly with the archive credential. Keep prediction
+  archiving disabled until a database-level calibration gate is added.
+- The read-only validation action must remain distinct from prediction
+  eligibility: it may report that source evidence passed, but must always
+  return `prediction_eligible=false`.
