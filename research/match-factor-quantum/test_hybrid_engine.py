@@ -284,6 +284,18 @@ class HybridEngineTests(unittest.TestCase):
         self.assertEqual(result["portfolio"], [])
         self.assertIn("signature does not match", result["candidates"][0]["probability_gate_reason"])
 
+    def test_tampering_with_evidence_after_signing_forces_no_bet(self):
+        request = self.signed_request(self.make_request())
+        approvals = self.approved_registry(request)
+        request.candidates[0].evidence_refs["lineups_injuries"] = "fabricated-source"
+        with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
+        ), patch("hybrid_engine.INFERENCE_SIGNING_SECRET", self.TEST_SIGNING_SECRET):
+            result = analyze_hybrid(request)
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertIn("signature does not match", result["candidates"][0]["probability_gate_reason"])
+
     def test_missing_server_signing_secret_forces_no_bet(self):
         request = self.signed_request(self.make_request())
         approvals = self.approved_registry(request)
