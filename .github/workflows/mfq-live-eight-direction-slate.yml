@@ -36,6 +36,8 @@ jobs:
         env:
           SPORTS_LEADER_MCP_URL: https://match-factor-sports-data.onrender.com/mcp
           MFQ_SCAN_DATE: ${{ inputs.date }}
+          MFQ_ENABLE_SPORTSLEADER_ESPN: ${{ vars.MFQ_ENABLE_SPORTSLEADER_ESPN }}
+          MFQ_ESPN_RIGHTS_CLEARED: ${{ vars.MFQ_ESPN_RIGHTS_CLEARED }}
         run: |
           python - <<'PY'
           import json
@@ -44,16 +46,23 @@ jobs:
           from pathlib import Path
           from sports_leader_mcp import get_eight_direction_slates, list_tools
 
-          tool_names = {item.get("name") for item in list_tools()}
-          required_tools = {
-              "list_sports_and_leagues", "get_slate", "get_game_preview",
-              "get_team_game_stats", "get_team", "get_teams",
-              "get_game_summary", "get_athlete_gamelog",
-          }
-          missing_tools = sorted(required_tools - tool_names)
-          print("Sports provider tools discovered:", len(tool_names))
-          if missing_tools:
-              raise SystemExit(f"Missing required sports provider tools: {missing_tools}")
+          provider_enabled = (
+              os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
+              and os.environ.get("MFQ_ESPN_RIGHTS_CLEARED", "").strip().lower() == "true"
+          )
+          if provider_enabled:
+              tool_names = {item.get("name") for item in list_tools()}
+              required_tools = {
+                  "list_sports_and_leagues", "get_slate", "get_game_preview",
+                  "get_team_game_stats", "get_team", "get_teams",
+                  "get_game_summary", "get_athlete_gamelog",
+              }
+              missing_tools = sorted(required_tools - tool_names)
+              print("Sports provider tools discovered:", len(tool_names))
+              if missing_tools:
+                  raise SystemExit(f"Missing required sports provider tools: {missing_tools}")
+          else:
+              print("Sports provider discovery skipped: source rights clearance is not enabled.")
 
           scan_date = os.environ.get("MFQ_SCAN_DATE", "").strip()
           if not scan_date:
