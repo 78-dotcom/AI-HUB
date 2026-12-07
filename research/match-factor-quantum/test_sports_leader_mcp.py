@@ -34,7 +34,8 @@ class FakeResponse:
 class SportsLeaderMCPTests(unittest.TestCase):
     def setUp(self):
         self.env = patch.dict(os.environ, {
-            "SPORTS_LEADER_MCP_URL": "https://match-factor-sports-data.onrender.com/mcp"
+            "SPORTS_LEADER_MCP_URL": "https://match-factor-sports-data.onrender.com/mcp",
+            "MFQ_ENABLE_SPORTSLEADER_ESPN": "true"
         })
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -50,6 +51,21 @@ class SportsLeaderMCPTests(unittest.TestCase):
         )
         self.fivb.start()
         self.addCleanup(self.fivb.stop)
+
+    def test_espn_origin_live_collection_is_blocked_by_default(self):
+        with patch.dict(os.environ, {"MFQ_ENABLE_SPORTSLEADER_ESPN": ""}), patch.object(
+            client, "list_sports_and_leagues"
+        ) as catalog:
+            result = client.get_eight_direction_slates("20261207")
+
+        catalog.assert_not_called()
+        directions = result["sports_directions"]
+        self.assertEqual(len(directions), 8)
+        self.assertTrue(all(
+            section["status"] == "blocked_pending_rights_review"
+            for section in directions.values()
+        ))
+        self.assertFalse(result["prediction_eligible"])
 
     def test_decodes_json_rpc_response(self):
         payload = {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "get_slate"}]}}
