@@ -108,6 +108,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
                 "score": "3-1" if i % 2 == 0 else "1-2",
                 "independent_owner_count": 2,
                 "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
+                "lineup_context": {"home_away": "home", "lineups_verified": False},
                 "latest_collected_at_utc": (datetime(2026, 11, 1, tzinfo=timezone.utc) + timedelta(days=i)).isoformat(),
                 "canonical_event_key": f"event-{i}",
                 "canonical_entity_key": "bayern",
@@ -119,6 +120,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["sample_size"], 20)
         self.assertEqual(result["last_games"][0]["date"], "2026-10-04")
         self.assertEqual(result["last_games"][-1]["date"], "2026-10-23")
+        self.assertEqual(result["last_games"][0]["home_away"], "home")
         self.assertEqual(result["verification_rule"], "one primary plus one independent control source")
         self.assertFalse(result["current_form_complete"])
         self.assertIn("2026/2027", result["data_warning"])
