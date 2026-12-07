@@ -165,7 +165,9 @@ class SportsLeaderMCPTests(unittest.TestCase):
             client, "get_game_preview", return_value={"probables": {"status": "probable"}}
         ), patch.object(
             client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
-        ):
+        ), patch.object(
+            client, "get_team_roster", return_value={"athletes": [{"name": "Sample Goalie"}]}
+        ), patch.object(client.time, "sleep"):
             result = client.get_eight_direction_slates("20261207")
 
         nhl = result["sports_directions"]["NHL"]["leagues"][0]["data"]["games"][0]
@@ -174,6 +176,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(len(nhl["away"]["mfq_last10_team_games"]["games"]), 10)
         self.assertEqual(result["enrichment"]["previews_ok"], 1)
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
+        self.assertEqual(result["enrichment"]["rosters_ok"], 2)
 
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
