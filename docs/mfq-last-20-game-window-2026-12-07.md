@@ -12,7 +12,7 @@ The cutoff is the scheduled event date. Rows on or after the cutoff date, rows n
 
 | MFQ direction | Available evidence | Verified 20-game status |
 |---|---|---|
-| NHL | 11,236 raw rows; 64 teams have 20+ raw scored events. Sportsleader/ESPN, NHL.com Stats and MoneyPuck are disabled pending rights. | No verified 20 |
+| NHL | 11,236 raw rows; 64 teams have 20+ raw scored events. Sportsleader/ESPN, NHL.com Stats, NHL EDGE and MoneyPuck are disabled pending rights. | No verified 20 |
 | NBA | 9,679 raw rows; 30 teams have 20+ raw scored events. Sportsleader/ESPN and NBA.com feeds are blocked pending rights. | No verified 20 |
 | KHL | 835 raw rows; 22 teams have 20+ raw scored events. KHL.ru and KHL Webcaster are disabled; they are one upstream owner. | No verified 20 |
 | Association football | 7,248 raw rows; 110 teams have 20+ raw scored events. OpenFootball + OpenLigaDB produce 588 verified team-perspective score rows for 18 Bundesliga teams × 34 matches in 2025/2026. | Historical 20+ exists for 18 teams, but no verified 2026/2027 current-form window |
