@@ -76,14 +76,32 @@ only after source permissions are resolved.
 
 ## What is actually verified now
 
-The latest checked PR-branch GitHub Actions runs passed the research-adapter,
-eight-direction rights-gate, and quantum-simulator workflows. The adapter suite
-now tests strict 1+1 provenance, verified football score-history access,
-freshness selection, and restricted-source call gates. Neither the D-Wave nor
-IBM QAOA adapter has been run on hardware; both require separately configured
-provider accounts, credentials, available hardware and budget approval.
+Audit snapshot: 2026-12-07 08:20 UTC, PR #76 head
+`92c6a00a422029e998c3fa95a0e3924a31599d76`.
 
-The only sizeable verified historical score set is 588 team-perspective rows
-from Bundesliga 2025/2026 (18 teams × 34 matches). It is not current 2026/2027
-form. No rights-cleared complete eight-direction dataset, live Pinnacle feed,
-or profitable walk-forward result is currently available in this branch.
+- GitHub Actions `MFQ Archive Edge Function Check`: passed (run 47780874640).
+- `MFQ quantum simulator tests`: cancelled (run 47780874519).
+- The read-only research-adapter workflow has no run recorded for this head.
+  Its workflow file exists only on this feature branch, not on default `main`;
+  therefore the newly added upstream-owner-alias regression test and adapter
+  suite are not CI-verified on the audited head. Earlier successful runs are
+  historical evidence only and must not be presented as current-head CI.
+- The Production `mfq.verified_score_history` view contains 588 team-perspective
+  rows across 294 unique events and 18 Bundesliga teams, 29–34 matches per team,
+  from 2025-08-22 through 2026-05-16. The independent source pair is OpenFootball
+  + OpenLigaDB. This is a 2025/2026 historical baseline, not current 2026/2027
+  form; the previous “18 teams × 34 matches” description was arithmetically
+  incorrect.
+- Production `public.mfq_read_research_bundle` does not yet return
+  `verified_score_history`. PR #76 migrations 20261207073000,
+  20261207082000 and 20261207083000 are still pending in Production, and the
+  deployed Render service does not expose `/api/research/last20`.
+- The new alias-safe 1+1 Python gate and regression test are committed on the
+  Draft PR branch, but not yet CI-tested or deployed. The 1+1 entity-history
+  view is also not a substitute for rights-cleared current-season data.
+
+No rights-cleared complete eight-direction dataset, live Pinnacle feed, or
+valid walk-forward betting result is currently available. Neither the D-Wave
+nor IBM QAOA adapter has been run on hardware; both require separately
+configured provider accounts, credentials, available hardware and budget
+approval.
