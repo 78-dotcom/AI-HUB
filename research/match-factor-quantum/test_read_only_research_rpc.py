@@ -26,6 +26,8 @@ def verified_row(**changes):
         "control_source_id": "source-control",
         "primary_upstream_owner_id": "owner-primary",
         "control_upstream_owner_id": "owner-control",
+        "primary_dependency_key": "primary-feed-origin",
+        "control_dependency_key": "independent-feed-origin",
         "primary_rights_approved": True,
         "control_rights_approved": True,
         "qc_audit_id": "audit-1",
