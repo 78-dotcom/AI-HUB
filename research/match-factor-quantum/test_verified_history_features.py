@@ -52,9 +52,13 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(len(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z")), 1)
         conflict = self.row(0, "control", score="4-2")
         self.assertEqual(verified_history_rows([rows[0], conflict], "NHL", "2026-12-01T00:00:00Z"), [])
-        # A third upstream source is not part of the 1+1 contract.
+        # A third unassigned candidate is ignored; the designated 1+1 pair remains sufficient.
         third = self.row(0, "third")
-        self.assertEqual(verified_history_rows([*rows, third], "NHL", "2026-12-01T00:00:00Z"), [])
+        verified = verified_history_rows([*rows, third], "NHL", "2026-12-01T00:00:00Z")
+        self.assertEqual(len(verified), 1)
+        self.assertEqual(verified[0]["independent_owner_count"], 2)
+        self.assertEqual(verified[0]["corroborating_source_ids"], ["source-control", "source-primary"])
+        self.assertEqual(verified[0]["corroborating_upstream_owner_ids"], ["upstream-control", "upstream-primary"])
 
     def test_cross_checked_label_alone_never_replaces_second_source_record(self):
         single = self.row(0, "primary", quality_status="cross_checked")
