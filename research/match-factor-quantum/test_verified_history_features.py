@@ -224,6 +224,12 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("sourceEvidence(payload.data_sources, settled)", edge_sql)
         self.assertNotIn("minSources === 3", edge_sql)
         self.assertNotIn("at least three", edge_sql)
+        field_gate_sql = (root / "supabase/migrations/20261207133000_mfq_tighten_exact_pair_field_agreement.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("count(h.venue_or_surface) in (0,2)", field_gate_sql)
+        self.assertIn("count(h.stats) in (0,2)", field_gate_sql)
+        self.assertIn("count(h.lineup_context) in (0,2)", field_gate_sql)
+        self.assertIn("count(h.venue_or_surface) = 2", field_gate_sql)
+        self.assertIn("split_part(h.score", field_gate_sql)
 
     def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
         root = Path(__file__).resolve().parents[2]
