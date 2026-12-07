@@ -131,6 +131,10 @@ class SportsLeaderMCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.get_slate("basketball", "nba", "2026-12-07")
 
+    def test_event_count_reads_provider_game_count(self):
+        self.assertEqual(client._event_count({"gameCount": 0}), 0)
+        self.assertEqual(client._event_count({"gameCount": 4}), 4)
+
     def test_eight_direction_plan_covers_all_directions_and_flags_provider_gaps(self):
         catalog = {
             "leagues": [
