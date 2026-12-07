@@ -34,7 +34,21 @@ join mfq.research_sources s
  and s.upstream_owner_id is not null
 join mfq.source_owner_registry own
   on own.upstream_owner_id = s.upstream_owner_id
-where nullif(btrim(h.canonical_event_key), '') is not null
+where nullif(btrim(own.owner_key), '') is not null
+  and nullif(btrim(own.verification_basis), '') is not null
+  and nullif(btrim(s.base_url), '') is not null
+  and h.source_url ~ '^https://[^/:?#]+'
+  and (
+    lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) =
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    or lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) like '%.' ||
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    or (
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', '')) = 'github.com'
+      and lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) = 'raw.githubusercontent.com'
+    )
+  )
+  and nullif(btrim(h.canonical_event_key), '') is not null
   and nullif(btrim(h.canonical_entity_key), '') is not null
   and h.match_date is not null
   and nullif(btrim(h.entity_name), '') is not null
