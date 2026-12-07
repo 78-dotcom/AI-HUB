@@ -62,6 +62,7 @@ def _canonical_inference_payload(row: dict[str, Any]) -> bytes:
     provenance = row.get("probability_provenance") or {}
     payload = {
         "schema_version": "mfq-inference-v1",
+        "candidate_id": row.get("id"),
         "inference_record_id": row.get("inference_record_id"),
         "sport": row.get("sport"),
         "event_id": row.get("event_id"),
@@ -72,6 +73,11 @@ def _canonical_inference_payload(row: dict[str, Any]) -> bytes:
         "odds": float(row.get("odds")),
         "classical_probability": float(row.get("classical_probability")),
         "probability_uncertainty": float(row.get("probability_uncertainty") or 0.0),
+        "variance": float(row.get("variance")),
+        "correlations": row.get("correlations") or {},
+        "factors": row.get("factors") or {},
+        "upset_scenario": row.get("upset_scenario") or {},
+        "evidence_refs": row.get("evidence_refs") or {},
         "probability_provenance": {
             field: _inference_payload_value(provenance.get(field))
             for field in _CALIBRATION_MATCH_FIELDS
