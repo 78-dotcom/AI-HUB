@@ -29,7 +29,6 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "independent_owner_count": 3,
             "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb", "owner-third"],
             "entity_type": "team",
-            "canonical_entity_key": "bayern",
             "corroborating_sources": ["OpenFootball", "OpenLigaDB", "Independent Control"],
             "latest_collected_at_utc": "2026-11-21T00:00:00Z",
             "canonical_event_key": "event-1",
