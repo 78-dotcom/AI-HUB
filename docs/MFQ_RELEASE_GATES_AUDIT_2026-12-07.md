@@ -228,3 +228,18 @@ The proposed football bridge now creates `mfq.research_score_history_1plus1`, no
 - No production migration, merge or deployment was performed during this work.
 
 Production stays frozen. A green isolated CI run proves only the tested branch/fixture, not that the live database is migration-reproducible or prediction-ready.
+
+
+### Source enablement and rights coverage (live, read-only)
+
+- `mfq.research_sources`: 108 registered candidates, only **4 enabled**, **7 rights-cleared**, **40 owner-mapped**.
+- `mfq.research_observations`: 7,223 raw observations.
+- `mfq.entity_match_history`: 32,778 raw entity-history rows.
+- The four enabled sources are three football feeds and one MLB archive:
+  - OpenFootball main football results — enabled/rights-cleared.
+  - OpenLigaDB football results — enabled/rights-cleared, distinct owner from OpenFootball.
+  - OpenFootball England 2025/26 — enabled/rights-cleared, but the same upstream owner as the main OpenFootball feed; it is not an independent Control.
+  - Retrosheet MLB historical archive — enabled/rights-cleared, but no second approved MLB owner is currently enabled.
+- AcesAPI is rights-cleared but disabled and has no mapped upstream owner. CollegeFootballData and the volleyball dataset are rights-cleared but disabled. No enabled NHL, NBA or KHL source appeared in the live enabled-source inventory.
+
+Therefore the only currently enabled distinct-owner source pair found is the designated football OpenFootball + OpenLigaDB pair. The extra OpenFootball England feed must never be counted as a second owner. MLB remains blocked for lack of a second independent Control; tennis, NFL/NCAA, volleyball, NHL, NBA and KHL remain blocked pending source-owner, role and rights review. Do not enable sources merely to increase coverage.
