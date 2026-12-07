@@ -226,6 +226,10 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("p_min_distinct_owners <> 2", migration_sql)
         self.assertIn("jsonb_array_length(p_sources) <> 2", migration_sql)
         self.assertIn("verified_entity_match_history_1plus1", migration_sql)
+        source_id_migration = (root / "supabase/migrations/20261207114043_mfq_expose_verified_source_ids.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("array_agg(distinct h.source_id::text", source_id_migration)
+        self.assertIn("corroborating_source_ids", source_id_migration)
+        self.assertIn("corroborating_source_ids", (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8"))
         self.assertIn("drop view if exists mfq.verified_entity_match_history_3source", migration_sql)
         self.assertIn("keep prediction archival disabled until calibration is independently audited and approved", migration_sql)
 
