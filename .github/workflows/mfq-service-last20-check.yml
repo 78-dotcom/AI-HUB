@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/mfq-service-last20-rights-2026-12-07
+      - fix/mfq-nhl-legacy-route-rights-gate-2026-12-07
       - mfq-quantum-lab-service
     paths:
       - "mfq_quantum_lab.py"
@@ -28,12 +29,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install minimal FastAPI service-test dependency
+        run: python -m pip install fastapi
       - name: Test read-only Supabase research adapter
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_read_only_research_adapter
       - name: Test eight-direction sports data client
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_sports_leader_mcp
+      - name: Test fail-closed official NHL and NBA routes
+        working-directory: research/match-factor-quantum
+        run: PYTHONPATH=../.. python -m unittest -v test_service_routes
       - name: Test feature engineering
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_features

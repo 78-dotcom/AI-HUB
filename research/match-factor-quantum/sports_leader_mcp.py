@@ -30,6 +30,22 @@ def sportsleader_rights_authorized() -> bool:
     )
 
 
+def nhl_official_rights_authorized() -> bool:
+    """NHL.com requests require separate enablement and documented written rights."""
+    return (
+        os.environ.get("MFQ_ENABLE_NHL_COM_API", "").strip().lower() == "true"
+        and os.environ.get("MFQ_NHL_RIGHTS_CLEARED", "").strip().lower() == "true"
+    )
+
+
+def nba_official_rights_authorized() -> bool:
+    """NBA.com requests require separate enablement and documented written rights."""
+    return (
+        os.environ.get("MFQ_ENABLE_NBA_COM_API", "").strip().lower() == "true"
+        and os.environ.get("MFQ_NBA_RIGHTS_CLEARED", "").strip().lower() == "true"
+    )
+
+
 def _endpoint() -> str:
     value = os.environ.get("SPORTS_LEADER_MCP_URL", DEFAULT_MCP_URL).strip()
     if not value.startswith("https://") or not value.endswith("/mcp"):
