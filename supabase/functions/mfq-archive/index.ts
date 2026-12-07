@@ -49,7 +49,10 @@ function timestamp(value: unknown, name: string): number {
 }
 
 function sourceEvidence(value: unknown, cutoffMs: number) {
-  if (!Array.isArray(value) || value.length !== 2) {\n    throw new Error("every fact requires exactly one primary and one independent control source");\n  }\n  const evidence = value.map((raw, index) => {
+  if (!Array.isArray(value) || value.length !== 2) {
+    throw new Error("every fact requires exactly one primary and one independent control source");
+  }
+  const evidence = value.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
     const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36);
     if (!UUID_RE.test(sourceId)) throw new Error(`data_sources[${index}].source_id must be a UUID`);
@@ -180,8 +183,8 @@ async function archiveOdds(payload: Record<string, unknown>) {
   const captured = timestamp(payload.captured_at_utc, "captured_at_utc");
   if (captured > Date.now() + 30_000) throw new Error("captured_at_utc cannot be in the future");
   const sources = sourceEvidence(payload.data_sources, captured);
-  if (sources[0].source_id !== sourceId || sources[0].url !== parsedSourceUrl.toString()) {
-    throw new Error("odds source must match the single quote-source evidence record");
+  if (!sources.some((source) => source.source_id === sourceId && source.url === parsedSourceUrl.toString())) {
+    throw new Error("the bookmaker quote must be one member of the exact 1+1 evidence pair");
   }
   if (!isRecord(payload.odds)) throw new Error("odds must be a complete outcome object");
   for (const raw of Object.values(payload.odds)) {
