@@ -218,7 +218,7 @@ The live Supabase views/RPC still do not emit the required Primary/Control + dep
 
 ### PR #88 — score-only research bridge separated from model-verified history
 
-The proposed football bridge now creates `mfq.research_score_history_1plus1`, not `mfq.verified_score_history`. It therefore cannot promote score-only rows without QC into the model-verified history path. The isolated PostgreSQL 16 fixture includes a sentinel verified-history object and asserts it remains empty; negative cases reject duplicate Primary observations, an unregistered purported Control and a missing Control. SQL migration test and quantum simulator CI pass at head `5f3d8994c49b3079d0c83b05b2e43ed271017a6c`.
+The proposed football bridge now creates `mfq.research_score_history_1plus1`, not `mfq.verified_score_history`. It therefore cannot promote score-only rows without QC into the model-verified history path. The isolated PostgreSQL 16 fixture includes a sentinel verified-history object and asserts it remains empty; negative cases reject duplicate Primary observations, an unregistered purported Control and a missing Control. SQL migration test and quantum simulator CI pass at head `4a9d166e08c6cd79e25294432de58af7626c8c17`.
 
 ### Remaining blockers
 
@@ -393,3 +393,6 @@ The live Render service does not currently have `MFQ_CALIBRATION_DEPLOYMENT_ENAB
 
 
 PR #87 latest verified head `187d137ba19b1e369140f6210f237b34d3c0e46d` now passes both the service/last-20 workflow and the full quantum/API test suite. This includes the new signed-inference tamper tests and API-level signed-candidate test. The branch remains Draft and has not been merged or deployed.
+
+
+PR #88 has been synchronized against the latest PR #87 base `187d137ba19b1e369140f6210f237b34d3c0e46d`. Latest head `4a9d166e08c6cd79e25294432de58af7626c8c17` passes SQL/Python role-registry sync, isolated PostgreSQL 16 migration fixture and full quantum/API CI. It remains Draft; production schema and Render were not changed.
