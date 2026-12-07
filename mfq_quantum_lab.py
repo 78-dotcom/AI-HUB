@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Header
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
@@ -55,7 +55,7 @@ from verified_history_features import (  # noqa: E402
 from sports_leader_mcp import (  # noqa: E402
     SportsLeaderMCPError, get_eight_direction_slates, get_game_odds, get_game_summary, get_slate,
     list_sports_and_leagues, list_tools as list_sports_data_tools,
-    sportsleader_rights_authorized,
+    sportsleader_rights_authorized, nhl_official_rights_authorized,
 )
 
 QUANTUM_SLOT = BoundedSemaphore(1)  # serialize CPU/memory-heavy quantum jobs
@@ -67,6 +67,14 @@ def _require_sports_provider_rights() -> None:
             status_code=403,
             detail="Sportsleader/ESPN provider access is blocked pending written rights clearance.",
         )
+
+def _require_nhl_rights() -> None:
+    if not nhl_official_rights_authorized():
+        raise HTTPException(
+            status_code=403,
+            detail="NHL.com API access is disabled pending separate enablement and written rights clearance.",
+        )
+
 
 app = FastAPI(
     title="MFQ Quantum Lab",
@@ -187,6 +195,7 @@ def scan_data_sources() -> dict[str, Any]:
 @app.get("/api/read/nhl/schedule/{day}")
 def read_nhl_schedule(day: str) -> dict[str, Any]:
     """Fetch one NHL schedule date transiently; no raw payload is persisted."""
+    _require_nhl_rights()
     try:
         return {"source": "NHL public web API", "mode": "read-only-transient", "data": schedule(day)}
     except ValueError as exc:
@@ -198,6 +207,7 @@ def read_nhl_schedule(day: str) -> dict[str, Any]:
 @app.get("/api/read/nhl/scores/{day}")
 def read_nhl_scores(day: str) -> dict[str, Any]:
     """Fetch one NHL scores date transiently; no raw payload is persisted."""
+    _require_nhl_rights()
     try:
         return {"source": "NHL public web API", "mode": "read-only-transient", "data": scores(day)}
     except ValueError as exc:
@@ -209,6 +219,7 @@ def read_nhl_scores(day: str) -> dict[str, Any]:
 @app.get("/api/read/nhl/game/{game_id}/{kind}")
 def read_nhl_game(game_id: int, kind: str) -> dict[str, Any]:
     """Fetch a single NHL boxscore, play-by-play or landing page in memory."""
+    _require_nhl_rights()
     try:
         return {
             "source": "NHL public web API",
@@ -892,6 +903,12 @@ def evaluate(request: EvaluationRequest) -> dict[str, Any]:
         ),
     }
     return response
+
+
+@app.head("/")
+def dashboard_head() -> Response:
+    """Return a successful empty response for platform HEAD health probes."""
+    return Response(status_code=200)
 
 
 @app.get("/", response_class=HTMLResponse)
