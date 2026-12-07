@@ -1,3 +1,5 @@
+> **Current status update — 2026-12-07.** This is a historical source-discovery note. Its earlier statement that no football pair was qualified is superseded: OpenFootball + OpenLigaDB now pass the exact 1+1 event-level statistics gate. The pair still does not produce verified team-perspective history because OpenLigaDB entity-history rows have not been ingested. No other direction currently has a verified event pair, and no enabled rights-cleared odds-source pair exists. The active policy is exactly one primary plus one independent control per fact across all eight directions.
+
 # Match-Factor — independent Control follow-up: hockey lineage and football archives (2026-12-07)
 
 ## Decision summary
