@@ -85,7 +85,7 @@ The raw history table contains **32,778 rows**. A diagnostic count of entities w
 | KHL | 22 teams | 0 |
 | Football | 110 teams | 18 Bundesliga teams in 2025/2026 only; not current-season form |
 | Tennis | 0 players | 0 |
-| American football | 32 NFL teams; 26 NCAA teams | 0 current 20-game windows; only 2 exact NFL event groups |
+| American football | 32 NFL teams; 26 NCAA teams | 0 current 20-game windows and 0 eligible NFL 1+1 event groups after restricted sources were disabled |
 | Volleyball | 0 teams | 0 |
 | MLB | 30 teams | 0; canonical event keys are missing |
 
