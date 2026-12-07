@@ -78,6 +78,12 @@ class ClassicalScoringTests(unittest.TestCase):
             data["sport"] = sport
             self.assertEqual(ClassicalCandidate(**data).sport, sport)
 
+    def test_evidence_captured_after_candidate_snapshot_is_rejected(self):
+        data = self.make_candidate().model_dump()
+        data["evidence_refs"]["statistics_form"][0]["captured_at_utc"] = "2026-12-02T18:00:00Z"
+        with self.assertRaises(ValueError):
+            ClassicalCandidate(**data)
+
     def test_post_start_snapshot_is_rejected(self):
         data = self.make_candidate().model_dump()
         data["captured_at_utc"] = "2026-12-03T19:00:00Z"
