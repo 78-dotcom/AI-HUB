@@ -91,7 +91,11 @@ Audit snapshot: 2026-12-07 08:20 UTC, PR #76 head
   teams (29–34 matches per team), dated 2025-08-22 through 2026-05-16. The pair
   is OpenFootball + OpenLigaDB. Every row has only two upstream owners; zero
   rows meet the current three-independent-source rule and none are eligible
-  for verified training/backtests.
+  for verified training/backtests. A direct comparison also found 236 of 588
+  rows (118 events) with result/score reversed relative to the raw team-oriented
+  history. Do not use the Production view. Pending migration 082500 removes
+  home/away inference from canonical-key order and checks team-perspective
+  score agreement; it will still return zero rows until a third source exists.
 - Production `public.mfq_read_research_bundle` does not yet return
   `verified_score_history`. PR #76 migrations 20261207082300,
   20261207082400 and 20261207082500 are pending; the deployed Render service
