@@ -131,6 +131,29 @@ class SportsLeaderMCPTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.get_slate("basketball", "nba", "2026-12-07")
 
+    def test_eight_direction_slate_enriches_nhl_preview_and_last_ten(self):
+        game = {
+            "eventId": "nhl-event-1",
+            "home": {"abbrev": "NYI"},
+            "away": {"abbrev": "COL"},
+        }
+        catalog = {"leagues": [{"sport": "hockey", "league": "nhl"}]}
+        with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
+            client, "get_slate", return_value={"gameCount": 1, "games": [game]}
+        ), patch.object(
+            client, "get_game_preview", return_value={"probables": {"status": "probable"}}
+        ), patch.object(
+            client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
+        ):
+            result = client.get_eight_direction_slates("20261207")
+
+        nhl = result["sports_directions"]["NHL"]["leagues"][0]["data"]["games"][0]
+        self.assertIn("mfq_provider_preview", nhl)
+        self.assertEqual(len(nhl["home"]["mfq_last10_team_games"]["games"]), 10)
+        self.assertEqual(len(nhl["away"]["mfq_last10_team_games"]["games"]), 10)
+        self.assertEqual(result["enrichment"]["previews_ok"], 1)
+        self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
+
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
         self.assertEqual(client._event_count({"gameCount": 4}), 4)
