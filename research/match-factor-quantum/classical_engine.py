@@ -28,7 +28,14 @@ SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLE
 class EvidenceSourceRef(BaseModel):
     source_id: UUID
     upstream_owner_id: UUID
+    captured_at_utc: datetime
     url: str = Field(min_length=12, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_capture_time(self):
+        if self.captured_at_utc.tzinfo is None:
+            raise ValueError("evidence capture timestamp must include timezone")
+        return self
 
     @field_validator("url")
     @classmethod
@@ -72,6 +79,10 @@ class ClassicalCandidate(BaseModel):
             raise ValueError("event_start_utc and captured_at_utc must include timezone")
         if self.captured_at_utc >= self.event_start_utc:
             raise ValueError("snapshot must be captured strictly before event start")
+        for references in self.evidence_refs.values():
+            for reference in references:
+                if reference.captured_at_utc > self.captured_at_utc:
+                    raise ValueError("evidence source capture cannot postdate the candidate snapshot")
         return self
 
 
@@ -88,7 +99,10 @@ def _valid_evidence_pair(value: Any) -> bool:
             parsed = urlsplit(url)
         except ValueError:
             return False
-        if not source_id or not owner_id or parsed.scheme != "https" or not parsed.hostname:
+        captured_at = getattr(reference, "captured_at_utc", None)
+        if not source_id or not owner_id or captured_at is None or captured_at.tzinfo is None:
+            return False
+        if parsed.scheme != "https" or not parsed.hostname:
             return False
         if parsed.username or parsed.password:
             return False
