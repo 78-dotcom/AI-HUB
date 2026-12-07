@@ -1,9 +1,7 @@
-"""Last-20 features built only from three-source, rights-cleared history rows.
+"""Last-20 features built only from explicit primary/control QC-verified history.
 
-A history group is admitted only when at least three distinct, enabled and rights-cleared upstream
-owners have verified provenance and agree on its canonical event/entity, date,
-competition, participants, result and score. Unverified rows are ignored,
-never imputed.
+Raw rows and legacy two-owner views without role assignments and current QC
+metadata are never promoted into verified history. Missing games are not imputed.
 """
 from __future__ import annotations
 
@@ -15,10 +13,6 @@ from typing import Any
 
 from provenance_contract import ProvenanceContractError, validate_primary_control_qc
 
-AGREEMENT_FIELDS = (
-    "sport", "competition", "match_date", "entity_type", "entity_name",
-    "opponent_name", "result", "score", "venue_or_surface",
-)
 SPORT_ALIASES = {
     "FOOTBALL": {"FOOTBALL", "MAJOR_FOOTBALL", "SOCCER"},
     "AMERICAN_FOOTBALL": {"AMERICAN_FOOTBALL", "AMERICAN_FOOTBALL_NFL_NCAA", "NFL", "NCAA_FOOTBALL"},
@@ -39,25 +33,6 @@ def _utc(value: Any) -> datetime:
     if parsed.tzinfo is None:
         raise ValueError("collected_at_utc must include timezone")
     return parsed.astimezone(timezone.utc)
-
-
-def _field_signature(row: dict[str, Any]) -> tuple[str, ...]:
-    return tuple(_normalize_sport_label(row.get(field)) if field == "sport" else str(row.get(field) or "").strip() for field in AGREEMENT_FIELDS)
-
-
-def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
-    source_url = str(row.get("source_url") or "").strip()
-    base_url = str(row.get("base_url") or "").strip()
-    try:
-        source = urlparse(source_url)
-        base = urlparse(base_url)
-    except ValueError:
-        return False
-    if source.scheme != "https" or not source.hostname or base.scheme not in {"https", "http"} or not base.hostname:
-        return False
-    source_host = source.hostname.lower().removeprefix("www.")
-    base_host = base.hostname.lower().removeprefix("www.")
-    return source_host == base_host or source_host.endswith("." + base_host) or (base_host == "github.com" and source_host == "raw.githubusercontent.com")
 
 
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
@@ -245,10 +220,10 @@ def build_last20_verified_score_features(
             "score": row["score"],
             "competition": row["competition"],
             "season": row["season"],
-            "primary_source_id": provenance["corroborating_source_ids"][1],
-            "control_source_id": provenance["corroborating_source_ids"][0],
-            "primary_upstream_owner_id": provenance["corroborating_upstream_owner_ids"][1],
-            "control_upstream_owner_id": provenance["corroborating_upstream_owner_ids"][0],
+            "primary_source_id": provenance["primary_source_id"],
+            "control_source_id": provenance["control_source_id"],
+            "primary_upstream_owner_id": provenance["primary_upstream_owner_id"],
+            "control_upstream_owner_id": provenance["control_upstream_owner_id"],
             "qc_audit_id": provenance["qc_audit_id"],
             "qc_policy_version": provenance["qc_policy_version"],
             "qc_sample_size": row["qc_sample_size"],
