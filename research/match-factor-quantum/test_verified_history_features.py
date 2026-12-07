@@ -200,7 +200,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("own.owner_key", rpc_sql)
         self.assertIn("verified_score_history", rpc_sql)
         self.assertIn("verified_entity_match_history_3source", rpc_sql)
-        self.assertIn("SET statement_timeout TO '10s'", rpc_sql)
+        self.assertIn("set statement_timeout to '10s'", rpc_sql)
         self.assertIn("no_rights_cleared_owner_mapped_source_for_sport", rpc_sql)
         self.assertIn("IF 'FOOTBALL' = ANY(v_sport_labels)", rpc_sql)
 
