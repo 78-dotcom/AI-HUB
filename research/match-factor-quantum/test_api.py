@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import mfq_quantum_lab
+import hybrid_engine
 
 
 class BusySlot:
@@ -291,26 +292,43 @@ class QuantumLabAPITests(unittest.TestCase):
                 "odds_movement": "snapshot",
             },
         }
-        response = self.client.post("/api/hybrid/analyze", json={
-            "candidates": [candidate], "max_picks": 1,
-            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
-            "qaoa_shots": 128, "seed": 17,
-        })
-        self.assertEqual(response.status_code, 200, response.text)
-        payload = response.json()
-        self.assertEqual(payload["status"], "ANALYZED")
-        self.assertEqual(len(payload["portfolio"]), 1)
-        self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
-        self.assertFalse(payload["hardware_qpu"])
+        secret = "test-only-inference-signing-secret-32-bytes-minimum"
+        candidate_model = hybrid_engine.HybridCandidate(**candidate)
+        candidate_model.inference_record_id = "api-inference-record-1"
+        candidate_model.inference_signature = hybrid_engine._sign_inference_record(
+            candidate_model.model_dump(), secret
+        )
+        candidate = candidate_model.model_dump(mode="json")
+        provenance = candidate_model.probability_provenance.model_dump()
+        approval_key = (
+            candidate_model.sport,
+            candidate_model.market,
+            candidate_model.probability_provenance.model_version,
+        )
+        with patch.object(hybrid_engine, "CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
+            hybrid_engine.APPROVED_CALIBRATIONS, {approval_key: provenance}, clear=True
+        ), patch.object(hybrid_engine, "INFERENCE_SIGNING_SECRET", secret):
+            response = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
+            self.assertEqual(response.status_code, 200, response.text)
+            payload = response.json()
+            self.assertEqual(payload["status"], "ANALYZED")
+            self.assertEqual(len(payload["portfolio"]), 1)
+            self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
+            self.assertEqual(payload["portfolio"][0]["inference_record_id"], "api-inference-record-1")
+            self.assertFalse(payload["hardware_qpu"])
 
-        candidate["evidence_refs"].pop("lineups_injuries")
-        incomplete = self.client.post("/api/hybrid/analyze", json={
-            "candidates": [candidate], "max_picks": 1,
-            "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
-            "qaoa_shots": 128, "seed": 17,
-        })
-        self.assertEqual(incomplete.status_code, 200, incomplete.text)
-        self.assertEqual(incomplete.json()["status"], "NO_BET")
+            candidate["evidence_refs"].pop("lineups_injuries")
+            incomplete = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
+            self.assertEqual(incomplete.status_code, 200, incomplete.text)
+            self.assertEqual(incomplete.json()["status"], "NO_BET")
 
     def test_classical_probability_endpoint_supports_all_five_sports(self):
         base = {
