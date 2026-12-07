@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,6 +26,8 @@ def fetch_fivb_matches(date: str) -> dict[str, Any]:
     """
     if len(date) != 8 or not date.isdigit():
         raise ValueError("FIVB VIS date must be YYYYMMDD")
+    if os.environ.get("MFQ_FIVB_RIGHTS_CLEARED", "").strip().lower() != "true":
+        raise FIVBVisError("FIVB VIS ingestion is blocked pending written rights clearance.")
 
     iso_date = f"{date[:4]}-{date[4:6]}-{date[6:8]}"
     fields = (
