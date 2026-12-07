@@ -112,6 +112,10 @@ KHL Webcaster, KHL.ru, and related sources remain disabled until automated acces
 
 Non-commercial dataset licences are not suitable for a monetized Match-Factor workflow. The Jeff Sackmann Tennis Abstract datasets, where covered by CC BY-NC-SA, are excluded from commercial use. AcesAPI remains a disabled candidate pending credentials and source lineage.
 
+### SportAPI.ai
+
+The code-integrated read-only adapter is registered as `SportAPI.ai Read-only Sports API`, with no upstream owner mapping and `enabled=false`. Provider terms, commercial/automated-use permission, caching rights, and underlying source lineage have not been verified. The adapter now requires both `MFQ_ENABLE_SPORTAPI=true` and `MFQ_SPORTAPI_RIGHTS_CLEARED=true` before making any upstream request. It remains disabled.
+
 ### TheSportsDB
 
 The free API is for development/testing. Its terms require a Small Business subscription for commercial apps/services; the free tier is not used in production.
