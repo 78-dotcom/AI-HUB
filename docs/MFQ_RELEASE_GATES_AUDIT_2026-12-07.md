@@ -243,3 +243,15 @@ Production stays frozen. A green isolated CI run proves only the tested branch/f
 - AcesAPI is rights-cleared but disabled and has no mapped upstream owner. CollegeFootballData and the volleyball dataset are rights-cleared but disabled. No enabled NHL, NBA or KHL source appeared in the live enabled-source inventory.
 
 Therefore the only currently enabled distinct-owner source pair found is the designated football OpenFootball + OpenLigaDB pair. The extra OpenFootball England feed must never be counted as a second owner. MLB remains blocked for lack of a second independent Control; tennis, NFL/NCAA, volleyball, NHL, NBA and KHL remain blocked pending source-owner, role and rights review. Do not enable sources merely to increase coverage.
+
+
+### Recheck of the anonymous read path (read-only security inspection)
+
+The live database does grant `anon` USAGE on schema `mfq` and SELECT on four raw research tables (`entity_match_history`, `research_observations`, `research_sources`, `source_owner_registry`) plus three 1+1/verified views. This is not an unrestricted public read in the current schema:
+- All four raw tables have RLS enabled and their sole anon SELECT policy calls `mfq.mfq_archive_request_authorized()`.
+- The three anon-readable views have `security_invoker=true`, so underlying RLS remains in force.
+- `mfq.archive_ingest_keys` has no anon SELECT privilege.
+- `mfq.mfq_archive_request_authorized()` is SECURITY DEFINER with an empty search_path, compares the request header's SHA-256 digest against the stored hash, and a direct no-header probe returned `false`.
+- `authenticated` has neither schema USAGE nor SELECT/EXECUTE access to these research objects.
+
+This is an intentional server-held bearer-key access path, not a confirmed RLS bypass. Keep `MFQ_ARCHIVE_KEY` server-side only; never return it in API payloads, logs or client configuration. Continue to treat compromise of that key as broad access to raw research rows. No privilege changes were made.
