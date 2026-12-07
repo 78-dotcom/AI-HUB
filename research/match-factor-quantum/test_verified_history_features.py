@@ -144,6 +144,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
                 "independent_owner_count": 2,
                 "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
                 "corroborating_source_ids": ["source-openfootball", "source-openligadb"],
+                "corroborating_source_match_ids": ["OPENFOOTBALL|match-1", "OPENLIGADB|match-1"],
                 "corroborating_owner_keys": ["openfootball_project", "openligadb_project"],
                 "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
                 "lineup_context": {"home_away": "home", "lineups_verified": False},
