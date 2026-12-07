@@ -66,7 +66,7 @@ The earlier 1+1 proposal was rejected and is retained only as an audit note in `
 - Applied migration `20261207095534` registers SportAPI.ai as a disabled candidate with no owner mapping.
 - Production `mfq.verify_archive_sources` accepts one source only for odds and three for factual verification/settlement; two-owner requests are rejected.
 - `public.mfq_archive_rpc` uses three owners for validation and settlement, one for odds, and rejects prediction archival.
-- Supabase Edge Function `mfq-archive` is active at version 7.
+- Supabase Edge Function `mfq-archive` is active at version 10.
 - Protected research RPC reads the three-source view. The legacy two-owner entity-history view is not exposed to `anon`.
 - Four raw tables permit `anon` SELECT only through the RLS policy that calls `mfq_archive_request_authorized()`; an invalid key sees zero rows. No client write access is granted.
 - Supabase security advisor has no WARN/ERROR findings. The missing odds foreign-key index was added; remaining unused-index notices are informational.
