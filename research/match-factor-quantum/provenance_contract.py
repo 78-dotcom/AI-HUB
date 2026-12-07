@@ -97,6 +97,10 @@ def validate_primary_control_qc(
 
     return {
         "independent_owner_count": 2,
+        "primary_source_id": primary_source_id,
+        "control_source_id": control_source_id,
+        "primary_upstream_owner_id": primary_owner_id,
+        "control_upstream_owner_id": control_owner_id,
         "corroborating_source_ids": sorted((primary_source_id, control_source_id)),
         "corroborating_upstream_owner_ids": sorted((primary_owner_id, control_owner_id)),
         "qc_audit_id": audit_id,
