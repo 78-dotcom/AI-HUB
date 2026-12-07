@@ -60,7 +60,8 @@ WHERE source_name = 'OpenLigaDB Community Match Results';
 CREATE OR REPLACE FUNCTION mfq.verify_archive_sources(
     p_sources jsonb,
     p_cutoff_utc timestamptz,
-    p_min_distinct_owners integer DEFAULT 2
+    p_min_distinct_owners integer DEFAULT 2,
+    p_sport text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -75,6 +76,9 @@ DECLARE
 BEGIN
     IF p_min_distinct_owners NOT IN (1, 2) THEN
         RAISE EXCEPTION 'minimum distinct owner count must be 1 or 2' USING ERRCODE = '22023';
+    END IF;
+    IF upper(coalesce(p_sport, '')) NOT IN ('NHL','NBA','KHL','FOOTBALL','TENNIS','AMERICAN_FOOTBALL','VOLLEYBALL','MLB') THEN
+        RAISE EXCEPTION 'unsupported archive sport scope' USING ERRCODE = '22023';
     END IF;
     IF p_cutoff_utc IS NULL OR jsonb_typeof(p_sources) IS DISTINCT FROM 'array' THEN
         RAISE EXCEPTION 'source evidence list must be a JSON array with a cutoff' USING ERRCODE = '22023';
@@ -127,6 +131,15 @@ BEGIN
           AND s.rights_reviewed_at_utc IS NOT NULL
           AND nullif(btrim(s.rights_notes), '') IS NOT NULL
           AND nullif(btrim(s.base_url), '') IS NOT NULL
+          AND EXISTS (
+                SELECT 1
+                FROM unnest(s.sport_scope) AS scope(value)
+                WHERE upper(scope.value) = upper(p_sport)
+                   OR (upper(p_sport) = 'FOOTBALL' AND upper(scope.value) IN ('MAJOR_FOOTBALL','SOCCER'))
+                   OR (upper(p_sport) = 'AMERICAN_FOOTBALL' AND upper(scope.value) IN ('NFL','NCAA_FOOTBALL','NFL_NCAA','AMERICAN_FOOTBALL_NFL_NCAA'))
+                   OR (upper(p_sport) = 'TENNIS' AND upper(scope.value) IN ('ATP','WTA','ITF'))
+                   OR (upper(p_sport) = 'MLB' AND upper(scope.value) = 'BASEBALL')
+              )
           AND (
                 supplied.source_host =
                   lower(regexp_replace(
@@ -160,6 +173,7 @@ BEGIN
                     'captured_at_utc', captured_at,
                     'rights_verified', true,
                     'rights_notes', rights_notes,
+                    'sport_scope', (SELECT to_jsonb(s2.sport_scope) FROM mfq.research_sources s2 WHERE s2.source_id = source_id),
                     'url', source_url
                 ) ORDER BY owner_key, source_name
             ),
@@ -177,7 +191,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION mfq.verify_archive_sources(jsonb, timestamptz, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION mfq.verify_archive_sources(jsonb, timestamptz, integer, text) FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.mfq_archive_rpc(p_action text, p_payload jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
@@ -253,7 +267,7 @@ BEGIN
         IF v_bad > 0 OR abs(v_total - 1) > 0.000001 THEN
             RAISE EXCEPTION 'probabilities must be in [0,1] and sum to 1' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport);
         IF p_payload ? 'feature_snapshot_sha256'
            AND p_payload->>'feature_snapshot_sha256' IS NOT NULL
            AND p_payload->>'feature_snapshot_sha256' !~ '^[0-9a-fA-F]{64}$' THEN
@@ -292,14 +306,14 @@ BEGIN
         IF (p_payload->>'idempotency_key') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN
             RAISE EXCEPTION 'valid idempotency_key UUID is required' USING ERRCODE = '22023';
         END IF;
-        SELECT kickoff_utc,prediction_time_utc,probabilities INTO v_kickoff,v_prediction_time,v_probabilities
+        SELECT kickoff_utc,prediction_time_utc,probabilities,sport INTO v_kickoff,v_prediction_time,v_probabilities,v_sport
           FROM mfq.predictions WHERE prediction_id=v_prediction_id;
         IF NOT FOUND THEN RAISE EXCEPTION 'prediction_id does not exist' USING ERRCODE = '22023'; END IF;
         IF v_captured IS NULL OR v_captured > v_prediction_time OR v_captured >= v_kickoff
            OR clock_timestamp() >= v_kickoff OR v_captured > clock_timestamp() + interval '30 seconds' THEN
             RAISE EXCEPTION 'odds snapshot must be captured no later than prediction time and before kickoff' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 1);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 1, v_sport);
         v_source := v_verified_sources->0;
         v_source_owner_key := v_source->>'owner_key';
         IF jsonb_typeof(v_odds) IS DISTINCT FROM 'object' THEN
@@ -337,7 +351,7 @@ BEGIN
            OR nullif(btrim(p_payload->>'settlement_rule'),'') IS NULL THEN
             RAISE EXCEPTION 'required settlement fields are missing' USING ERRCODE = '22023';
         END IF;
-        SELECT kickoff_utc,probabilities INTO v_kickoff,v_probabilities
+        SELECT kickoff_utc,probabilities,sport INTO v_kickoff,v_probabilities,v_sport
           FROM mfq.predictions WHERE prediction_id=v_prediction_id;
         IF NOT FOUND THEN RAISE EXCEPTION 'prediction_id does not exist' USING ERRCODE = '22023'; END IF;
         IF v_settled IS NULL OR v_settled < v_kickoff
@@ -348,7 +362,7 @@ BEGIN
         IF NOT (v_probabilities ? v_actual) THEN
             RAISE EXCEPTION 'actual outcome is not in archived market outcomes' USING ERRCODE = '22023';
         END IF;
-        v_verified_sources := mfq.verify_archive_sources(v_sources, v_settled, 2);
+        v_verified_sources := mfq.verify_archive_sources(v_sources, v_settled, 2, v_sport);
         v_source := v_verified_sources->0;
         INSERT INTO mfq.settlements (
             prediction_id,actual,settlement_rule,settled_at_utc,source_name,source_url,data_sources,notes
