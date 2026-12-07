@@ -1,0 +1,99 @@
+name: MFQ live eight-direction slate
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Slate date in YYYYMMDD (leave blank for today UTC)"
+        required: false
+        type: string
+  schedule:
+    - cron: "0 6 * * *"
+  push:
+    branches:
+      - mfq/read-only-research-adapter-2026-12-07
+    paths:
+      - ".github/workflows/mfq-live-eight-direction-slate.yml"
+      - "research/match-factor-quantum/sports_leader_mcp.py"
+      - "research/match-factor-quantum/test_sports_leader_mcp.py"
+      - "research/match-factor-quantum/fivb_vis.py"
+      - "research/match-factor-quantum/test_fivb_vis.py"
+
+permissions:
+  contents: read
+
+jobs:
+  collect-live-slates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch all supported eight-direction slates
+        working-directory: research/match-factor-quantum
+        env:
+          SPORTS_LEADER_MCP_URL: https://match-factor-sports-data.onrender.com/mcp
+          MFQ_SCAN_DATE: ${{ inputs.date }}
+          MFQ_ENABLE_SPORTSLEADER_ESPN: ${{ vars.MFQ_ENABLE_SPORTSLEADER_ESPN }}
+          MFQ_ESPN_RIGHTS_CLEARED: ${{ vars.MFQ_ESPN_RIGHTS_CLEARED }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from sports_leader_mcp import get_eight_direction_slates, list_tools
+
+          provider_enabled = (
+              os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
+              and os.environ.get("MFQ_ESPN_RIGHTS_CLEARED", "").strip().lower() == "true"
+          )
+          if provider_enabled:
+              tool_names = {item.get("name") for item in list_tools()}
+              required_tools = {
+                  "list_sports_and_leagues", "get_slate", "get_game_preview",
+                  "get_team_game_stats", "get_team", "get_teams",
+                  "get_game_summary", "get_athlete_gamelog",
+              }
+              missing_tools = sorted(required_tools - tool_names)
+              print("Sports provider tools discovered:", len(tool_names))
+              if missing_tools:
+                  raise SystemExit(f"Missing required sports provider tools: {missing_tools}")
+          else:
+              print("Sports provider discovery skipped: source rights clearance is not enabled.")
+
+          scan_date = os.environ.get("MFQ_SCAN_DATE", "").strip()
+          if not scan_date:
+              scan_date = datetime.now(timezone.utc).strftime("%Y%m%d")
+          if len(scan_date) != 8 or not scan_date.isdigit():
+              raise SystemExit("MFQ_SCAN_DATE must be YYYYMMDD")
+
+          result = get_eight_direction_slates(scan_date)
+          result["retrieved_at_utc"] = datetime.now(timezone.utc).isoformat()
+          output = Path(f"mfq-eight-direction-slate-{scan_date}.json")
+          output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+          print("Scan date:", scan_date)
+          print("Enrichment:", result.get("enrichment", {}))
+          for direction, section in result["sports_directions"].items():
+              leagues = section.get("leagues", [])
+              counts = [
+                  f"{item['sport']}/{item['league']}={item.get('event_count')}"
+                  for item in leagues
+              ]
+              print(f"{direction}: {section['status']}; " + (", ".join(counts) or "no provider coverage"))
+              for league_item in section.get("leagues", []):
+                  for game in (league_item.get("data") or {}).get("games", []):
+                      flags = game.get("mfq_data_qc_flags", [])
+                      if flags:
+                          print("DATA_QC:", direction, league_item["league"], game.get("name"), sorted(set(flags)))
+          print(f"Saved {output}; prediction_eligible={result['prediction_eligible']}")
+          PY
+      - name: Upload read-only slate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mfq-live-eight-direction-slate
+          path: research/match-factor-quantum/mfq-eight-direction-slate-*.json
+          retention-days: 7
