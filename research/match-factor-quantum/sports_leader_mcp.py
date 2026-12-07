@@ -267,13 +267,20 @@ def get_nba_official_scoreboard() -> list[dict[str, Any]]:
             "Accept": "application/json",
             "User-Agent": "Mozilla/5.0 MatchFactorResearch/1.0",
             "Referer": "https://www.nba.com/",
+            "Origin": "https://www.nba.com",
+            "Accept-Language": "en-US,en;q=0.9",
         },
     )
     try:
         with urllib.request.urlopen(request, timeout=25) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError) as exc:
-        raise SportsLeaderMCPError("NBA.com official scoreboard unavailable.") from exc
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", errors="replace")
+        raise SportsLeaderMCPError(f"NBA.com scoreboard HTTP {exc.code}: {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise SportsLeaderMCPError(f"NBA.com scoreboard network error: {exc.reason}") from exc
+    except (TimeoutError, json.JSONDecodeError) as exc:
+        raise SportsLeaderMCPError(f"NBA.com scoreboard response invalid: {exc}") from exc
     scoreboard = payload.get("scoreboard", {}) if isinstance(payload, dict) else {}
     games = scoreboard.get("games", []) if isinstance(scoreboard, dict) else []
     return [game for game in games if isinstance(game, dict)]
@@ -759,6 +766,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         "nba_official_scoreboard_status": "pending",
     })
     nba_scoreboard_status = "not_requested"
+    nba_scoreboard_error = None
     nba_games = [
         (game, direction, sport, league, event_id)
         for game, direction, sport, league, event_id in preview_tasks.values()
@@ -789,8 +797,9 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                 }
                 if not official:
                     game.setdefault("mfq_data_qc_flags", []).append("NBA_GAME_NOT_IN_OFFICIAL_SCOREBOARD")
-        except SportsLeaderMCPError:
+        except SportsLeaderMCPError as exc:
             nba_scoreboard_status = "unavailable"
+            nba_scoreboard_error = str(exc)[:240]
             for game, direction, sport, league, event_id in nba_games:
                 game["mfq_nba_official_scoreboard_validation"] = {
                     "status": "unavailable",
@@ -799,6 +808,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                 }
 
     enrichment["nba_official_scoreboard_status"] = nba_scoreboard_status
+    enrichment["nba_official_scoreboard_error"] = nba_scoreboard_error
     if include_identity_checks and (roster_tasks or league_catalog_tasks):
         # Wait for the sports-leader shared request window to reset before
         # requesting provider rosters and league membership.
