@@ -20,6 +20,10 @@ SUPPORTED_SPORTS = {
     "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL",
     "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
 }
+SPORT_LABELS = {
+    "AMERICAN_FOOTBALL": {"AMERICAN_FOOTBALL", "AMERICAN_FOOTBALL_NFL_NCAA", "NFL", "NCAA_FOOTBALL"},
+    "FOOTBALL": {"FOOTBALL", "MAJOR_FOOTBALL"},
+}
 
 
 class ResearchDataError(RuntimeError):
@@ -142,7 +146,7 @@ def load_research_evidence_bundle(
                     raise ResearchDataError(f"{key} contains post-cutoff evidence.")
                 if not row.get("source_id") or not row.get("source_url"):
                     raise ResearchDataError(f"{key} contains a row without provenance.")
-                if str(row.get("sport", "")).upper() != normalized:
+                if str(row.get("sport", "")).upper() not in SPORT_LABELS.get(normalized, {normalized}):
                     raise ResearchDataError(f"{key} contains a row for another sport.")
                 if key == "entity_match_history":
                     try:
