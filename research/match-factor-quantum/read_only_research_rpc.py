@@ -239,18 +239,16 @@ def load_research_evidence_bundle(
                         or not row.get("score")
                     ):
                         raise ResearchDataError(f"{key} failed its exact-1+1-independent-upstream-owner provenance gate.")
-                    item = dict(row)
-                    item["independent_owner_count"] = 2
-                    item["corroborating_source_ids"] = pair_source_ids
-                    item["corroborating_upstream_owner_ids"] = pair_owner_ids
-                    item["corroborating_owner_keys"] = pair_owner_keys
-                    item["corroborating_sources"] = pair_source_names
-                    item["corroborating_source_roles"] = [
+                    row = dict(row)
+                    row["independent_owner_count"] = 2
+                    row["corroborating_source_ids"] = pair_source_ids
+                    row["corroborating_upstream_owner_ids"] = pair_owner_ids
+                    row["corroborating_owner_keys"] = pair_owner_keys
+                    row["corroborating_sources"] = pair_source_names
+                    row["corroborating_source_roles"] = [
                         reviewed[source_id]["role"] for source_id in pair_source_ids
                     ]
-                    item["_mfq_table"] = key
-                    item["eligibility_status"] = "verified_1plus1_research_only"
-                    target.append(item)
+                    eligibility_status = "verified_1plus1_research_only"
                 else:
                     if (
                         row.get("source_enabled") is not True
