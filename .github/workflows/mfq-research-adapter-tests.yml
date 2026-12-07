@@ -25,7 +25,8 @@ jobs:
           SPORTS_LEADER_MCP_URL: https://match-factor-sports-data.onrender.com/mcp
         run: |
           python - <<'PY'
-          import json\n          from sports_leader_mcp import list_sports_and_leagues, list_tools
+          import json
+          from sports_leader_mcp import list_sports_and_leagues, list_tools
           names = {item.get("name") for item in list_tools()}
           required = {"list_sports_and_leagues", "get_slate", "get_game_odds", "get_game_summary", "get_player_report"}
           missing = sorted(required - names)
