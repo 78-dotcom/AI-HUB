@@ -10,6 +10,7 @@ import hmac
 import math
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from pathlib import Path
@@ -78,18 +79,23 @@ def _archive_connection_smoke_check() -> None:
     research_smoke = {}
     for sport in ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS",
                   "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"):
-        try:
-            bundle = load_research_evidence_bundle(
-                sport, datetime.now(timezone.utc).isoformat(),
-                page_size=1, max_rows_per_table=1,
-            )
-            research_smoke[sport] = {
-                "ok": True,
-                "counts": bundle.get("counts", {}),
-                "prediction_eligible": bundle.get("prediction_eligible"),
-            }
-        except ResearchDataError as exc:
-            research_smoke[sport] = {"ok": False, "error": str(exc)[:180]}
+        for attempt in range(2):
+            try:
+                bundle = load_research_evidence_bundle(
+                    sport, datetime.now(timezone.utc).isoformat(),
+                    page_size=1, max_rows_per_table=1,
+                )
+                research_smoke[sport] = {
+                    "ok": True,
+                    "counts": bundle.get("counts", {}),
+                    "prediction_eligible": bundle.get("prediction_eligible"),
+                }
+                break
+            except ResearchDataError as exc:
+                if attempt == 0:
+                    time.sleep(0.25)
+                    continue
+                research_smoke[sport] = {"ok": False, "error": str(exc)[:180]}
     print("[research] Protected RPC eight-sport smoke:", research_smoke)
 
 
