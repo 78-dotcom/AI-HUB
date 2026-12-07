@@ -1,6 +1,8 @@
 import json
 import os
+import io
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 import sports_leader_mcp as client
@@ -90,6 +92,25 @@ class SportsLeaderMCPTests(unittest.TestCase):
             seen["body"]["params"]["_meta"]["io.modelcontextprotocol/clientInfo"]["name"],
             "match-factor-mfq",
         )
+
+    def test_retries_rate_limit_using_retry_after(self):
+        error = urllib.error.HTTPError(
+            "https://match-factor-sports-data.onrender.com/mcp",
+            429,
+            "Too Many Requests",
+            {"Retry-After": "0"},
+            io.BytesIO(b'{"error":"Rate limit exceeded","retryAfter":0}'),
+        )
+        success = FakeResponse(json.dumps({
+            "jsonrpc": "2.0", "id": 1,
+            "result": {"tools": [{"name": "get_slate"}]},
+        }).encode())
+        with patch.object(
+            client.urllib.request, "urlopen", side_effect=[error, success]
+        ), patch.object(client.time, "sleep") as sleep:
+            tools = client.list_tools()
+        self.assertEqual(tools[0]["name"], "get_slate")
+        sleep.assert_called_once_with(1)
 
     def test_call_tool_parses_json_text_content(self):
         result = {
