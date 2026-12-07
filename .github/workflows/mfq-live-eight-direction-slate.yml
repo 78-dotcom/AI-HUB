@@ -23,7 +23,7 @@ permissions:
 jobs:
   collect-live-slates:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,7 +40,18 @@ jobs:
           import os
           from datetime import datetime, timezone
           from pathlib import Path
-          from sports_leader_mcp import get_eight_direction_slates
+          from sports_leader_mcp import get_eight_direction_slates, list_tools
+
+          tool_names = {item.get("name") for item in list_tools()}
+          required_tools = {
+              "list_sports_and_leagues", "get_slate", "get_game_preview",
+              "get_team_game_stats", "get_team", "get_teams",
+              "get_game_summary", "get_athlete_gamelog",
+          }
+          missing_tools = sorted(required_tools - tool_names)
+          print("Sports provider tools discovered:", len(tool_names))
+          if missing_tools:
+              raise SystemExit(f"Missing required sports provider tools: {missing_tools}")
 
           scan_date = os.environ.get("MFQ_SCAN_DATE", "").strip()
           if not scan_date:
