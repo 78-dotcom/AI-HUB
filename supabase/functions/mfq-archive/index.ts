@@ -19,7 +19,7 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
 const encoder = new TextEncoder();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256_RE = /^[0-9a-f]{64}$/i;
-const SPORTS = new Set(["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"]);
+const SPORTS = new Set(["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"]);
 const MAX_BODY_BYTES = 256_000;
 
 function json(data: unknown, status = 200) {
@@ -46,6 +46,27 @@ function timestamp(value: unknown, name: string): number {
   const parsed = Date.parse(raw);
   if (!Number.isFinite(parsed)) throw new Error(`${name} is not a valid timestamp`);
   return parsed;
+}
+
+function sourceEvidence(value: unknown, minSources: number, cutoffMs: number) {
+  if (!Array.isArray(value) || value.length < minSources || value.length > 20) {
+    throw new Error(`data_sources must contain ${minSources} to 20 registered source records`);
+  }
+  return value.map((raw, index) => {
+    if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
+    const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36);
+    if (!UUID_RE.test(sourceId)) throw new Error(`data_sources[${index}].source_id must be a UUID`);
+    const captured = timestamp(raw.captured_at_utc, `data_sources[${index}].captured_at_utc`);
+    if (captured > cutoffMs) throw new Error("source snapshot cannot be later than its evidence cutoff");
+    const url = requiredString(raw.url, `data_sources[${index}].url`, 1000);
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") throw new Error("data source URLs must use HTTPS");
+    return {
+      source_id: sourceId,
+      captured_at_utc: new Date(captured).toISOString(),
+      url: parsed.toString(),
+    };
+  });
 }
 
 function probabilities(value: unknown): Record<string, number> {
@@ -106,7 +127,7 @@ async function authorize(req: Request): Promise<boolean> {
 async function archivePrediction(payload: Record<string, unknown>) {
   const eventId = requiredString(payload.event_id, "event_id", 240);
   const sport = requiredString(payload.sport, "sport", 20).toUpperCase();
-  if (!SPORTS.has(sport)) throw new Error("sport must be one of NHL, NBA, KHL, FOOTBALL, TENNIS");
+  if (!SPORTS.has(sport)) throw new Error("sport must be one of NHL, NBA, KHL, FOOTBALL, TENNIS, AMERICAN_FOOTBALL, VOLLEYBALL, MLB");
   const market = requiredString(payload.market, "market", 120);
   const modelName = requiredString(payload.model_name, "model_name", 120);
   const modelVersion = requiredString(payload.model_version, "model_version", 80);
@@ -116,23 +137,7 @@ async function archivePrediction(payload: Record<string, unknown>) {
   if (predicted >= kickoff || now >= kickoff) throw new Error("prediction must be archived before kickoff");
   if (predicted > now + 30_000) throw new Error("prediction_time_utc cannot be in the future");
   const probs = probabilities(payload.probabilities);
-  if (!Array.isArray(payload.data_sources) || payload.data_sources.length < 2 || payload.data_sources.length > 20) {
-    throw new Error("data_sources must contain at least two independently verified sources");
-  }
-  const domains = new Set<string>();
-  const sources = payload.data_sources.map((raw, index) => {
-    if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
-    const name = requiredString(raw.name, `data_sources[${index}].name`, 120);
-    const captured = timestamp(raw.captured_at_utc, `data_sources[${index}].captured_at_utc`);
-    if (captured > predicted) throw new Error("source snapshot cannot be later than prediction_time_utc");
-    if (raw.rights_verified !== true) throw new Error("every source must have rights_verified=true");
-    const url = requiredString(raw.url, `data_sources[${index}].url`, 1000);
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:") throw new Error("data source URLs must use HTTPS");
-    domains.add(parsed.hostname.toLowerCase());
-    return { name, captured_at_utc: new Date(captured).toISOString(), rights_verified: true, url };
-  });
-  if (domains.size < 2) throw new Error("data_sources must refer to at least two distinct HTTPS domains");
+  const sources = sourceEvidence(payload.data_sources, 2, predicted);
   const hash = payload.feature_snapshot_sha256 == null ? null : requiredString(payload.feature_snapshot_sha256, "feature_snapshot_sha256", 64);
   if (hash !== null && !SHA256_RE.test(hash)) throw new Error("feature_snapshot_sha256 must be a SHA-256 hex digest");
   const notes = typeof payload.notes === "string" ? payload.notes.slice(0, 4000) : "";
@@ -162,7 +167,11 @@ async function archiveOdds(payload: Record<string, unknown>) {
   const predictionId = requiredString(payload.prediction_id, "prediction_id", 36);
   if (!UUID_RE.test(predictionId)) throw new Error("prediction_id must be a UUID");
   const bookmaker = requiredString(payload.bookmaker, "bookmaker", 120);
-  const sourceName = requiredString(payload.source_name, "source_name", 120);
+  const sourceId = requiredString(payload.source_id, "source_id", 36);
+  if (!UUID_RE.test(sourceId)) throw new Error("source_id must be a UUID");
+  const sourceUrl = requiredString(payload.source_url, "source_url", 1000);
+  const parsedSourceUrl = new URL(sourceUrl);
+  if (parsedSourceUrl.protocol !== "https:") throw new Error("source_url must use HTTPS");
   const idempotencyKey = requiredString(payload.idempotency_key, "idempotency_key", 36);
   if (!UUID_RE.test(idempotencyKey)) throw new Error("idempotency_key must be a UUID");
   const captured = timestamp(payload.captured_at_utc, "captured_at_utc");
@@ -179,7 +188,8 @@ async function archiveOdds(payload: Record<string, unknown>) {
       ...payload,
       prediction_id: predictionId,
       bookmaker,
-      source_name: sourceName,
+      source_id: sourceId,
+      source_url: parsedSourceUrl.toString(),
       captured_at_utc: new Date(captured).toISOString(),
     },
   });
@@ -192,9 +202,9 @@ async function archiveSettlement(payload: Record<string, unknown>) {
   if (!UUID_RE.test(predictionId)) throw new Error("prediction_id must be a UUID");
   const actual = requiredString(payload.actual, "actual", 120);
   const rule = requiredString(payload.settlement_rule, "settlement_rule", 500);
-  const sourceName = requiredString(payload.source_name, "source_name", 120);
   const settled = timestamp(payload.settled_at_utc, "settled_at_utc");
   if (settled > Date.now() + 30_000) throw new Error("settled_at_utc cannot be in the future");
+  const sources = sourceEvidence(payload.data_sources, 2, settled);
   const { data, error } = await admin.rpc("mfq_archive_rpc", {
     p_action: "settlement",
     p_payload: {
@@ -202,8 +212,26 @@ async function archiveSettlement(payload: Record<string, unknown>) {
       prediction_id: predictionId,
       actual,
       settlement_rule: rule,
-      source_name: sourceName,
+      data_sources: sources,
       settled_at_utc: new Date(settled).toISOString(),
+    },
+  });
+  if (error) throw error;
+  return data;
+}
+
+async function validateSources(payload: Record<string, unknown>) {
+  const sport = requiredString(payload.sport, "sport", 20).toUpperCase();
+  if (!SPORTS.has(sport)) throw new Error("unsupported sport for source validation");
+  const cutoff = timestamp(payload.cutoff_utc, "cutoff_utc");
+  if (cutoff > Date.now() + 30_000) throw new Error("cutoff_utc cannot be in the future");
+  const sources = sourceEvidence(payload.data_sources, 2, cutoff);
+  const { data, error } = await admin.rpc("mfq_archive_rpc", {
+    p_action: "validate_sources",
+    p_payload: {
+      sport,
+      cutoff_utc: new Date(cutoff).toISOString(),
+      data_sources: sources,
     },
   });
   if (error) throw error;
@@ -231,6 +259,9 @@ Deno.serve(async (req: Request) => {
         break;
       case "settlement":
         result = await archiveSettlement(body.payload);
+        break;
+      case "validate_sources":
+        result = await validateSources(body.payload);
         break;
       case "health":
         const { data, error } = await admin.rpc("mfq_archive_rpc", { p_action: "health", p_payload: {} });
