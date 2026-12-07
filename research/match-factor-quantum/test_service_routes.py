@@ -14,6 +14,12 @@ from sports_leader_mcp import (
     nba_official_rights_authorized,
     nhl_official_rights_authorized,
 )
+from sportapi_adapter import (
+    SportAPIRightsError,
+    fetch_game,
+    fetch_games,
+    sportapi_rights_authorized,
+)
 
 
 class TestOfficialLeagueRightsGates(unittest.TestCase):
@@ -54,6 +60,32 @@ class TestOfficialLeagueRightsGates(unittest.TestCase):
                     read_nhl_game(2026020001, "boxscore")
                 self.assertEqual(raised.exception.status_code, 403)
                 game_mock.assert_not_called()
+
+    def test_sportapi_requires_both_enable_and_rights_flags_before_any_request(self):
+        with patch.dict(os.environ, {"SPORTAPI_API_KEY": "test-key"}, clear=True):
+            self.assertFalse(sportapi_rights_authorized())
+            with self.assertRaises(SportAPIRightsError):
+                fetch_games("NHL", "2026-12-07")
+            with self.assertRaises(SportAPIRightsError):
+                fetch_game("NBA", 123, "game")
+
+        with patch.dict(
+            os.environ,
+            {"MFQ_ENABLE_SPORTAPI": "true", "SPORTAPI_API_KEY": "test-key"},
+            clear=True,
+        ):
+            self.assertFalse(sportapi_rights_authorized())
+            with self.assertRaises(SportAPIRightsError):
+                fetch_games("FOOTBALL", "2026-12-07")
+
+        with patch.dict(
+            os.environ,
+            {"MFQ_SPORTAPI_RIGHTS_CLEARED": "true", "SPORTAPI_API_KEY": "test-key"},
+            clear=True,
+        ):
+            self.assertFalse(sportapi_rights_authorized())
+            with self.assertRaises(SportAPIRightsError):
+                fetch_games("FOOTBALL", "2026-12-07")
 
     def test_nhl_access_opens_only_when_both_flags_are_true(self):
         with patch.dict(
