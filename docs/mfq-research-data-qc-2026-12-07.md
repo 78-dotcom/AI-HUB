@@ -1,8 +1,20 @@
-# Match-Factor research data QC — 2026-12-07
+# Match-Factor research data QC — 2026-12-07 (corrected)
 
-## Runtime connection
+## Historical verification rule
 
-The protected Supabase research RPC is live on Render service `mfq-quantum-lab`. The final startup smoke passed for all eight directions. Every returned bundle and row is stamped `prediction_eligible=false`.
+The historical-data acceptance rule is **one verified primary source plus one independent control source** for the same canonical event/fact.
+
+- The primary source supplies the record.
+- The independent control source checks the same event, date, participants and relevant result/fact.
+- Exact agreement on the fields required for that record permits the record to enter the verified historical view.
+- Any disagreement, ambiguous event match, missing provenance, or unresolved source dependency keeps the record out of the verified view and sends it to quarantine/manual review.
+- A third source is **not required**.
+
+Source independence is based on upstream ownership and field-level lineage, not on the number of URLs, brands, wrappers or mirrors. Two products from one upstream owner count as one source.
+
+## Current Supabase state
+
+The protected research RPC is live on Render service `mfq-quantum-lab`. Returned bundles remain explicitly `prediction_eligible=false`.
 
 | Direction | Research observations | Entity history rows |
 |---|---:|---:|
@@ -15,34 +27,63 @@ The protected Supabase research RPC is live on Render service `mfq-quantum-lab`.
 | Volleyball | 5,200 | 52 |
 | MLB | 35 | 1,528 |
 
-These are accessible research records, not verified prediction inputs.
+These are accessible research records, not all verified prediction inputs.
 
-## Independent-source audit
+## Verified views — live counts
 
-The required historical-data standard is at least three genuinely independent upstream owners for the same canonical event/fact. Mirrors, wrappers and republishers are not separate sources.
+Read directly from Supabase on 2026-12-07:
 
-- **Zero** canonical entity-match history groups currently have three mapped independent owners.
-- **Zero** research fact groups remain at three owners after excluding explicitly provisional owner mappings.
-- The initial 29 football fact groups that appeared to have three owners were all Bundesliga final-score records for Borussia Mönchengladbach. Their third owner was `wikipedia_community`; the owner registry explicitly says its row-level independence review is provisional and it must not enter verified views. They therefore have only two eligible owner groups at present.
-- Football currently has 294 fact groups with two mapped owners, 624 with one mapped owner, and 19 with no mapped owner. The increase in one-owner groups includes the newly mapped Football Charts Chinese Super League dataset; its owner identity is recorded, but its upstream lineage is still provisional and it does not count toward the three-source threshold.
-- American football combines source labels `NFL` and `NCAA_FOOTBALL` into one Match-Factor direction; the RPC returns 81 observations and 2,190 history rows for that combined direction. Football also includes the legacy `MAJOR_FOOTBALL` observation label.
-- Volleyball has 5,200 research observations, but 5,178 come from one UW-Madison-hosted 2019 NCAA women's dataset whose upstream owner is not yet mapped. This is not multi-source corroboration.
-- `quality_status='cross_checked'` is not equivalent to the three-independent-owner standard. Several such groups have only one or two distinct owner mappings, or have missing lineage.
+| View | Rows | Independent owner count |
+|---|---:|---:|
+| `mfq.verified_research_facts` | 294 | 2 for every row |
+| `mfq.verified_score_history` | 588 | 2 for every row |
+| `mfq.verified_entity_match_history` | 0 | n/a |
 
-## Source-owner corrections
+The definitions of `verified_research_facts` and `verified_entity_match_history` already use a minimum of two distinct mapped upstream owners and require exact agreement across their grouped fields. The earlier three-owner statement in this report was incorrect and is superseded by this document.
 
-- The OpenFootball England 2025–26 source is mapped to the existing `openfootball_project` owner because its repository is within the OpenFootball GitHub project. It is not counted as a second OpenFootball source.
-- The Football Charts Zenodo dataset is mapped to its identified creator/publisher, Damir Devetak / Football Charts. Dataset identity and CC BY 4.0 attribution are recorded; row-level upstream match-data lineage remains unverified, so this owner is **not** counted toward independent-source quorum until reviewed.
-- Wikipedia's owner remains provisional and excluded from verified-source quorum.
+`verified_score_history` currently contains only the football final-score projection derived from the verified facts view; its output explicitly marks xG, shots, player metrics and lineups as unavailable/unverified. It must not be interpreted as a complete team match-history feed.
+
+## Raw history quality labels
+
+Current `mfq.entity_match_history` labels by sport (live query):
+
+| Sport | Total rows | cross_checked | single_source | confirmed |
+|---|---:|---:|---:|---:|
+| FOOTBALL | 7,248 | 52 | 7,196 | 0 |
+| KHL | 835 | 26 | 809 | 0 |
+| MLB | 1,528 | 122 | 1,406 | 0 |
+| NBA | 9,679 | 94 | 9,585 | 0 |
+| NCAA_FOOTBALL | 689 | 28 | 661 | 0 |
+| NFL | 1,501 | 2 | 1,499 | 0 |
+| NHL | 11,236 | 82 | 11,154 | 0 |
+| TENNIS | 10 | 10 | 0 | 0 |
+| VOLLEYBALL | 52 | 52 | 0 | 0 |
+
+A `cross_checked` label alone is not sufficient proof of the required 1+1 pair. The canonical event/entity keys, source-owner mappings, independent upstream lineage and exact field agreement must be checked. Conversely, the two-owner verified views are the relevant database gate, not a three-owner threshold.
+
+## Source lineage controls
+
+- NHL.com Stats and NHL EDGE are one NHL owner group.
+- NBA.com Stats, official recaps and the official injury report are one NBA owner group.
+- KHL.ru and the KHL Webcaster API are one KHL owner group.
+- MLB.com Stats and Baseball Savant / Statcast are one MLB owner group.
+- FIVB VIS and Volleyball World official schedule are one FIVB owner group.
+- OpenFootball and OpenLigaDB are separate projects/owners; OpenLigaDB is a community-maintained secondary source and requires exact-match checking.
+- Flashscore/Livesport and Sofascore have variable upstream feeds and are manual cross-check candidates only unless field-level lineage and reuse rights are established.
+- ESPN-origin exports/wrappers remain one upstream owner group.
+
+Owner registration does not itself grant automated collection or redistribution rights. Keep restricted or unclear feeds disabled for automated ingestion until the relevant terms are reviewed. Manual verification and automated bulk ingestion are separate decisions.
+
+## Remaining engineering gaps
+
+1. The raw history currently has 25,155 rows, but only 588 score-history rows and 294 research facts are exposed through the verified views; verified entity-match history is empty.
+2. The current read-only research adapter deliberately returns raw research rows as `research_only_unverified` and `prediction_eligible=false`. It does not yet bridge verified 1+1 rows into the model feature pipeline.
+3. The last-20 feature implementation is not yet integrated into the quantum lab prediction path. A 20-row window must be built only from verified records and must enforce strict pre-event cutoff.
+4. Coverage remains materially incomplete for tennis and volleyball, and some player/team entity windows do not yet contain 20 verified completed matches.
+5. Prediction, odds snapshot and settlement tables are not populated; no performance claim or calibrated probability should be made from the current database state.
 
 ## Eligibility decision
 
-**No historical row is promoted to the verified prediction/backtest set by this audit.** Keep the fail-closed gate in place until:
-1. canonical event/fact identity is complete;
-2. source URL and retrieval/capture timestamps are present;
-3. each source is mapped to an upstream owner;
-4. source dependency/lineage is reviewed for the specific data field;
-5. three independent owners agree on the exact fact;
-6. discrepancies and date/timezone conflicts are resolved.
+Keep the global fail-closed prediction gate in place until the specific event's required inputs are available from the verified 1+1 path, source lineage is accepted, the exact 20-match point-in-time window is complete (or its real shorter length is explicitly disclosed), and the feature/model integration tests pass.
 
-Live match research may use a single reliable primary source where appropriate, but must be labelled with its actual provenance and must not be confused with verified historical training data.
+This report supersedes the earlier 2026-12-07 QC wording that incorrectly required three independent owners.
