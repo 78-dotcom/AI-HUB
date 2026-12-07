@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.request
 from typing import Any
@@ -169,3 +170,114 @@ def get_game_summary(sport: str, league: str, event_id: str) -> Any:
         "league": league,
         "eventId": event_id,
     })
+
+
+EIGHT_DIRECTION_SLATE_PLAN = {
+    "NHL": [("hockey", "nhl")],
+    "NBA": [("basketball", "nba")],
+    "KHL": [],
+    "FOOTBALL": [
+        ("soccer", "eng.1"), ("soccer", "esp.1"), ("soccer", "ger.1"),
+        ("soccer", "ita.1"), ("soccer", "fra.1"), ("soccer", "uefa.champions"),
+    ],
+    "TENNIS": [("tennis", "atp"), ("tennis", "wta")],
+    "AMERICAN_FOOTBALL": [
+        ("football", "nfl"), ("football", "college-football"),
+    ],
+    "VOLLEYBALL": [],
+    "MLB": [("baseball", "mlb")],
+}
+
+
+def _event_count(value: Any) -> int | None:
+    if isinstance(value, list):
+        return len(value)
+    if not isinstance(value, dict):
+        return None
+    for key in ("events", "games", "fixtures", "matches"):
+        rows = value.get(key)
+        if isinstance(rows, list):
+            return len(rows)
+    scoreboard = value.get("scoreboard")
+    if isinstance(scoreboard, dict):
+        rows = scoreboard.get("events")
+        if isinstance(rows, list):
+            return len(rows)
+    return None
+
+
+def get_eight_direction_slates(date: str) -> dict[str, Any]:
+    """Fetch one date's supported slates across the eight MFQ directions."""
+    if len(date) != 8 or not date.isdigit():
+        raise ValueError("date must be YYYYMMDD")
+
+    catalog = list_sports_and_leagues()
+    league_rows = catalog.get("leagues", []) if isinstance(catalog, dict) else []
+    available = {
+        (str(row.get("sport", "")).lower(), str(row.get("league", "")).lower())
+        for row in league_rows if isinstance(row, dict)
+    }
+
+    tasks: dict[Any, tuple[str, str, str]] = {}
+    output: dict[str, dict[str, Any]] = {}
+    for direction, pairs in EIGHT_DIRECTION_SLATE_PLAN.items():
+        if not pairs:
+            output[direction] = {
+                "status": "not_supported_by_provider",
+                "leagues": [],
+                "prediction_eligible": False,
+            }
+            continue
+        supported = [(sport, league) for sport, league in pairs if (sport, league) in available]
+        missing = [(sport, league) for sport, league in pairs if (sport, league) not in available]
+        output[direction] = {
+            "status": "pending" if supported else "not_supported_by_provider",
+            "leagues": [],
+            "missing_leagues": [f"{sport}/{league}" for sport, league in missing],
+            "prediction_eligible": False,
+        }
+        for sport, league in supported:
+            tasks[(direction, sport, league)] = (direction, sport, league)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = {
+            pool.submit(get_slate, sport, league, date): key
+            for key, (direction, sport, league) in tasks.items()
+        }
+        for future in as_completed(futures):
+            direction, sport, league = futures[future]
+            try:
+                data = future.result()
+                output[direction]["leagues"].append({
+                    "sport": sport,
+                    "league": league,
+                    "status": "ok",
+                    "event_count": _event_count(data),
+                    "data": data,
+                    "prediction_eligible": False,
+                })
+            except (SportsLeaderMCPError, ValueError) as exc:
+                output[direction]["leagues"].append({
+                    "sport": sport,
+                    "league": league,
+                    "status": "provider_error",
+                    "error": str(exc)[:240],
+                    "prediction_eligible": False,
+                })
+
+    for direction, result in output.items():
+        leagues = result.get("leagues", [])
+        if result["status"] == "not_supported_by_provider":
+            continue
+        if leagues and all(item["status"] == "ok" for item in leagues):
+            result["status"] = "ok"
+        elif any(item["status"] == "ok" for item in leagues):
+            result["status"] = "partial"
+        else:
+            result["status"] = "provider_error"
+    return {
+        "provider": "match-factor-sports-data",
+        "date": date,
+        "sports_directions": output,
+        "prediction_eligible": False,
+    }
