@@ -1,0 +1,161 @@
+"""Minimal stateless MCP client for the Render-hosted sports-leader-mcp service."""
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from typing import Any
+
+DEFAULT_MCP_URL = "https://match-factor-sports-data.onrender.com/mcp"
+PROTOCOL_VERSION = "2026-07-28"
+
+
+class SportsLeaderMCPError(RuntimeError):
+    """Raised when the sports-leader MCP provider cannot return usable data."""
+
+
+def _endpoint() -> str:
+    value = os.environ.get("SPORTS_LEADER_MCP_URL", DEFAULT_MCP_URL).strip()
+    if not value.startswith("https://") or not value.endswith("/mcp"):
+        raise SportsLeaderMCPError("SPORTS_LEADER_MCP_URL must be an HTTPS /mcp endpoint.")
+    return value
+
+
+def _decode_response(raw: bytes, content_type: str) -> dict[str, Any]:
+    text = raw.decode("utf-8", errors="replace")
+    candidates: list[str] = []
+    if "text/event-stream" in content_type.lower():
+        candidates = [
+            line[5:].strip()
+            for line in text.splitlines()
+            if line.startswith("data:")
+        ]
+    else:
+        candidates = [text]
+    for candidate in reversed(candidates):
+        if not candidate or candidate == "[DONE]":
+            continue
+        try:
+            value = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return value
+    raise SportsLeaderMCPError("MCP provider returned an unreadable JSON/SSE response.")
+
+
+def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    body = json.dumps({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": method,
+        **({"params": params} if params is not None else {}),
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        _endpoint(),
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+            "MCP-Protocol-Version": PROTOCOL_VERSION,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = _decode_response(
+                response.read(),
+                response.headers.get("Content-Type", "application/json"),
+            )
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", errors="replace")
+        raise SportsLeaderMCPError(
+            f"Sports data MCP HTTP {exc.code}: {detail}"
+        ) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise SportsLeaderMCPError("Sports data MCP endpoint is unreachable.") from exc
+
+    if payload.get("error"):
+        error = payload["error"]
+        raise SportsLeaderMCPError(
+            f"Sports data MCP JSON-RPC error: {error.get('message', error)}"
+        )
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        raise SportsLeaderMCPError("Sports data MCP response has no result object.")
+    return result
+
+
+def list_tools() -> list[dict[str, Any]]:
+    result = _rpc("tools/list")
+    tools = result.get("tools")
+    if not isinstance(tools, list):
+        raise SportsLeaderMCPError("Sports data MCP tools/list response is malformed.")
+    return [item for item in tools if isinstance(item, dict)]
+
+
+def call_tool(name: str, arguments: dict[str, Any] | None = None) -> Any:
+    result = _rpc("tools/call", {"name": name, "arguments": arguments or {}})
+    if result.get("isError") is True:
+        blocks = result.get("content", [])
+        detail = " ".join(
+            str(block.get("text", ""))
+            for block in blocks if isinstance(block, dict)
+        )
+        raise SportsLeaderMCPError(detail[:500] or f"MCP tool {name} failed.")
+
+    if "structuredContent" in result:
+        return result["structuredContent"]
+
+    blocks = result.get("content", [])
+    text_blocks = [
+        str(block.get("text", ""))
+        for block in blocks
+        if isinstance(block, dict) and block.get("type") == "text"
+    ]
+    if len(text_blocks) == 1:
+        text = text_blocks[0]
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return text
+    if text_blocks:
+        parsed = []
+        for text in text_blocks:
+            try:
+                parsed.append(json.loads(text))
+            except json.JSONDecodeError:
+                parsed.append(text)
+        return parsed
+    return result
+
+
+def list_sports_and_leagues() -> Any:
+    return call_tool("list_sports_and_leagues", {})
+
+
+def get_slate(sport: str, league: str, date: str) -> Any:
+    if not sport or not league or not date or len(date) != 8 or not date.isdigit():
+        raise ValueError("sport, league and date=YYYYMMDD are required.")
+    return call_tool("get_slate", {
+        "sport": sport,
+        "league": league,
+        "date": date,
+        "includeInjuries": True,
+    })
+
+
+def get_game_odds(sport: str, league: str, event_id: str, provider_id: int | None = None) -> Any:
+    args: dict[str, Any] = {"sport": sport, "league": league, "eventId": event_id}
+    if provider_id is not None:
+        args["providerId"] = provider_id
+    return call_tool("get_game_odds", args)
+
+
+def get_game_summary(sport: str, league: str, event_id: str) -> Any:
+    return call_tool("get_game_summary", {
+        "sport": sport,
+        "league": league,
+        "eventId": event_id,
+    })
