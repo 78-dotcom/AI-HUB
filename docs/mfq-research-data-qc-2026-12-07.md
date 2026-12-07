@@ -96,7 +96,7 @@ The 4,846 volleyball match-result observations and 332 team-season aggregates or
 1. The raw history contains 32,778 rows, but only 588 score-history rows and 294 research facts pass the stored 1+1 gate; verified_entity_match_history remains empty.
 2. PR #76 now adds a read-only /api/research/last20 path that consumes verified_score_history separately from raw entity history. It marks the Bundesliga 2025/2026 sample as historical baseline only, flags current-form completeness as false, and keeps every row prediction_eligible=false. The change is on the PR branch, not deployed.
 3. Current-season 2026/2027 football results are not present in the verified score view. The 2025/2026 baseline must not be presented as the latest current-season form.
-4. Seven directions still have no verified 20-match window. NHL, NBA, KHL, NCAA, tennis, volleyball and MLB require additional rights-cleared independent history sources and/or canonicalization.
+4. Seven directions have no 20+ verified history at all. Football has a 20+ verified sample only for 18 teams in the stale 2025/2026 Bundesliga dataset; none of the eight directions has a complete current-season 2026/2027 verified last-20 window.
 5. mfq.predictions, mfq.odds_snapshots and mfq.settlements are empty; mfq.bet_journal has one WATCHLIST row. No calibrated probabilities, ROI or performance claims can be made.
 
 ## Rights and ingestion safeguards
