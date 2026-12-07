@@ -58,6 +58,7 @@
 Дополнительно:
 - Live-схема не содержит таблиц primary/control assignments, scope-level source-rights reviews, source-QC audits или QC quarantine.
 - В live `research_sources` отсутствует поле `source_role`.
+- Новый Python provenance contract дополнительно требует `primary_dependency_key` и `control_dependency_key` и отклоняет пару, если dependency keys совпадают или отсутствуют. Ни live schema, ни draft role-aware views этих полей пока не возвращают; требуется отдельная структурированная таблица/связь dependency lineage и включение ключей в verified RPC.
 - Текущий `verified_entity_match_history_1plus1` проверяет два разных upstream owner ID и совпадение полей, но не проверяет назначение ролей primary/control и QC audit.
 - Конкретный пример зависимости: источник Wikipedia для сезона Borussia Mönchengladbach отключён и не rights-cleared; его `verification_basis` прямо указывает, что таблица матчей построчно ссылается на Kicker. Его нельзя считать независимым control для Kicker только из-за отдельного owner ID. Live-схема и draft primary/control assignment framework не имеют полноценного структурированного dependency-group/derivation gate, который автоматически выявляет такую перепечатку.
 - 294 `verified_research_facts` не образуют verified last-20 history: `verified_score_history` остаётся пустым.
