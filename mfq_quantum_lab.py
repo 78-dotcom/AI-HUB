@@ -48,7 +48,7 @@ from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
 from read_only_research_rpc import ResearchDataError, load_research_evidence_bundle  # noqa: E402
 from sports_leader_mcp import (  # noqa: E402
-    SportsLeaderMCPError, get_game_odds, get_game_summary, get_slate,
+    SportsLeaderMCPError, get_eight_direction_slates, get_game_odds, get_game_summary, get_slate,
     list_sports_and_leagues, list_tools as list_sports_data_tools,
 )
 
@@ -254,6 +254,27 @@ def sports_provider_catalog(
             "prediction_eligible": False,
         }
     except SportsLeaderMCPError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
+
+
+@app.get("/api/sports/provider/eight-direction-slate")
+def sports_provider_eight_direction_slate(
+    date: str,
+    x_mfq_research_access: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Fetch supported daily slates for all eight Match-Factor directions."""
+    expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
+    if not expected or not x_mfq_research_access or not hmac.compare_digest(
+        expected, x_mfq_research_access
+    ):
+        raise HTTPException(status_code=401, detail="Sports provider access denied")
+    if not re.fullmatch(r"\d{8}", date):
+        raise HTTPException(status_code=422, detail="date must be YYYYMMDD")
+    try:
+        result = get_eight_direction_slates(date)
+        result["retrieved_at_utc"] = datetime.now(timezone.utc).isoformat()
+        return result
+    except (ValueError, SportsLeaderMCPError) as exc:
         raise HTTPException(status_code=502, detail=str(exc)[:300]) from exc
 
 
