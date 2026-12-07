@@ -227,14 +227,30 @@ class HybridEngineTests(unittest.TestCase):
     def test_mismatched_server_approved_artifact_metadata_forces_no_bet(self):
         request = self.make_request()
         approvals = self.approved_registry(request)
-        first_key = next(iter(approvals))
-        approvals[first_key]["calibration_artifact_sha256"] = "b" * 64
+        for approval in approvals.values():
+            approval["calibration_artifact_sha256"] = "b" * 64
         with patch("hybrid_engine.CALIBRATION_DEPLOYMENT_ENABLED", True), patch.dict(
             "hybrid_engine.APPROVED_CALIBRATIONS", approvals, clear=True
         ):
             result = analyze_hybrid(request)
         self.assertEqual(result["status"], "NO_BET")
         self.assertEqual(result["portfolio"], [])
+
+    def test_validation_market_must_match_candidate_market(self):
+        request = self.make_request()
+        rows = [item.model_dump() for item in request.candidates]
+        for row in rows:
+            row["probability_provenance"]["validation_market"] = "totals"
+        result = self.analyze_with_server_approved_calibrations(HybridAnalyzeRequest(
+            candidates=rows, max_picks=3, reads=4, sweeps=20,
+            qaoa_grid_size=4, qaoa_shots=128, seed=17,
+        ))
+        self.assertEqual(result["status"], "NO_BET")
+        self.assertEqual(result["portfolio"], [])
+        self.assertTrue(all(
+            "validation market does not match" in row["probability_gate_reason"]
+            for row in result["candidates"]
+        ))
 
 
 if __name__ == "__main__":
