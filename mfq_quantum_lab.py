@@ -47,6 +47,7 @@ from supabase_archive_client import ArchiveClientError, archive_call, archive_co
 from dual_backend import simulate_dual_backend  # noqa: E402
 from quantum_benchmarks import build_benchmark  # noqa: E402
 from read_only_research_rpc import ResearchDataError, load_research_evidence_bundle  # noqa: E402
+from verified_history_features import build_last20_entity_features  # noqa: E402
 from sports_leader_mcp import (  # noqa: E402
     SportsLeaderMCPError, get_eight_direction_slates, get_game_odds, get_game_summary, get_slate,
     list_sports_and_leagues, list_tools as list_sports_data_tools,
@@ -226,6 +227,36 @@ def research_bundle(
             sport, before_utc, page_size=page_size,
             max_rows_per_table=max_rows_per_table,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ResearchDataError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/research/last20")
+def research_last20_features(
+    sport: str,
+    entity_name: str,
+    before_utc: str,
+    x_mfq_research_access: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Build a strict last-20 window from 1+1 corroborated history only."""
+    expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
+    if not expected or not x_mfq_research_access or not hmac.compare_digest(
+        expected, x_mfq_research_access
+    ):
+        raise HTTPException(status_code=401, detail="Research access denied")
+    try:
+        bundle = load_research_evidence_bundle(
+            sport, before_utc, entity_names=[entity_name],
+            page_size=500, max_rows_per_table=5000,
+        )
+        result = build_last20_entity_features(
+            bundle.get("entity_match_history", []), sport, entity_name, before_utc, n=20
+        )
+        result["raw_history_rows_received"] = len(bundle.get("entity_match_history", []))
+        result["prediction_eligible"] = False
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ResearchDataError as exc:
