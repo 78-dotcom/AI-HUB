@@ -34,6 +34,14 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         conflict = self.row(0, "control", score="4-2")
         self.assertEqual(len(verified_history_rows([rows[0], conflict], "NHL", "2026-12-01T00:00:00Z")), 0)
 
+    def test_two_urls_from_one_owner_do_not_count_as_two_sources(self):
+        primary_a = self.row(0, "primary", source_id="source-a", source_url="https://a.example/game/0")
+        primary_b = self.row(0, "primary", source_id="source-b", source_url="https://b.example/game/0")
+        self.assertEqual(
+            verified_history_rows([primary_a, primary_b], "NHL", "2026-12-01T00:00:00Z"),
+            [],
+        )
+
     def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
         a = self.row(0, "primary")
         b = self.row(0, "control")
