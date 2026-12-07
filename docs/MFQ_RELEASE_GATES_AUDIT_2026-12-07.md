@@ -311,3 +311,15 @@ Official references checked:
 - https://api.openligadb.de/index.html
 
 The current source registry records ODbL commercial-use rights and fair-use limitations. Do not treat the absence of an API key as unlimited throughput or guaranteed service availability. The current repository's general `data_ingest.py` has a generic User-Agent without contact details but does not implement an OpenLigaDB collector; any future OpenLigaDB adapter must set the requested contact-bearing User-Agent and central cache/rate-limit behavior before live use.
+
+
+### Raw observation provenance and collector gap
+
+The 7,223 live raw observations are heavily skewed toward unapproved candidates:
+- UW-Madison 2019 women's volleyball dataset: 5,178 observations, source disabled, no upstream owner mapped. It is a historical single-source dataset, not current 2026/27 volleyball coverage.
+- OpenFootball main dataset: 415 observations across 294 canonical events; enabled, rights-cleared, owner mapped.
+- OpenLigaDB: 295 observations across 295 canonical events; enabled, rights-cleared, independently owner-mapped.
+- OpenFootball England 2025/26: 381 observations, enabled/rights-cleared, but same upstream owner as OpenFootball main.
+- The remaining 959 observations are spread across disabled/unlicensed or owner-incomplete candidates; they are research candidates only and must not enter verified history.
+
+The dedicated `mfq.openligadb_match_staging` table currently has zero rows. The reviewed `research/match-factor-quantum/data_ingest.py` does not implement an OpenLigaDB collector; its generic User-Agent also lacks the contact detail requested by OpenLigaDB's API terms. Thus the current 295 OpenLigaDB observations exist in Supabase, but a reproducible, version-controlled API collection path was not found in the reviewed ingestion module. This is a pipeline reproducibility gap, not a reason to discard already licensed ODbL observations. A future collector must implement the provider's last-change polling, central cache, fair-use request spacing/jitter, 429/5xx backoff and contact-bearing User-Agent, then persist raw payload hashes and exact retrieval timestamps to staging before fact verification.
