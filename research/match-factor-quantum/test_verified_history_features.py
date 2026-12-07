@@ -209,6 +209,8 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("GRANT SELECT ON mfq.verified_score_history TO anon", access_sql)
         self.assertIn("HAVING count(DISTINCT s.upstream_owner_id) >= 3", access_sql)
         self.assertIn("corroborating_upstream_owner_ids", access_sql)
+        self.assertIn("JOIN mfq.source_owner_registry own", access_sql)
+        self.assertIn("own.verification_basis", access_sql)
         self.assertIn("when 'bayern munich' then 'bayern munchen'", access_sql)
         self.assertIn("upper(h.result) AS result", access_sql)
         self.assertIn("h.score ~", access_sql)
