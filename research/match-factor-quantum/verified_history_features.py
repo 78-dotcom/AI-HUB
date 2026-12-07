@@ -110,30 +110,32 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         # Independence is defined by the canonical upstream owner ID, not
         # by a display/key alias. Multiple registry keys for one upstream
         # provider must never satisfy the 1+1 verification threshold.
+        # Select only the reviewed primary and independent control. Any
+        # additional candidate without one of these two reviewed roles is
+        # ignored; it is neither fetched as a requirement nor counted.
+        primary_rows = [r for r in candidates if str(r.get("source_role") or "").strip().lower() == "primary"]
+        control_rows = [r for r in candidates if str(r.get("source_role") or "").strip().lower() == "control"]
+        if len(primary_rows) != 1 or len(control_rows) != 1:
+            continue
+        pair = [primary_rows[0], control_rows[0]]
         upstream_owners = {
             str(r["upstream_owner_id"]).strip()
-            for r in candidates
+            for r in pair
             if str(r.get("upstream_owner_id") or "").strip()
         }
-        owner_keys = {str(r["owner_key"]).strip() for r in candidates}
-        source_ids = {str(r["source_id"]).strip() for r in candidates}
-        signatures = {_field_signature(r) for r in candidates}
-        source_roles = [str(r.get("source_role") or "").strip().lower() for r in candidates]
-        # Exactly one reviewed primary and one reviewed independent control
-        # are required. Unknown/missing roles fail closed; tiers and names are
-        # not used to infer a role. A third source is neither required nor allowed.
+        owner_keys = {str(r["owner_key"]).strip() for r in pair}
+        source_ids = {str(r["source_id"]).strip() for r in pair}
+        signatures = {_field_signature(r) for r in pair}
         if (
-            len(candidates) != 2
-            or len(source_ids) != 2
+            len(source_ids) != 2
             or len(upstream_owners) != 2
             or len(owner_keys) != 2
             or len(signatures) != 1
-            or source_roles.count("primary") != 1
-            or source_roles.count("control") != 1
         ):
             continue
-        # The newest copy is used only after all required fields agree.
-        selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
+        source_roles = ["primary", "control"]
+        # The newest copy is used only after the selected pair agrees.
+        selected = max(pair, key=lambda r: _utc(r["collected_at_utc"]))
         item = dict(selected)
         item["independent_owner_count"] = len(upstream_owners)
         item["corroborating_owner_keys"] = sorted(owner_keys)
