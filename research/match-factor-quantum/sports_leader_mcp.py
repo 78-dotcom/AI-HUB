@@ -625,7 +625,12 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
-                                team_obj["mfq_last20_team_games"] = result_data
+                                recent_games = _last20_completed_rows(result_data, date)
+                                team_obj["mfq_last20_team_games"] = {
+                                    **result_data,
+                                    "games": recent_games,
+                                } if isinstance(result_data, dict) else {"games": recent_games}
+                                team_obj["mfq_last20_team_game_count"] = len(recent_games)
                                 team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
                 elif kind == "team_schedule":
