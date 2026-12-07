@@ -47,7 +47,7 @@ def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
 
 
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
-    """Return one row per canonical entity-match group after three-source verification."""
+    """Return one row per canonical entity-match group after 1+1 verification."""
     cutoff = _utc(cutoff_utc)
     sport_key = sport.strip().upper()
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -66,10 +66,12 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         source_url = str(row.get("source_url") or "").strip()
         # Disabled sources and incomplete ownership provenance must never
         # corroborate a match, even if their rows happen to agree.
-        if row.get("source_enabled") is not True:
+        if row.get("source_enabled") is not True or row.get("source_rights_cleared") is not True:
             continue
         if not (event_key and entity_key and owner and upstream_owner_id
                 and verification_basis and source_id and source_url):
+            continue
+        if not _source_url_matches_base_url(row):
             continue
         try:
             captured = _utc(row.get("collected_at_utc"))
@@ -169,7 +171,7 @@ def build_last20_verified_score_features(
     rows: list[dict[str, Any]], sport: str, entity_name: str,
     before_utc: str, n: int = 20,
 ) -> dict[str, Any]:
-    """Build last-20 from the pre-verified three-source final-score view."""
+    """Build last-20 from the pre-verified 1+1 final-score view."""
     if n < 1:
         raise ValueError("n must be >= 1")
     cutoff = _utc(before_utc)
@@ -193,15 +195,12 @@ def build_last20_verified_score_features(
                 owner_count = int(row.get("independent_owner_count") or 0)
             except (TypeError, ValueError):
                 continue
-            owners = row.get("corroborating_sources")
+            owner_keys = row.get("corroborating_owner_keys")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count < 3 or not isinstance(owners, list):
+            if owner_count < 2 or not isinstance(owner_keys, list):
                 continue
-            owner_ids = row.get("corroborating_upstream_owner_ids")
-            if not isinstance(owner_ids, list) or len({str(x).strip() for x in owner_ids if str(x).strip()}) < 3:
-                continue
-            if len({str(x).strip() for x in owners if str(x).strip()}) < 3:
+            if len({str(x).strip() for x in owner_keys if str(x).strip()}) < 2:
                 continue
             if not all(str(row.get(field) or "").strip() for field in (
                 "competition", "season", "entity_name", "opponent_name", "result", "score",
@@ -250,8 +249,8 @@ def build_last20_verified_score_features(
                 if isinstance(r.get("lineup_context"), dict) else None
             ),
             "independent_owner_count": int(r["independent_owner_count"]),
-            "corroborating_sources": sorted({str(x) for x in r["corroborating_sources"]}),
-            "corroborating_upstream_owner_ids": sorted({str(x) for x in r["corroborating_upstream_owner_ids"]}),
+            "corroborating_sources": sorted({str(x) for x in r.get("corroborating_sources", [])}),
+            "corroborating_owner_keys": sorted({str(x) for x in r["corroborating_owner_keys"]}),
             "lineups_verified": False,
             "xg_available": False,
             "shots_available": False,
@@ -261,7 +260,7 @@ def build_last20_verified_score_features(
             if count < n else
             "Twenty matches are available only within the verified Bundesliga 2025/2026 dataset; this is not the latest 20 across the current 2026/2027 season or all competitions."
         ),
-        "verification_rule": "three independent upstream owners",
+        "verification_rule": "one primary plus one independent control source",
         "history_source": "mfq.verified_score_history",
         "most_recent_verified_match_date": str(games[-1]["match_date"]) if games else None,
         "current_form_complete": False,
@@ -290,11 +289,18 @@ def build_last20_entity_features(
     if n < 1:
         raise ValueError("n must be >= 1")
     verified = verified_history_rows(rows, sport, before_utc)
-    entity = entity_name.strip().casefold()
-    selected = [
-        r for r in verified
-        if str(r.get("entity_name", "")).strip().casefold() == entity
-    ]
+    if sport.strip().upper() == "FOOTBALL":
+        entity = _normalize_football_team(entity_name)
+        selected = [
+            r for r in verified
+            if _normalize_football_team(r.get("entity_name")) == entity
+        ]
+    else:
+        entity = entity_name.strip().casefold()
+        selected = [
+            r for r in verified
+            if str(r.get("entity_name", "")).strip().casefold() == entity
+        ]
     selected.sort(key=lambda r: (str(r.get("match_date")), str(r.get("canonical_event_key"))))
     games = selected[-n:]
 
