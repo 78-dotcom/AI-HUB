@@ -52,12 +52,12 @@ jobs:
           declare
               row_count integer;
           begin
-              select count(*) into row_count from mfq.verified_score_history;
+              select count(*) into row_count from mfq.research_score_history_1plus1;
               if row_count <> 2 then
                   raise exception 'expected 2 team-perspective rows, got %', row_count;
               end if;
               if exists (
-                  select 1 from mfq.verified_score_history
+                  select 1 from mfq.research_score_history_1plus1
                   where canonical_event_key in (
                       'event-negative-duplicate-primary',
                       'event-negative-unregistered-control',
@@ -66,8 +66,11 @@ jobs:
               ) then
                   raise exception 'negative provenance fixture was incorrectly admitted';
               end if;
+              if (select count(*) from mfq.verified_score_history) <> 0 then
+                  raise exception 'research-only score bridge populated the QC-verified model-history object';
+              end if;
               if exists (
-                  select 1 from mfq.verified_score_history
+                  select 1 from mfq.research_score_history_1plus1
                   where independent_owner_count <> 2
                      or cardinality(corroborating_source_ids) <> 2
                      or cardinality(corroborating_upstream_owner_ids) <> 2
@@ -78,15 +81,15 @@ jobs:
               ) then
                   raise exception 'exact 1+1 provenance assertion failed';
               end if;
-              if (select count(*) from mfq.verified_score_history where entity_name='FC Bayern München' and score='2-1' and result='W') <> 1 then
+              if (select count(*) from mfq.research_score_history_1plus1 where entity_name='FC Bayern München' and score='2-1' and result='W') <> 1 then
                   raise exception 'home team score/result orientation failed';
               end if;
-              if (select count(*) from mfq.verified_score_history where entity_name='RB Leipzig' and score='1-2' and result='L') <> 1 then
+              if (select count(*) from mfq.research_score_history_1plus1 where entity_name='RB Leipzig' and score='1-2' and result='L') <> 1 then
                   raise exception 'away team score/result orientation failed';
               end if;
               if exists (
                   select canonical_event_key,canonical_entity_key
-                  from mfq.verified_score_history
+                  from mfq.research_score_history_1plus1
                   group by canonical_event_key,canonical_entity_key
                   having count(*) > 1
               ) then
