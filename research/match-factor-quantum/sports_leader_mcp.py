@@ -315,7 +315,7 @@ def _event_count(value: Any) -> int | None:
     return None
 
 
-def get_eight_direction_slates(date: str) -> dict[str, Any]:
+def get_eight_direction_slates(date: str, include_identity_checks: bool = True) -> dict[str, Any]:
     """Fetch one date's supported slates across the eight MFQ directions."""
     if len(date) != 8 or not date.isdigit():
         raise ValueError("date must be YYYYMMDD")
@@ -460,7 +460,7 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
 
     roster_tasks: dict[tuple[str, str, str], None] = {}
     league_catalog_tasks: dict[tuple[str, str], None] = {}
-    for game, direction, sport, league, event_id in preview_tasks.values():
+    for game, direction, sport, league, event_id in preview_tasks.values() if include_identity_checks else []:
         if direction in {"NHL", "NBA", "AMERICAN_FOOTBALL"}:
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
@@ -476,8 +476,9 @@ def get_eight_direction_slates(date: str) -> dict[str, Any]:
         "league_catalogs_requested": len(league_catalog_tasks),
         "league_catalogs_ok": 0,
         "identity_flags": 0,
+        "identity_checks_skipped": not include_identity_checks,
     })
-    if roster_tasks or league_catalog_tasks:
+    if include_identity_checks and (roster_tasks or league_catalog_tasks):
         # The provider enforces a shared request budget. The slate, preview and
         # last-ten phases can use up one minute; wait for the next window before
         # requesting rosters and league membership.
