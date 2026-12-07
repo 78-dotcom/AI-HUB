@@ -30,6 +30,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-openfootball", "owner-openligadb"],
             "corroborating_sources": ["OpenFootball", "OpenLigaDB"],
+            "corroborating_source_ids": ["source-openfootball", "source-openligadb"],
+            "corroborating_owner_keys": ["openfootball_project", "openligadb_project"],
             "latest_collected_at_utc": "2026-11-21T00:00:00Z",
             "canonical_event_key": "event-1",
             "canonical_entity_key": "bayern",
@@ -76,6 +78,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         row["independent_owner_count"] = 2
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
+        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb"]
+        row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project"]
         rpc.return_value = self.bundle([row])
         result = load_research_evidence_bundle(
             "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
@@ -90,6 +94,8 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "result": "W", "score": "6-4 6-4", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b"],
             "corroborating_sources": ["Provider A", "Provider B"],
+            "corroborating_source_ids": ["source-a", "source-b"],
+            "corroborating_owner_keys": ["owner-key-a", "owner-key-b"],
             "canonical_event_key": "tennis-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
         }
