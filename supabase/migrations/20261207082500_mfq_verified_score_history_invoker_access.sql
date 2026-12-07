@@ -87,6 +87,18 @@ WHERE s.enabled IS TRUE
   AND s.upstream_owner_id IS NOT NULL
   AND NULLIF(btrim(own.owner_key), '') IS NOT NULL
   AND NULLIF(btrim(own.verification_basis), '') IS NOT NULL
+  AND NULLIF(btrim(s.base_url), '') IS NOT NULL
+  AND o.source_url ~ '^https://[^/:?#]+'
+  AND (
+    lower(regexp_replace(substring(o.source_url from '^https://([^/:?#]+)'), '^www\.', '')) =
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    OR lower(regexp_replace(substring(o.source_url from '^https://([^/:?#]+)'), '^www\.', '')) LIKE '%.' ||
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    OR (
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', '')) = 'github.com'
+      AND lower(regexp_replace(substring(o.source_url from '^https://([^/:?#]+)'), '^www\.', '')) = 'raw.githubusercontent.com'
+    )
+  )
   AND NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
 GROUP BY o.canonical_event_key, o.canonical_fact_key
@@ -142,6 +154,7 @@ JOIN mfq.research_sources source
  AND source.rights_cleared IS TRUE
  AND source.rights_reviewed_at_utc IS NOT NULL
  AND NULLIF(btrim(source.rights_notes), '') IS NOT NULL
+ AND NULLIF(btrim(source.base_url), '') IS NOT NULL
 JOIN mfq.source_owner_registry source_owner
   ON source_owner.upstream_owner_id = source.upstream_owner_id
  AND NULLIF(btrim(source_owner.owner_key), '') IS NOT NULL
