@@ -193,12 +193,15 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         rpc_sql = rpc_migration.read_text(encoding="utf-8")
         self.assertEqual(rpc_sql.count("s.enabled as source_enabled"), 2)
         self.assertEqual(rpc_sql.count("s.rights_cleared as source_rights_cleared"), 2)
-        self.assertEqual(rpc_sql.count("s.rights_reviewed_at_utc"), 2)
-        self.assertEqual(rpc_sql.count("s.rights_notes"), 2)
+        self.assertGreaterEqual(rpc_sql.count("s.rights_reviewed_at_utc"), 4)
+        self.assertGreaterEqual(rpc_sql.count("s.rights_notes"), 4)
         self.assertEqual(rpc_sql.count("s.base_url"), 2)
         self.assertNotIn("s.owner_key", rpc_sql)
         self.assertIn("own.owner_key", rpc_sql)
         self.assertIn("'verified_score_history'", rpc_sql)
+        self.assertIn("SET statement_timeout TO '10s'", rpc_sql)
+        self.assertIn("no_rights_cleared_owner_mapped_source_for_sport", rpc_sql)
+        self.assertIn("IF 'FOOTBALL' = ANY(v_sport_labels)", rpc_sql)
 
         access_migration = root / "supabase/migrations/20261207082500_mfq_verified_score_history_invoker_access.sql"
         access_sql = access_migration.read_text(encoding="utf-8")
