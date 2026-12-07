@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 import mfq_quantum_lab
+from supabase_archive_client import ArchiveClientError
 
 
 def evidence_pair(name):
@@ -326,6 +327,14 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(len(payload["portfolio"]), 1)
         self.assertEqual(payload["portfolio"][0]["classical_score_100"], 80.0)
         self.assertFalse(payload["hardware_qpu"])
+
+        with patch("hybrid_engine.validate_registered_evidence", side_effect=ArchiveClientError("registry unavailable", 503)):
+            blocked = self.client.post("/api/hybrid/analyze", json={
+                "candidates": [candidate], "max_picks": 1,
+                "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
+                "qaoa_shots": 128, "seed": 17,
+            })
+        self.assertEqual(blocked.status_code, 503)
 
         candidate["evidence_refs"].pop("lineups_injuries")
         with patch("hybrid_engine.validate_registered_evidence"):
