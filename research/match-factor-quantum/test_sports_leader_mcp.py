@@ -122,7 +122,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         ), patch.object(client.time, "sleep") as sleep:
             tools = client.list_tools()
         self.assertEqual(tools[0]["name"], "get_slate")
-        sleep.assert_called_once_with(1)
+        sleep.assert_called_once_with(2)
 
     def test_call_tool_parses_json_text_content(self):
         result = {
