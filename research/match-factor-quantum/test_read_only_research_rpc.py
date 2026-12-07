@@ -13,6 +13,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             "research_observations": {"total": 0, "rows": []},
             "entity_match_history": {"total": 0, "rows": []},
             "verified_score_history": {"total": len(verified_rows), "rows": verified_rows},
+            "verified_entity_match_history": {"total": 0, "rows": []},
         }
 
     def row(self):
