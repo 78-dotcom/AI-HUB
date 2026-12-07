@@ -65,6 +65,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
 
         self.assertEqual(len(tools), 2)
         self.assertEqual(seen["body"]["method"], "tools/list")
+        self.assertEqual(seen["body"]["_meta"], {})
         self.assertEqual(seen["headers"]["mcp-protocol-version"], "2026-07-28")
         self.assertIn("application/json", seen["headers"]["accept"])
 
