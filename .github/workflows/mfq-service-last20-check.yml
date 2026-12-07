@@ -6,6 +6,7 @@ on:
       - fix/mfq-service-last20-rights-2026-12-07
       - fix/mfq-nhl-legacy-route-rights-gate-2026-12-07
       - mfq-quantum-lab-service
+      - mfq/exact-1plus1-history-gate
     paths:
       - "mfq_quantum_lab.py"
       - "research/match-factor-quantum/**"
