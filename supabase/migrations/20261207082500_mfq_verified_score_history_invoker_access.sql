@@ -59,9 +59,8 @@ AS $function$
   from normalized;
 $function$;
 
--- Rebuild the verified facts views under the current three-independent-owner rule.
--- Two-source rows remain available only in raw research tables and are not
--- admitted to verified training/backtest windows.
+-- Rebuild verified facts under the current three-independent-owner and
+-- rights-cleared policy. Two-source rows remain unverified and are excluded.
 CREATE OR REPLACE VIEW mfq.verified_research_facts AS
 SELECT
   md5(concat_ws('|', o.canonical_event_key, o.canonical_fact_key)) AS fact_key,
@@ -96,6 +95,9 @@ HAVING count(DISTINCT s.upstream_owner_id) >= 3
    AND count(DISTINCT o.subject) = 1
    AND count(DISTINCT o.fact_type) = 1;
 
+-- The score view is a projection of facts confirmed by three independent
+-- rights-cleared upstream owners. The OpenFootball entity row must itself be
+-- one of those owners and its team-oriented score must match the fact value.
 CREATE OR REPLACE VIEW mfq.verified_score_history AS
 SELECT
   h.sport,
@@ -161,35 +163,33 @@ JOIN mfq.verified_research_facts f
  AND f.fact_type = 'final_score_after_90'
  AND f.independent_owner_count >= 3
 CROSS JOIN LATERAL (
-  SELECT substring(h.canonical_event_key, '^mfq:v1:event:(.*)-- already-verified football score views under the same archive-key RLS gate.
--- The underlying base tables retain their existing anon SELECT grants and RLS.
-ALTER VIEW mfq.verified_research_facts SET (security_invoker = true);
-ALTER VIEW mfq.verified_score_history SET (security_invoker = true);
-
-GRANT SELECT ON mfq.verified_research_facts TO anon;
-GRANT SELECT ON mfq.verified_score_history TO anon;
-GRANT EXECUTE ON FUNCTION mfq.normalize_football_team(text) TO anon;
-)::jsonb AS parts
+  SELECT substring(h.canonical_event_key, '^mfq:v1:event:(.*)$')::jsonb AS parts
 ) event_parts
 WHERE h.sport = 'FOOTBALL'
   AND h.entity_type = 'team'
   AND h.canonical_event_key IS NOT NULL
   AND h.canonical_entity_key IS NOT NULL
+  AND source.upstream_owner_id::text = ANY(f.corroborating_upstream_owner_ids)
   AND (
     (
       mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
       AND mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts ->> 4)
+      AND h.score = (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
     )
     OR
     (
       mfq.normalize_football_team(h.entity_name) = mfq.normalize_football_team(event_parts.parts ->> 4)
       AND mfq.normalize_football_team(h.opponent_name) = mfq.normalize_football_team(event_parts.parts ->> 3)
+      AND h.score = (f.fact_value ->> 'away_score') || '-' || (f.fact_value ->> 'home_score')
     )
   );
 
--- Permit the protected SECURITY INVOKER research RPC to read the
--- already-verified football score views under the same archive-key RLS gate.
--- The underlying base tables retain their existing anon SELECT grants and RLS.
+COMMENT ON VIEW mfq.verified_research_facts IS
+'Facts requiring three independent rights-cleared upstream owners with exact field agreement.';
+
+COMMENT ON VIEW mfq.verified_score_history IS
+'Football score history requiring three independent rights-cleared upstream owners; entity source must be part of the corroborating owner set and its score must match. Not prediction-eligible until the feature pipeline validates its point-in-time window.';
+
 ALTER VIEW mfq.verified_research_facts SET (security_invoker = true);
 ALTER VIEW mfq.verified_score_history SET (security_invoker = true);
 
