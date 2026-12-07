@@ -9,9 +9,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 FACTOR_WEIGHTS = {
     "statistics_form": 25,
@@ -22,6 +23,20 @@ FACTOR_WEIGHTS = {
     "odds_movement": 10,
 }
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
+
+
+class EvidenceSourceRef(BaseModel):
+    source_id: UUID
+    upstream_owner_id: UUID
+    url: str = Field(min_length=12, max_length=2000)
+
+    @field_validator("url")
+    @classmethod
+    def validate_https_url(cls, value: str) -> str:
+        parsed = urlsplit(value.strip())
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("evidence source URL must be HTTPS without embedded credentials")
+        return value.strip()
 
 
 class FactorScores(BaseModel):
@@ -49,7 +64,7 @@ class ClassicalCandidate(BaseModel):
     captured_at_utc: datetime
     factors: FactorScores
     upset_scenario: UpsetScenario
-    evidence_refs: dict[str, list[str]] = Field(default_factory=dict)
+    evidence_refs: dict[str, list[EvidenceSourceRef]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_prematch_snapshot(self):
@@ -63,17 +78,23 @@ class ClassicalCandidate(BaseModel):
 def _valid_evidence_pair(value: Any) -> bool:
     if not isinstance(value, list) or len(value) != 2:
         return False
-    hosts = []
+    source_ids = set()
+    owner_ids = set()
     for reference in value:
+        source_id = getattr(reference, "source_id", None)
+        owner_id = getattr(reference, "upstream_owner_id", None)
+        url = str(getattr(reference, "url", "")).strip()
         try:
-            parsed = urlsplit(str(reference).strip())
-            if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-                return False
-            hosts.append(parsed.hostname.lower().removeprefix("www."))
+            parsed = urlsplit(url)
         except ValueError:
             return False
-    return len(set(hosts)) == 2
-
+        if not source_id or not owner_id or parsed.scheme != "https" or not parsed.hostname:
+            return False
+        if parsed.username or parsed.password:
+            return False
+        source_ids.add(str(source_id))
+        owner_ids.add(str(owner_id))
+    return len(source_ids) == 2 and len(owner_ids) == 2
 
 def score_candidate(candidate: ClassicalCandidate) -> dict[str, Any]:
     factors = candidate.factors.model_dump()
