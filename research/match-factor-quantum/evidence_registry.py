@@ -97,7 +97,9 @@ def validate_registered_evidence(candidate: Any) -> None:
                 f"{evidence_kind} source IDs or upstream-owner IDs do not match the registry",
                 422,
             )
-    if candidate.market_odds and candidate.market_bookmaker not in actual_names_by_kind.get("odds_movement", set()):
+    market_odds = getattr(candidate, "market_odds", None)
+    market_bookmaker = str(getattr(candidate, "market_bookmaker", "")).strip()
+    if market_odds and market_bookmaker not in actual_names_by_kind.get("odds_movement", set()):
         raise ArchiveClientError(
             "market_bookmaker must match one of the registered odds-source owners",
             422,
