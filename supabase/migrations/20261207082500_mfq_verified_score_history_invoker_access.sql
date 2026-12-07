@@ -79,11 +79,14 @@ SELECT
     AS corroborating_upstream_owner_ids
 FROM mfq.research_observations o
 JOIN mfq.research_sources s ON s.source_id = o.source_id
+JOIN mfq.source_owner_registry own ON own.upstream_owner_id = s.upstream_owner_id
 WHERE s.enabled IS TRUE
   AND s.rights_cleared IS TRUE
   AND s.rights_reviewed_at_utc IS NOT NULL
   AND NULLIF(btrim(s.rights_notes), '') IS NOT NULL
   AND s.upstream_owner_id IS NOT NULL
+  AND NULLIF(btrim(own.owner_key), '') IS NOT NULL
+  AND NULLIF(btrim(own.verification_basis), '') IS NOT NULL
   AND NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
 GROUP BY o.canonical_event_key, o.canonical_fact_key
