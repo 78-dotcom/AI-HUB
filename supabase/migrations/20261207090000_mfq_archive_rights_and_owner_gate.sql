@@ -76,10 +76,12 @@ BEGIN
     IF p_min_distinct_owners NOT IN (1, 2) THEN
         RAISE EXCEPTION 'minimum distinct owner count must be 1 or 2' USING ERRCODE = '22023';
     END IF;
-    IF p_cutoff_utc IS NULL OR jsonb_typeof(p_sources) IS DISTINCT FROM 'array'
-       OR jsonb_array_length(p_sources) < p_min_distinct_owners
+    IF p_cutoff_utc IS NULL OR jsonb_typeof(p_sources) IS DISTINCT FROM 'array' THEN
+        RAISE EXCEPTION 'source evidence list must be a JSON array with a cutoff' USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_array_length(p_sources) < p_min_distinct_owners
        OR jsonb_array_length(p_sources) > 20 THEN
-        RAISE EXCEPTION 'source evidence list is invalid' USING ERRCODE = '22023';
+        RAISE EXCEPTION 'source evidence list length is invalid' USING ERRCODE = '22023';
     END IF;
     IF EXISTS (
         SELECT 1
