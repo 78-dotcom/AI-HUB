@@ -106,7 +106,9 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["sample_size"], 20)
         self.assertEqual(result["wins"], 20)
         self.assertEqual(len(result["last_games"]), 20)
-        self.assertIsNone(result["data_warning"])
+        self.assertIn("opponent strength on match date", result["data_warning"])
+        self.assertIn("verified_lineups_and_absences", result["context_gaps"])
+        self.assertFalse(result["current_form_complete"])
         self.assertFalse(result["prediction_eligible"])
 
     def test_short_history_returns_warning_not_imputation(self):
