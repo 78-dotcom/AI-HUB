@@ -78,7 +78,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
             seen["body"] = json.loads(request.data.decode())
             return FakeResponse(json.dumps({
                 "jsonrpc": "2.0", "id": 1,
-                "result": {"content": [{"type": "text", "text": "{\\"events\\":[]}"}]},
+                "result": {"content": [{"type": "text", "text": json.dumps({"events": []})}]},
             }).encode())
 
         with patch.object(client.urllib.request, "urlopen", fake_open):
