@@ -6,18 +6,18 @@ The read-only database audit and a fresh GitHub Actions run on the deployed `mfq
 
 This report is diagnostic only. It does not promote any source, train a model, produce betting picks, or alter Production.
 
-**Policy supersession note — 2026-12-07:** The current user rule requires three
-genuinely independent upstream owners for every fact admitted to verified
-history, training or backtesting. The `cross-checked` labels and source counts
-in this earlier diagnostic are legacy labels, not proof of three-source
-verification. A current database check found 294 score-fact groups with exactly
-two upstream owners and zero with three; all 588 associated team-perspective
-rows are therefore excluded from verified training/backtest samples. A direct
-comparison found 236/588 rows (118 events) in the current Production
-`verified_score_history` view disagree with the raw team-oriented score/result;
-the view must not be used. The pending three-source rewrite uses team-oriented
-result/score and validates it against the fact value without guessing
-home/away from canonical-key order.
+**Policy supersession note — 2026-12-07:** The global rule is exactly one
+primary source plus one independent control source for all eight directions.
+The earlier three-owner gate was incorrect and has been superseded. The
+294 event-level score-fact groups with exactly two upstream owners meet the
+source-count requirement, but they do not by themselves prove team-perspective
+scores for both participating teams. The old score view's 236/588 mismatch
+finding remains a data-quality warning: verified team-score history must be
+built only from two independent entity-history records that agree on the
+canonical entity, result and team-perspective score. Do not infer home/away
+orientation from sorted canonical keys or event-level home/away score facts.
+Until such entity-level pairs exist, the verified team-score view must remain
+empty and the rows must stay out of training and backtests.
 
 ## 1. Read-only Supabase snapshot
 

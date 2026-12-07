@@ -35,13 +35,14 @@ Read directly from Supabase on 2026-12-07:
 
 | View | Rows | Independent owner count |
 |---|---:|---:|
-| `mfq.verified_research_facts` | 294 | 2 for every row |
-| `mfq.verified_score_history` | 588 | 2 for every row |
+| `mfq.verified_research_facts` | 294 | exactly 2 for every row |
+| `mfq.verified_score_history` | 0 after the corrective rebuild | n/a — no independently matched team-perspective entity pairs yet |
 | `mfq.verified_entity_match_history` | 0 | n/a |
+| `mfq.verified_entity_match_history_1plus1` | 0 until a second entity-history owner is ingested | n/a |
 
-The definitions of `verified_research_facts` and `verified_entity_match_history` already use a minimum of two distinct mapped upstream owners and require exact agreement across their grouped fields. The earlier three-owner statement in this report was incorrect and is superseded by this document.
+Verified facts require exactly two distinct mapped upstream owners: one primary plus one independent control, with exact agreement across grouped fields. A third source is neither required nor counted. The earlier three-owner statement in this report was incorrect and is superseded by this document.
 
-`verified_score_history` contains 588 team-perspective rows: 18 Bundesliga teams × 34 matches in season 2025/2026. Every row has two independent upstream owners (OpenFootball + OpenLigaDB). It is a verified final-score projection only; xG, shots, player metrics and lineups are unavailable/unverified. Its latest match date is in May 2026, so it is a historical baseline, not the current 2026/2027 last-20 form.
+The former 588-row `verified_score_history` projection was not sufficiently verified at team-entity level: event-level OpenFootball/OpenLigaDB score agreement does not prove which score belongs to the home or away team in each entity row. The corrective view now requires exactly two independent entity-history records to agree on the same team's score and result. Until a second owner supplies those entity-level rows, `verified_score_history` must remain empty. The old 588 rows are not a valid team-form baseline.
 
 ## Raw history quality labels
 
@@ -59,7 +60,7 @@ Current `mfq.entity_match_history` labels by sport (live query):
 | TENNIS | 10 | 10 | 0 | 0 |
 | VOLLEYBALL | 52 | 52 | 0 | 0 |
 
-A `cross_checked` label alone is not sufficient proof of the required 1+1 pair. The canonical event/entity keys, source-owner mappings, independent upstream lineage and exact field agreement must be checked. Conversely, the two-owner verified views are the relevant database gate, not a three-owner threshold.
+A `cross_checked` label alone is not sufficient proof of the required 1+1 pair. The canonical event/entity keys, source-owner mappings, independent upstream lineage and exact field agreement must be checked. The database gate is exactly two independent upstream owners, not a three-owner threshold and not an open-ended minimum.
 
 ## Source lineage controls
 
@@ -93,8 +94,8 @@ The 4,846 volleyball match-result observations and 332 team-season aggregates or
 
 ## Remaining engineering gaps
 
-1. The raw history contains 32,778 rows, but only 588 score-history rows and 294 research facts pass the stored 1+1 gate; verified_entity_match_history remains empty.
-2. PR #76 now adds a read-only /api/research/last20 path that consumes verified_score_history separately from raw entity history. It marks the Bundesliga 2025/2026 sample as historical baseline only, flags current-form completeness as false, and keeps every row prediction_eligible=false. The change is on the PR branch, not deployed.
+1. The raw history contains 32,778 rows. The event-level `verified_research_facts` view has 294 exact 1+1 groups; the team-perspective `verified_score_history` and `verified_entity_match_history_1plus1` views remain empty because a second independent entity-history source is not yet ingested. The former 588-row score projection was removed as unsafe.
+2. PR #76 adds a read-only /api/research/last20 path that consumes `verified_score_history` separately from raw entity history. Under the corrected view it will return no team-form rows until the exact 1+1 entity-level pair exists; raw rows remain excluded. Every row remains prediction_eligible=false. The change is on the PR branch, not deployed.
 3. Current-season 2026/2027 football results are not present in the verified score view. The 2025/2026 baseline must not be presented as the latest current-season form.
 4. Seven directions have no 20+ verified history at all. Football has a 20+ verified sample only for 18 teams in the stale 2025/2026 Bundesliga dataset; none of the eight directions has a complete current-season 2026/2027 verified last-20 window.
 5. mfq.predictions, mfq.odds_snapshots and mfq.settlements are empty; mfq.bet_journal has one WATCHLIST row. No calibrated probabilities, ROI or performance claims can be made.
