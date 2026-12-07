@@ -16,6 +16,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 from classical_engine import EvidenceSourceRef, FactorScores, UpsetScenario, ClassicalCandidate, score_candidate
+from evidence_registry import validate_registered_evidence
+from supabase_archive_client import ArchiveClientError
 
 from quantum_optimizer import (
     build_qubo,
@@ -392,7 +394,11 @@ def create_hybrid_router(slot: BoundedSemaphore) -> APIRouter:
                 detail="Quantum simulator is busy; retry shortly",
             )
         try:
+            for candidate in request.candidates:
+                validate_registered_evidence(candidate)
             return analyze_hybrid(request)
+        except ArchiveClientError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
         except (ValueError, KeyError, TypeError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         finally:
