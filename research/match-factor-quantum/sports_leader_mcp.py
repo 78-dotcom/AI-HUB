@@ -262,6 +262,11 @@ def _collect_team_ids(value: Any) -> set[str]:
                     if isinstance(row, dict) and row.get("id") is not None
                 }
         ids: set[str] = set()
+        display_keys = ("name", "abbrev", "displayName", "teamName")
+        if value.get("id") is not None and any(value.get(key) for key in display_keys):
+            ids.add(str(value["id"]))
+        if value.get("teamId") is not None and any(value.get(key) for key in display_keys):
+            ids.add(str(value["teamId"]))
         for child in value.values():
             ids.update(_collect_team_ids(child))
         return ids
