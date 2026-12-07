@@ -9,11 +9,11 @@ from __future__ import annotations
 import math
 from threading import BoundedSemaphore
 from typing import Any
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
 from pydantic import Field, model_validator
 
+from classical_engine import _valid_evidence_pair
 from hybrid_engine import HybridAnalyzeRequest, HybridCandidate, analyze_hybrid
 
 SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
@@ -33,30 +33,15 @@ class SportsIntelligenceCandidate(HybridCandidate):
                 "statistics_form", "lineups_injuries", "tactics_opponent",
                 "motivation_psychology", "fatigue_schedule", "odds_movement",
             )
-            invalid_refs = []
-            for name in required:
-                references = self.evidence_refs.get(name)
-                if not isinstance(references, list) or len(references) != 2:
-                    invalid_refs.append(name)
-                    continue
-                hosts = []
-                for reference in references:
-                    try:
-                        parsed = urlsplit(str(reference).strip())
-                        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-                            invalid_refs.append(name)
-                            break
-                        hosts.append(parsed.hostname.lower().removeprefix("www."))
-                    except ValueError:
-                        invalid_refs.append(name)
-                        break
-                if len(hosts) != 2 or len(set(hosts)) != 2:
-                    invalid_refs.append(name)
+            invalid_refs = [
+                name for name in required
+                if not _valid_evidence_pair(self.evidence_refs.get(name))
+            ]
             if invalid_refs:
-                unique_invalid = sorted(set(invalid_refs))
                 raise ValueError(
                     "each six-factor fact requires exactly one primary and one independent "
-                    "control HTTPS source; invalid factors: " + ", ".join(unique_invalid)
+                    "control source with distinct registered source IDs and upstream owners; "
+                    "invalid factors: " + ", ".join(invalid_refs)
                 )
         if not self.market_odds:
             return self
@@ -165,7 +150,7 @@ def create_sports_intelligence_router(slot: BoundedSemaphore) -> APIRouter:
                 "maximum_recommendations": 3,
                 "no_bet_is_valid": True,
                 "no_vig_method": "proportional_normalization",
-                "each_factor_requires_exactly_two_independent_https_sources": True,
+                "each_factor_requires_exactly_two_registered_sources_with_distinct_upstream_owners": True,
                 "evidence_url_reachability_checked": False,
             }
             return result
