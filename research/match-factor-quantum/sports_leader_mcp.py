@@ -626,25 +626,25 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
                                 team_obj["mfq_last20_team_games"] = result_data
-                                team_obj["mfq_last10_prediction_eligible"] = False
+                                team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
                 elif kind == "team_schedule":
                     sport, league, team_id = key
-                    last10 = _last10_completed_rows(result_data, date)
+                    last20 = _last20_completed_rows(result_data, date)
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
                         if direction != "FOOTBALL" or (game_sport, game_league) != (sport, league):
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") == team_id:
-                                team_obj["mfq_last10_team_games"] = last10
-                                team_obj["mfq_last10_team_schedule_source"] = "sports-leader-mcp get_team schedule"
-                                team_obj["mfq_last10_team_schedule_rows"] = len(last10)
-                                team_obj["mfq_last10_prediction_eligible"] = False
+                                team_obj["mfq_last20_team_games"] = last20
+                                team_obj["mfq_last20_team_schedule_source"] = "sports-leader-mcp get_team schedule"
+                                team_obj["mfq_last20_team_schedule_rows"] = len(last20)
+                                team_obj["mfq_last20_prediction_eligible"] = False
                     enrichment["soccer_team_schedules_ok"] += 1
                 else:
                     sport, league, athlete_id = key
-                    last10 = _last10_completed_rows(result_data, date)
+                    last20 = _last20_completed_rows(result_data, date)
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
                         if direction != "TENNIS" or (game_sport, game_league) != (sport, league):
                             continue
@@ -661,9 +661,9 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                                 or ""
                             ).strip()
                             if candidate == athlete_id:
-                                competitor["mfq_last10_player_games"] = last10
-                                competitor["mfq_last10_player_log_rows"] = len(last10)
-                                competitor["mfq_last10_prediction_eligible"] = False
+                                competitor["mfq_last20_player_games"] = last20
+                                competitor["mfq_last20_player_log_rows"] = len(last20)
+                                competitor["mfq_last20_prediction_eligible"] = False
                     enrichment["tennis_player_logs_ok"] += 1
             except (SportsLeaderMCPError, ValueError) as exc:
                 if kind == "preview":
@@ -678,7 +678,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
-                                team_obj["mfq_last10_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_error"] = str(exc)[:240]
                 elif kind == "team_schedule":
                     sport, league, team_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
@@ -687,7 +687,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
                             if str(team_obj.get("id") or "") == team_id:
-                                team_obj["mfq_last10_error"] = str(exc)[:240]
+                                team_obj["mfq_last20_error"] = str(exc)[:240]
                 else:
                     sport, league, athlete_id = key
                     for game, direction, game_sport, game_league, event_id in preview_tasks.values():
@@ -703,7 +703,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             continue
         for side in ("home", "away"):
             team_obj = game.get(side) or {}
-            for row in (team_obj.get("mfq_last10_team_games", []) or [])[:2]:
+            for row in (team_obj.get("mfq_last20_team_games", []) or [])[:2]:
                 if not isinstance(row, dict):
                     continue
                 historical_event_id = str(row.get("id") or row.get("eventId") or "").strip()
@@ -730,7 +730,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
-                            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                            for row in team_obj.get("mfq_last20_team_games", []) or []:
                                 if str(row.get("id") or row.get("eventId") or "") == historical_event_id:
                                     row["mfq_game_summary"] = summary
                                     row["mfq_game_summary_prediction_eligible"] = False
@@ -741,7 +741,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             continue
                         for side in ("home", "away"):
                             team_obj = game.get(side) or {}
-                            for row in team_obj.get("mfq_last10_team_games", []) or []:
+                            for row in team_obj.get("mfq_last20_team_games", []) or []:
                                 if str(row.get("id") or row.get("eventId") or "") == historical_event_id:
                                     row["mfq_game_summary_error"] = str(exc)[:240]
 
