@@ -43,7 +43,7 @@ jobs:
       - name: Test feature engineering
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_features
-      - name: Test three-source last-20 feature gate
+      - name: Test exact 1+1 last-20 evidence gate
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_verified_history_features
       - name: Test research RPC reader
