@@ -241,6 +241,19 @@ def build_last20_verified_score_features(
     }
 
 
+def choose_freshest_verified_history(
+    raw_result: dict[str, Any], verified_score_result: dict[str, Any]
+) -> dict[str, Any]:
+    """Choose the source whose verified sample ends latest before cutoff."""
+    def latest_match_date(features: dict[str, Any]) -> str:
+        dates = [str(game.get("date") or "") for game in features.get("last_games", [])]
+        return max(dates) if dates else ""
+
+    score_latest = latest_match_date(verified_score_result)
+    raw_latest = latest_match_date(raw_result)
+    return verified_score_result if score_latest and score_latest >= raw_latest else raw_result
+
+
 def build_last20_entity_features(
     rows: list[dict[str, Any]], sport: str, entity_name: str, before_utc: str, n: int = 20,
 ) -> dict[str, Any]:
