@@ -22,9 +22,11 @@ DECLARE
   v_observations jsonb := '[]'::jsonb;
   v_history jsonb := '[]'::jsonb;
   v_score_history jsonb := '[]'::jsonb;
+  v_verified_entity_history jsonb := '[]'::jsonb;
   v_observations_total bigint := 0;
   v_history_total bigint := 0;
   v_score_history_total bigint := 0;
+  v_verified_entity_history_total bigint := 0;
 BEGIN
   IF NOT mfq.mfq_archive_request_authorized() THEN
     RAISE insufficient_privilege USING MESSAGE = 'Valid MFQ archive credential is required';
@@ -79,7 +81,8 @@ BEGIN
       'source_gate', 'no_rights_cleared_owner_mapped_source_for_sport',
       'research_observations', pg_catalog.jsonb_build_object('total', 0, 'rows', '[]'::jsonb),
       'entity_match_history', pg_catalog.jsonb_build_object('total', 0, 'rows', '[]'::jsonb),
-      'verified_score_history', pg_catalog.jsonb_build_object('total', 0, 'rows', '[]'::jsonb)
+      'verified_score_history', pg_catalog.jsonb_build_object('total', 0, 'rows', '[]'::jsonb),
+      'verified_entity_match_history', pg_catalog.jsonb_build_object('total', 0, 'rows', '[]'::jsonb)
     );
   END IF;
 
@@ -225,6 +228,36 @@ BEGIN
   INTO v_history
   FROM page;
 
+  SELECT count(*)
+  INTO v_verified_entity_history_total
+  FROM mfq.verified_entity_match_history_3source h
+  WHERE h.latest_collected_at_utc < p_cutoff_utc
+    AND h.match_date < (p_cutoff_utc AT TIME ZONE 'UTC')::date
+    AND pg_catalog.upper(h.sport) = ANY(v_sport_labels)
+    AND (p_entity_names IS NULL OR h.entity_name = ANY(p_entity_names));
+
+  WITH page AS (
+    SELECT h.*
+    FROM mfq.verified_entity_match_history_3source h
+    WHERE h.latest_collected_at_utc < p_cutoff_utc
+      AND h.match_date < (p_cutoff_utc AT TIME ZONE 'UTC')::date
+      AND pg_catalog.upper(h.sport) = ANY(v_sport_labels)
+      AND (p_entity_names IS NULL OR h.entity_name = ANY(p_entity_names))
+    ORDER BY h.match_date DESC, h.latest_collected_at_utc DESC,
+             h.canonical_event_key, h.canonical_entity_key
+    LIMIT v_limit OFFSET v_offset
+  )
+  SELECT coalesce(
+    pg_catalog.jsonb_agg(
+      pg_catalog.to_jsonb(page)
+      ORDER BY page.match_date DESC, page.latest_collected_at_utc DESC,
+               page.canonical_event_key, page.canonical_entity_key
+    ),
+    '[]'::jsonb
+  )
+  INTO v_verified_entity_history
+  FROM page;
+
   -- Verified football scores are only relevant to football requests. Skipping
   -- this aggregate for other sports avoids needless work under the anon timeout.
   IF 'FOOTBALL' = ANY(v_sport_labels) THEN
@@ -280,7 +313,8 @@ BEGIN
     'source_gate', 'rights_cleared_reviewed_owner_mapped',
     'research_observations', pg_catalog.jsonb_build_object('total', v_observations_total, 'rows', v_observations),
     'entity_match_history', pg_catalog.jsonb_build_object('total', v_history_total, 'rows', v_history),
-    'verified_score_history', pg_catalog.jsonb_build_object('total', v_score_history_total, 'rows', v_score_history)
+    'verified_score_history', pg_catalog.jsonb_build_object('total', v_score_history_total, 'rows', v_score_history),
+    'verified_entity_match_history', pg_catalog.jsonb_build_object('total', v_verified_entity_history_total, 'rows', v_verified_entity_history)
   );
 END;
 $function$;
