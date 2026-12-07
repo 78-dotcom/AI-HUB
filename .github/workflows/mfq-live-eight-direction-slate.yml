@@ -1,0 +1,68 @@
+name: MFQ live eight-direction slate
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Slate date in YYYYMMDD (leave blank for today UTC)"
+        required: false
+        type: string
+  schedule:
+    - cron: "0 6 * * *"
+  push:
+    branches:
+      - mfq/read-only-research-adapter-2026-12-07
+    paths:
+      - ".github/workflows/mfq-live-eight-direction-slate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  collect-live-slates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch all supported eight-direction slates
+        working-directory: research/match-factor-quantum
+        env:
+          SPORTS_LEADER_MCP_URL: https://match-factor-sports-data.onrender.com/mcp
+          MFQ_SCAN_DATE: ${{ inputs.date }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from sports_leader_mcp import get_eight_direction_slates
+
+          scan_date = os.environ.get("MFQ_SCAN_DATE", "").strip()
+          if not scan_date:
+              scan_date = datetime.now(timezone.utc).strftime("%Y%m%d")
+          if len(scan_date) != 8 or not scan_date.isdigit():
+              raise SystemExit("MFQ_SCAN_DATE must be YYYYMMDD")
+
+          result = get_eight_direction_slates(scan_date)
+          result["retrieved_at_utc"] = datetime.now(timezone.utc).isoformat()
+          output = Path(f"mfq-eight-direction-slate-{scan_date}.json")
+          output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+          for direction, section in result["sports_directions"].items():
+              leagues = section.get("leagues", [])
+              counts = [
+                  f"{item['sport']}/{item['league']}={item.get('event_count')}"
+                  for item in leagues
+              ]
+              print(f"{direction}: {section['status']}; " + (", ".join(counts) or "no provider coverage"))
+          print(f"Saved {output}; prediction_eligible={result['prediction_eligible']}")
+          PY
+      - name: Upload read-only slate artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mfq-live-eight-direction-slate
+          path: research/match-factor-quantum/mfq-eight-direction-slate-*.json
+          retention-days: 7
