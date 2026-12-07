@@ -166,6 +166,15 @@ CI snapshot on the last pre-three-source code head
   the artifact. Therefore the storage boundary can accept an uncalibrated
   probability if called directly with the archive credential. Keep prediction
   archiving disabled until a database-level calibration gate is added.
+
+- Production `model_policies` now explicitly records
+  `prediction_archival_enabled=false`,
+  `independent_calibration_audit_required=true` and
+  `calibration_provenance_required=true`. These policy flags do not themselves
+  block the existing RPC. Pending migration `20261207082600` now makes the
+  `prediction` action fail closed until independent calibration approval.
+  Do not invoke the Production prediction action before that migration is
+  applied and verified.
 - The read-only validation action must remain distinct from prediction
   eligibility: it may report that source evidence passed, but must always
   return `prediction_eligible=false`.
