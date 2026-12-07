@@ -202,7 +202,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_global_exact_1plus1_migration_and_archive_thresholds(self):
         root = Path(__file__).resolve().parents[2]
-        migration_sql = (root / "supabase/migrations/20261207130000_mfq_global_exact_1plus1_enforcement.sql").read_text(encoding="utf-8").lower()
+        migration_sql = (root / "supabase/migrations/20261207110308_mfq_global_exact_1plus1_enforcement.sql").read_text(encoding="utf-8").lower()
         self.assertIn("count(distinct s.upstream_owner_id) = 2", migration_sql)
         self.assertIn("count(distinct h.source_id) = 2", migration_sql)
         self.assertIn("count(*) = 2", migration_sql)
@@ -224,7 +224,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("sourceEvidence(payload.data_sources, settled)", edge_sql)
         self.assertNotIn("minSources === 3", edge_sql)
         self.assertNotIn("at least three", edge_sql)
-        field_gate_sql = (root / "supabase/migrations/20261207133000_mfq_tighten_exact_pair_field_agreement.sql").read_text(encoding="utf-8").lower()
+        field_gate_sql = (root / "supabase/migrations/20261207110916_mfq_tighten_exact_pair_field_agreement.sql").read_text(encoding="utf-8").lower()
         self.assertIn("count(h.venue_or_surface) in (0,2)", field_gate_sql)
         self.assertIn("count(h.stats) in (0,2)", field_gate_sql)
         self.assertIn("count(h.lineup_context) in (0,2)", field_gate_sql)
