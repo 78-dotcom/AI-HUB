@@ -157,13 +157,13 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         else:
             probability_gate_reason = (
                 "Approved calibration hash and research portfolio switch are present; "
-                "this endpoint still does not verify the three-source last-20 data bundle."
+                "this endpoint still does not verify the exact 1+1 last-20 data bundle."
             )
         evaluated.append({
             **row,
             "classical_assessment": classical,
             "classical_gate": "READY" if classical_ready else "INCOMPLETE",
-            "probability_gate": "APPROVED_FOR_RESEARCH" if probability_ready else "BLOCKED",
+            "probability_gate": "APPROVED_FOR_RESEARCH" if probability_ready else ("INCOMPLETE" if provenance is None else "BLOCKED"),
             "probability_gate_reason": probability_gate_reason,
             "fair_odds": round(1.0 / p, 4),
             "classical_ev": round(ev, 6),
@@ -189,6 +189,10 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         return {
             "mode": "hybrid_classical_plus_local_qaoa",
             "status": "NO_BET",
+            "candidate_count": len(evaluated),
+            "eligible_count": 0,
+            "requested_max_picks": request.max_picks,
+            "selected_count": 0,
             "prediction_eligible": False,
             "research_only": True,
             "live_betting": False,
@@ -366,7 +370,7 @@ def analyze_hybrid(request: HybridAnalyzeRequest) -> dict[str, Any]:
         "live_betting": False,
         "warning": (
             "Research-only optimizer output, not a betting recommendation. "
-            "This endpoint does not verify three-source last-20 data; prediction_eligible "
+            "This endpoint does not verify exact 1+1 last-20 data; prediction_eligible "
             "therefore remains false. The local QAOA is classical state-vector emulation, "
             "not a physical QPU and not evidence of quantum advantage."
         ),
