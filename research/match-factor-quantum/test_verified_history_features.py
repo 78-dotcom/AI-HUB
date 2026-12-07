@@ -186,6 +186,15 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 1)
 
+        row["corroborating_source_ids"] = ["source-openfootball"]
+        result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 0)
+        row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb"]
+        row["corroborating_owner_keys"] = ["openfootball_project"]
+        result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
+        self.assertEqual(result["sample_size"], 0)
+        row["corroborating_owner_keys"] = ["openfootball_project", "openligadb_project"]
+
         row["independent_owner_count"] = 3
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Third"]
         row["corroborating_source_ids"] = ["source-openfootball", "source-openligadb", "source-third"]
