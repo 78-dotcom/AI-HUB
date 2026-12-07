@@ -58,6 +58,16 @@ jobs:
               end if;
               if exists (
                   select 1 from mfq.verified_score_history
+                  where canonical_event_key in (
+                      'event-negative-duplicate-primary',
+                      'event-negative-unregistered-control',
+                      'event-negative-missing-control'
+                  )
+              ) then
+                  raise exception 'negative provenance fixture was incorrectly admitted';
+              end if;
+              if exists (
+                  select 1 from mfq.verified_score_history
                   where independent_owner_count <> 2
                      or cardinality(corroborating_source_ids) <> 2
                      or cardinality(corroborating_upstream_owner_ids) <> 2
