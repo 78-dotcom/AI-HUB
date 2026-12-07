@@ -701,7 +701,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         game["mfq_athlete_log_error"] = str(exc)[:240]
 
     soccer_summary_tasks: dict[tuple[str, str, str], None] = {}
-    # Two newest completed match summaries per team; all ten schedule rows remain
+    # Two newest completed match summaries per team; all twenty schedule rows remain
     # attached for form/context, while detailed summaries stay within provider budget.
     for game, direction, sport, league, event_id in preview_tasks.values():
         if direction != "FOOTBALL":
