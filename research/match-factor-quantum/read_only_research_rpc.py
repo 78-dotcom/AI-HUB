@@ -195,6 +195,8 @@ def load_research_evidence_bundle(
                         or len(unique_owner_ids) != 2
                         or len(unique_owner_ids) != owner_count
                         or len(unique_source_names) != 2
+                        or len(unique_source_ids) != 2
+                        or len(unique_owner_keys) != 2
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
@@ -242,5 +244,5 @@ def load_research_evidence_bundle(
         "counts": totals,
         "prediction_eligible": False,
         "status": "research_only",
-        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the exact-1plus1-independent-owner and documented-rights gate. Raw research is rights-cleared and owner-mapped but remains unverified until 1+1 agreement. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
+        "warning": "Only verified_score_history and verified_entity_match_history rows have passed the exact 1+1 gate: exactly two source IDs, two upstream-owner IDs and two owner-registry keys with documented rights. Raw research remains unverified until exact 1+1 agreement. All returned rows remain prediction-ineligible; verified score rows contain no xG, shots or verified lineups.",
     }
