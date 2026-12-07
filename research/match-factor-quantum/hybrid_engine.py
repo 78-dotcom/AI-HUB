@@ -90,7 +90,7 @@ class HybridCandidate(BaseModel):
     correlations: dict[str, float] = Field(default_factory=dict)
     factors: FactorScores | None = None
     upset_scenario: UpsetScenario | None = None
-    evidence_refs: dict[str, str] = Field(default_factory=dict)
+    evidence_refs: dict[str, list[str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_prematch_snapshot(self):
