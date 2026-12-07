@@ -7,6 +7,7 @@ of its raw data without owner approval.
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -91,6 +92,8 @@ def fetch_khl_matches(date: str) -> dict[str, Any]:
     """Fetch KHL regular-season events on the requested Moscow calendar date."""
     if len(date) != 8 or not date.isdigit():
         raise ValueError("KHL Webcaster date must be YYYYMMDD")
+    if os.environ.get("MFQ_KHL_RIGHTS_CLEARED", "").strip().lower() != "true":
+        raise KHLWebcasterError("KHL Webcaster ingestion is blocked pending written rights clearance.")
 
     year = int(date[:4])
     month = int(date[4:6])
