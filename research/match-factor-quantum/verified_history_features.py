@@ -214,12 +214,24 @@ def build_last20_verified_score_features(
                 continue
             owner_names = row.get("corroborating_sources")
             owner_ids = row.get("corroborating_upstream_owner_ids")
+            source_ids = row.get("corroborating_source_ids")
+            owner_keys = row.get("corroborating_owner_keys")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
-            if owner_count != 2 or not isinstance(owner_names, list) or not isinstance(owner_ids, list):
+            if (
+                owner_count != 2
+                or not isinstance(owner_names, list)
+                or not isinstance(owner_ids, list)
+                or not isinstance(source_ids, list)
+                or not isinstance(owner_keys, list)
+            ):
                 continue
             unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
+            unique_source_ids = {str(x).strip() for x in source_ids if str(x).strip()}
+            unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()}
             if len(unique_owner_ids) != 2 or len(unique_owner_ids) != owner_count:
+                continue
+            if len(unique_source_ids) != 2 or len(unique_owner_keys) != 2:
                 continue
             if len({str(x).strip() for x in owner_names if str(x).strip()}) != 2:
                 continue
@@ -271,6 +283,8 @@ def build_last20_verified_score_features(
             ),
             "independent_owner_count": int(r["independent_owner_count"]),
             "corroborating_sources": sorted({str(x) for x in r.get("corroborating_sources", [])}),
+            "corroborating_source_ids": sorted({str(x) for x in r.get("corroborating_source_ids", [])}),
+            "corroborating_owner_keys": sorted({str(x) for x in r.get("corroborating_owner_keys", [])}),
             "corroborating_upstream_owner_ids": sorted({str(x) for x in r["corroborating_upstream_owner_ids"]}),
             "lineups_verified": False,
             "xg_available": False,
