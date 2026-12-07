@@ -46,6 +46,11 @@ class SportsIntelligenceCandidate(HybridCandidate):
                 )
         if not self.market_odds:
             return self
+        odds_pair = self.evidence_refs.get("odds_movement")
+        if not _valid_evidence_pair(odds_pair):
+            raise ValueError("market odds require exactly one primary and one independent control source")
+        if self.market_source not in {reference.url for reference in odds_pair}:
+            raise ValueError("market_source must be one member of the registered odds 1+1 pair")
         if not 2 <= len(self.market_odds) <= 10:
             raise ValueError("market_odds must contain 2 to 10 mutually exclusive outcomes")
         if self.selection not in self.market_odds:
