@@ -1,0 +1,177 @@
+"""Server-side, credential-gated reader for MFQ research evidence.
+
+Calls one narrow Supabase RPC. The archive credential is sent only in a
+private header from Render to Supabase; it is never returned to callers.
+Every row remains research-only and prediction-ineligible.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import urllib.error
+import urllib.request
+from datetime import date, datetime, timezone
+from typing import Any
+
+RPC_NAME = "mfq_read_research_bundle"
+MAX_PAGE_SIZE = 500
+MAX_ROWS = 5000
+SUPPORTED_SPORTS = {
+    "NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL",
+    "NFL", "NCAA_FOOTBALL", "VOLLEYBALL", "MLB",
+}
+
+
+class ResearchDataError(RuntimeError):
+    """Raised when the research-only data contract cannot be met."""
+
+
+def _credentials() -> tuple[str, str, str]:
+    base = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    publishable = os.environ.get("SUPABASE_PUBLISHABLE_KEY", "").strip()
+    archive_key = os.environ.get("MFQ_ARCHIVE_KEY", "").strip()
+    if not base.startswith("https://") or not publishable or not archive_key:
+        raise ResearchDataError("Supabase research credentials are not configured server-side.")
+    return base, publishable, archive_key
+
+
+def _utc(value: str) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError) as exc:
+        raise ResearchDataError("before_utc must be a valid ISO-8601 timestamp.") from exc
+    if parsed.tzinfo is None:
+        raise ResearchDataError("before_utc must include an explicit timezone.")
+    parsed = parsed.astimezone(timezone.utc)
+    if parsed > datetime.now(timezone.utc):
+        raise ResearchDataError("before_utc cannot be in the future.")
+    return parsed
+
+
+def _rpc(
+    sport: str, cutoff: datetime, limit: int, offset: int,
+    fact_types: list[str] | None, entity_names: list[str] | None,
+) -> dict[str, Any]:
+    base, publishable, archive_key = _credentials()
+    body = json.dumps({
+        "p_sport": sport,
+        "p_cutoff_utc": cutoff.isoformat(),
+        "p_limit": limit,
+        "p_offset": offset,
+        "p_fact_types": fact_types,
+        "p_entity_names": entity_names,
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        f"{base}/rest/v1/rpc/{RPC_NAME}",
+        data=body,
+        headers={
+            "apikey": publishable,
+            "Authorization": f"Bearer {publishable}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Content-Profile": "public",
+            "X-MFQ-Archive-Key": archive_key,
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(500).decode("utf-8", errors="replace")
+        raise ResearchDataError(
+            f"Supabase research RPC failed (HTTP {exc.code}): {detail}"
+        ) from exc
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise ResearchDataError("Supabase research RPC is unreachable.") from exc
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ResearchDataError("Supabase research RPC returned invalid JSON.") from exc
+    if not isinstance(payload, dict) or payload.get("prediction_eligible") is not False:
+        raise ResearchDataError("Supabase returned an invalid or unsafe research bundle.")
+    return payload
+
+
+def load_research_evidence_bundle(
+    sport: str,
+    before_utc: str,
+    *,
+    fact_types: list[str] | None = None,
+    entity_names: list[str] | None = None,
+    page_size: int = 250,
+    max_rows_per_table: int = 2000,
+) -> dict[str, Any]:
+    normalized = str(sport or "").strip().upper()
+    if normalized not in SUPPORTED_SPORTS:
+        raise ValueError(f"Unsupported Match-Factor sport: {normalized}")
+    if not 1 <= page_size <= MAX_PAGE_SIZE:
+        raise ValueError(f"page_size must be between 1 and {MAX_PAGE_SIZE}")
+    if not 1 <= max_rows_per_table <= MAX_ROWS:
+        raise ValueError(f"max_rows_per_table must be between 1 and {MAX_ROWS}")
+    if fact_types is not None and (not fact_types or any(not str(x).strip() for x in fact_types)):
+        raise ValueError("fact_types must contain non-empty values.")
+    if entity_names is not None and (not entity_names or any(not str(x).strip() for x in entity_names)):
+        raise ValueError("entity_names must contain non-empty values.")
+
+    cutoff = _utc(before_utc)
+    observations: list[dict[str, Any]] = []
+    history: list[dict[str, Any]] = []
+    totals = {"research_observations": 0, "entity_match_history": 0}
+    offset = 0
+
+    while offset < max_rows_per_table:
+        size = min(page_size, max_rows_per_table - offset)
+        bundle = _rpc(normalized, cutoff, size, offset, fact_types, entity_names)
+        if bundle.get("sport_filter") != normalized:
+            raise ResearchDataError("Supabase returned a different sport filter.")
+        if _utc(str(bundle.get("cutoff_utc"))) != cutoff:
+            raise ResearchDataError("Supabase returned a different point-in-time cutoff.")
+
+        for key, target, time_field in (
+            ("research_observations", observations, "observed_at_utc"),
+            ("entity_match_history", history, "collected_at_utc"),
+        ):
+            section = bundle.get(key)
+            if not isinstance(section, dict) or not isinstance(section.get("rows"), list):
+                raise ResearchDataError(f"Supabase returned malformed {key}.")
+            totals[key] = int(section.get("total", 0))
+            for row in section["rows"]:
+                if not isinstance(row, dict) or row.get("prediction_eligible") is not False:
+                    raise ResearchDataError(f"{key} contains an unsafe row.")
+                captured = _utc(str(row.get(time_field)))
+                if captured > cutoff:
+                    raise ResearchDataError(f"{key} contains post-cutoff evidence.")
+                if not row.get("source_id") or not row.get("source_url"):
+                    raise ResearchDataError(f"{key} contains a row without provenance.")
+                if str(row.get("sport", "")).upper() != normalized:
+                    raise ResearchDataError(f"{key} contains a row for another sport.")
+                if key == "entity_match_history":
+                    try:
+                        event_date = date.fromisoformat(str(row.get("match_date"))[:10])
+                    except (TypeError, ValueError) as exc:
+                        raise ResearchDataError("History contains an invalid match_date.") from exc
+                    if event_date >= cutoff.date():
+                        raise ResearchDataError("History contains an event on/after cutoff date.")
+                item = dict(row)
+                item["_mfq_table"] = key
+                item["eligibility_status"] = "research_only_unverified"
+                target.append(item)
+
+        offset += size
+        if offset >= min(totals.values()) and all(
+            len(bundle[key]["rows"]) < size for key in totals
+        ):
+            break
+        if all(offset >= totals[key] for key in totals):
+            break
+
+    return {
+        "sport": normalized,
+        "before_utc": cutoff.isoformat(),
+        "research_observations": observations,
+        "entity_match_history": history,
+        "counts": totals,
+        "prediction_eligible": False,
+        "status": "research_only",
+        "warning": "Raw research is not a verified prediction input. Independent QC and source-rights gates remain mandatory.",
+    }
