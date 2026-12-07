@@ -197,6 +197,7 @@ async function archiveOdds(payload: Record<string, unknown>) {
       bookmaker,
       source_id: sourceId,
       source_url: parsedSourceUrl.toString(),
+      data_sources: sources,
       captured_at_utc: new Date(captured).toISOString(),
     },
   });
