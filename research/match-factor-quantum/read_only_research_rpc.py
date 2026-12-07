@@ -14,6 +14,8 @@ from datetime import date, datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
+from source_roles import exact_primary_control, source_metadata
+
 RPC_NAME = "mfq_read_research_bundle"
 MAX_PAGE_SIZE = 500
 MAX_ROWS = 5000
@@ -182,33 +184,73 @@ def load_research_evidence_bundle(
                         raise ResearchDataError(f"{key} contains an event on/after cutoff date.")
                 if key in {"verified_score_history", "verified_entity_match_history"}:
                     owner_ids = row.get("corroborating_upstream_owner_ids")
-                    owner_count = int(row.get("independent_owner_count") or 0)
-                    unique_owner_ids = (
-                        {str(x).strip() for x in owner_ids if str(x).strip()}
-                        if isinstance(owner_ids, list) else set()
-                    )
-                    allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
-                    source_names = row.get("corroborating_sources")
-                    unique_source_names = {str(x).strip() for x in source_names if str(x).strip()} if isinstance(source_names, list) else set()
                     source_ids = row.get("corroborating_source_ids")
-                    unique_source_ids = {str(x).strip() for x in source_ids if str(x).strip()} if isinstance(source_ids, list) else set()
                     owner_keys = row.get("corroborating_owner_keys")
-                    unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()} if isinstance(owner_keys, list) else set()
+                    source_names = row.get("corroborating_sources")
+                    owner_count = int(row.get("independent_owner_count") or 0)
+                    arrays = (owner_ids, source_ids, owner_keys, source_names)
+                    if not all(isinstance(value, list) for value in arrays):
+                        raise ResearchDataError(f"{key} contains malformed provenance arrays.")
+                    unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
+                    unique_source_ids = {str(x).strip() for x in source_ids if str(x).strip()}
+                    unique_owner_keys = {str(x).strip() for x in owner_keys if str(x).strip()}
+                    unique_source_names = {str(x).strip() for x in source_names if str(x).strip()}
                     if (
                         owner_count != 2
-                        or len(unique_owner_ids) != 2
-                        or len(unique_owner_ids) != owner_count
-                        or len(unique_source_names) != 2
-                        or len(unique_source_ids) != 2
-                        or len(unique_owner_keys) != 2
+                        or len(owner_ids) != 2 or len(unique_owner_ids) != 2
+                        or len(source_ids) != 2 or len(unique_source_ids) != 2
+                        or len(owner_keys) != 2 or len(unique_owner_keys) != 2
+                        or len(source_names) != 2 or len(unique_source_names) != 2
+                    ):
+                        raise ResearchDataError(f"{key} must contain exactly two unique sources and two unique upstream owners.")
+                    reviewed = {
+                        source_id: source_metadata(source_id, normalized)
+                        for source_id in unique_source_ids
+                    }
+                    primary_ids = [
+                        source_id for source_id, meta in reviewed.items()
+                        if meta and meta["role"] == "primary"
+                    ]
+                    control_ids = [
+                        source_id for source_id, meta in reviewed.items()
+                        if meta and meta["role"] == "control"
+                    ]
+                    if len(primary_ids) != 1 or len(control_ids) != 1:
+                        raise ResearchDataError(f"{key} does not contain exactly one reviewed primary and one reviewed control.")
+                    pair_source_ids = sorted((primary_ids[0], control_ids[0]))
+                    pair_metadata = [reviewed[source_id] for source_id in pair_source_ids]
+                    pair_owner_ids = sorted({meta["upstream_owner_id"] for meta in pair_metadata})
+                    pair_owner_keys = sorted({meta["owner_key"] for meta in pair_metadata})
+                    pair_source_names = sorted({meta["source_name"] for meta in pair_metadata})
+                    allowed_entity_types = {"player", "athlete", "individual"} if normalized == "TENNIS" else {"team"}
+                    if (
+                        len(pair_owner_ids) != 2
+                        or len(pair_owner_keys) != 2
+                        or set(pair_owner_ids) != unique_owner_ids
+                        or set(pair_owner_keys) != unique_owner_keys
+                        or not exact_primary_control(
+                            pair_source_ids, normalized,
+                            owner_ids=pair_owner_ids, owner_keys=pair_owner_keys,
+                        )
                         or not row.get("canonical_event_key")
                         or not row.get("canonical_entity_key")
                         or str(row.get("entity_type", "")).strip().lower() not in allowed_entity_types
                         or not row.get("result")
                         or not row.get("score")
                     ):
-                        raise ResearchDataError(f"{key} failed its exact-1plus1-independent-owner provenance gate.")
-                    eligibility_status = "verified_1plus1_research_only"
+                        raise ResearchDataError(f"{key} failed its exact-1+1-independent-upstream-owner provenance gate.")
+                    item = dict(row)
+                    item["independent_owner_count"] = 2
+                    item["corroborating_source_ids"] = pair_source_ids
+                    item["corroborating_upstream_owner_ids"] = pair_owner_ids
+                    item["corroborating_owner_keys"] = pair_owner_keys
+                    item["corroborating_sources"] = pair_source_names
+                    item["corroborating_source_roles"] = [
+                        reviewed[source_id]["role"] for source_id in pair_source_ids
+                    ]
+                    item["_mfq_table"] = key
+                    item["eligibility_status"] = "verified_1plus1_research_only"
+                    target.append(item)
                 else:
                     if (
                         row.get("source_enabled") is not True
