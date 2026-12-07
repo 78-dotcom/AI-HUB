@@ -269,7 +269,7 @@ class SportsLeaderMCPTests(unittest.TestCase):
         }
         catalog = {"leagues": [{"sport": "tennis", "league": "atp"}]}
         with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
-            client, "get_slate", return_value={"events": [game]}
+            client, "get_slate", return_value={"games": [game]}
         ), patch.object(
             client, "get_game_preview", return_value={}
         ), patch.object(
