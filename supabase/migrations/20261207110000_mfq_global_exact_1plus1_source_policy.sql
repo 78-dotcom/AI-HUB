@@ -112,7 +112,7 @@ WITH (security_invoker = true) AS
 SELECT
   sport, competition, season, match_date, entity_type, entity_name,
   opponent_name, venue_or_surface, result, score, canonical_event_key,
-  canonical_entity_key, independent_owner_count, corroborating_owner_keys,
+  canonical_entity_key, independent_owner_count::integer AS independent_owner_count, corroborating_owner_keys,
   corroborating_upstream_owner_ids, corroborating_sources, source_urls,
   latest_collected_at_utc, prediction_eligible
 FROM mfq.verified_entity_match_history_1plus1;
