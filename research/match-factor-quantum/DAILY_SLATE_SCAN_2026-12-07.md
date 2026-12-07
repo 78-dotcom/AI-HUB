@@ -6,6 +6,10 @@
 
 This is a same-day research scan, not a validated production forecast, placed bet, or archived pre-match prediction.
 
+## Methodology supersession — last-20 standard
+
+This historical scan cites external last-ten form snapshots. It predates the MFQ standard changed on 2026-12-07 to **20 completed matches per team and 20 completed matches per tennis player**. Therefore this scan is not compliant with the current form-window standard and must not be used as a current model output, training example or qualifying backtest row. Its WATCH / NO BET disposition remains historical only.
+
 ## Conditional candidate — NBA
 
 **Miami Heat ML at Indiana Pacers**
