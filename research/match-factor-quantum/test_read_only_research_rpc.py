@@ -81,7 +81,7 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         row = {
             "sport": "NBA", "competition": "NBA", "match_date": "2026-11-20",
             "entity_type": "athlete", "entity_name": "Player A", "opponent_name": "Player B",
-            "result": "W", "score": "110-100", "independent_owner_count": 3,
+            "result": "W", "score": "110-100", "independent_owner_count": 2,
             "corroborating_upstream_owner_ids": ["owner-a", "owner-b", "owner-c"],
             "canonical_event_key": "nba-event-1", "canonical_entity_key": "player-a",
             "latest_collected_at_utc": "2026-11-21T00:00:00Z", "prediction_eligible": False,
