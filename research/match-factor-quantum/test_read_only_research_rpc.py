@@ -20,6 +20,12 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
             ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3180465d-c3da-4b1f-9097-6443564cce83"],
             "FOOTBALL",
         ))
+        self.assertFalse(exact_primary_control(
+            ["beeabad2-f90b-4507-ab6a-53a9ff801f3e", "3e3d66d5-4889-4202-86ed-5f12d73356d9"],
+            "FOOTBALL",
+            owner_ids=["wrong-owner", "bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3"],
+            owner_keys=["openfootball_project", "openligadb_project"],
+        ))
 
     def bundle(self, verified_rows, sport="FOOTBALL"):
         return {
@@ -69,6 +75,18 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
     def test_rejects_unknown_sources_even_when_names_claim_known_providers(self, rpc):
         row = self.row()
         row["corroborating_source_ids"] = ["unknown-primary", "unknown-control"]
+        rpc.return_value = self.bundle([row])
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
+            )
+
+    @patch("read_only_research_rpc._rpc")
+    def test_rejects_source_id_with_mismatched_registered_upstream_owner(self, rpc):
+        row = self.row()
+        row["corroborating_upstream_owner_ids"] = [
+            "wrong-owner", "bed812f4-93c5-4ec0-9de1-a9bbbf1e0cb3"
+        ]
         rpc.return_value = self.bundle([row])
         with self.assertRaises(ResearchDataError):
             load_research_evidence_bundle(
