@@ -81,6 +81,7 @@ SELECT
 FROM mfq.research_observations o
 JOIN mfq.research_sources s ON s.source_id = o.source_id
 WHERE s.enabled IS TRUE
+  AND s.rights_cleared IS TRUE
   AND s.upstream_owner_id IS NOT NULL
   AND NULLIF(btrim(o.canonical_event_key), '') IS NOT NULL
   AND NULLIF(btrim(o.canonical_fact_key), '') IS NOT NULL
@@ -148,6 +149,7 @@ JOIN mfq.research_sources source
   ON source.source_id = h.source_id
  AND source.source_name = 'OpenFootball Public Domain Results and Fixtures'
  AND source.enabled IS TRUE
+ AND source.rights_cleared IS TRUE
 JOIN mfq.verified_research_facts f
   ON f.canonical_event_key = h.canonical_event_key
  AND f.sport = 'FOOTBALL'
