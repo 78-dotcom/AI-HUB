@@ -187,7 +187,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_global_1plus1_migration_enforces_exact_primary_control_pair(self):
         root = Path(__file__).resolve().parents[2]
-        migration_sql = (root / "supabase/migrations/20261207100000_mfq_global_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
+        migration_sql = (root / "supabase/migrations/20261207110000_mfq_global_exact_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
         self.assertIn("verified_entity_match_history_1plus1", migration_sql)
         self.assertIn("having count(distinct s.upstream_owner_id) = 2", migration_sql)
         self.assertIn("p_min_distinct_owners <> 2", migration_sql)
