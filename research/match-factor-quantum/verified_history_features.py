@@ -284,6 +284,7 @@ def build_last20_verified_score_features(
             "independent_owner_count": int(r["independent_owner_count"]),
             "corroborating_sources": sorted({str(x) for x in r.get("corroborating_sources", [])}),
             "corroborating_source_ids": sorted({str(x) for x in r.get("corroborating_source_ids", [])}),
+            "corroborating_source_match_ids": sorted({str(x) for x in r.get("corroborating_source_match_ids", [])}),
             "corroborating_owner_keys": sorted({str(x) for x in r.get("corroborating_owner_keys", [])}),
             "corroborating_upstream_owner_ids": sorted({str(x) for x in r["corroborating_upstream_owner_ids"]}),
             "lineups_verified": False,
