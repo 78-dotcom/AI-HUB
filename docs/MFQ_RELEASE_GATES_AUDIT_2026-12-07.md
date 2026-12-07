@@ -339,3 +339,12 @@ A direct source-status join confirms the application-side rights gate excludes t
 - `entity_match_history`: 32,778 total; 7,206 from enabled + rights-cleared + owner-mapped OpenFootball; **25,572 quarantined** from disabled and rights-uncleared sources.
 
 The protected research RPC filters these rows out, so they are not eligible for model features or backtests. However, the rows remain persisted in Supabase. This is a separate data-retention/licence review item: determine whether each disabled/uncleared dataset may be retained even in quarantine. Do not read/use them for analysis, and do not bulk-delete them without an approved retention decision and backup/recovery plan.
+
+
+### Archive bearer-key scope and rotation risk
+
+The live `render-mfq` archive key is enabled and was last used at 2026-12-07 11:19:56 UTC. Its table has only `key_name`, `secret_sha256`, `enabled`, `created_at_utc` and `last_used_at_utc`; there is no expiry, scope or automatic rotation field. The key is stored hashed in Supabase and its raw value was not retrieved.
+
+The anon SELECT RLS policies on `research_sources`, `source_owner_registry`, `research_observations` and `entity_match_history` currently check only `mfq_archive_request_authorized()`. They do not independently filter source rights/enabled status. The protected bundle RPC applies its own source filters, but anyone who obtains the long-lived archive bearer key can query the raw tables directly and read quarantined/unlicensed rows.
+
+No unauthorised access was observed, and the key is not exposed in the client or logs inspected. Nevertheless, the key currently has broad raw-archive read scope and no expiry. High-priority hardening for a future reviewed migration: add key expiry/rotation and scope; split eligible-data reads from quarantine/admin reads; make anon RLS on the public research path enforce enabled + rights-cleared + owner-mapped sources, while retaining service-role-only access for quarantine review. Do not change the live policy or rotate the key during this frozen audit without a coordinated deployment and rollback plan.
