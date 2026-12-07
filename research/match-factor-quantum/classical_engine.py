@@ -20,7 +20,7 @@ FACTOR_WEIGHTS = {
     "fatigue_schedule": 10,
     "odds_movement": 10,
 }
-SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS")
+SPORTS = ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB")
 
 
 class FactorScores(BaseModel):
@@ -42,7 +42,7 @@ class UpsetScenario(BaseModel):
 
 class ClassicalCandidate(BaseModel):
     id: str = Field(min_length=1, max_length=80)
-    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS)$")
+    sport: str = Field(pattern=r"^(NHL|NBA|KHL|FOOTBALL|TENNIS|AMERICAN_FOOTBALL|VOLLEYBALL|MLB)$")
     event_id: str = Field(min_length=1, max_length=120)
     event_start_utc: datetime
     captured_at_utc: datetime
