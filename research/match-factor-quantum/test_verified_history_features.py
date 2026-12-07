@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from verified_history_features import verified_history_rows, build_last20_entity_features
@@ -79,6 +80,14 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["sample_size"], 1)
         self.assertIsNotNone(result["data_warning"])
         self.assertFalse(result["prediction_eligible"])
+
+    def test_rpc_migration_exposes_source_enablement_and_correct_owner_column(self):
+        root = Path(__file__).resolve().parents[2]
+        migration = root / "supabase/migrations/20261207082000_mfq_read_research_bundle_source_enabled.sql"
+        sql = migration.read_text(encoding="utf-8")
+        self.assertEqual(sql.count("s.enabled as source_enabled"), 2)
+        self.assertNotIn("s.owner_key", sql)
+        self.assertIn("own.owner_key", sql)
 
     def test_naive_timestamps_fail_closed(self):
         row = self.row(0, "primary", collected_at_utc="2026-11-03T00:00:00")
