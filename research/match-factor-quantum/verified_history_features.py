@@ -281,7 +281,7 @@ def build_last20_verified_score_features(
             if count < n else
             "Twenty matches are available within the currently corroborated competition/season scope; current-season coverage and other competitions must be checked separately."
         ),
-        "verification_rule": "two independent upstream owners",
+        "verification_rule": "exactly one primary plus one independent control source",
         "history_source": "mfq.verified_score_history",
         "most_recent_verified_match_date": str(games[-1]["match_date"]) if games else None,
         "current_form_complete": False,
@@ -364,6 +364,6 @@ def build_last20_entity_features(
             "Fewer than requested verified completed matches; no missing games were imputed."
             if count < n else None
         ),
-        "verification_rule": "two independent upstream owners",
+        "verification_rule": "exactly one primary plus one independent control source",
         "prediction_eligible": False,
     }
