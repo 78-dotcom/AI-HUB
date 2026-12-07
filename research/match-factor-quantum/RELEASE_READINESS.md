@@ -100,6 +100,16 @@ Audit snapshot: 2026-12-07 08:20 UTC, PR #76 head
   `verified_score_history`. PR #76 migrations 20261207082300,
   20261207082400 and 20261207082500 are pending; the deployed Render service
   does not expose `/api/research/last20`.
+- Render error logs show the Sports Data MCP client fails with HTTP 400. Root
+  cause found in the deployed `mfq-quantum-lab-service` branch:
+  `sports_leader_mcp.py` puts `_meta` inside JSON-RPC `params`, while the
+  Sports Data server's 2026-07-28 stateless protocol expects the metadata
+  envelope at the request level. The protocol versions match; the envelope
+  placement does not. No fix has been deployed.
+- The same Render smoke run reports the NHL protected research RPC timing out
+  with PostgreSQL statement timeout; the other seven directions return
+  responses, all with `prediction_eligible=false`. The NHL query path and
+  indexes still need inspection.
 - The three-source Python gate and regression tests are committed on the Draft
   PR branch, but the latest three-source changes have not been CI-tested or
   deployed. The old Production `verified_entity_match_history` view is
