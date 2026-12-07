@@ -64,12 +64,15 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         verification_basis = str(row.get("verification_basis") or "").strip()
         source_id = str(row.get("source_id") or "").strip()
         source_url = str(row.get("source_url") or "").strip()
-        # Disabled sources and incomplete ownership provenance must never
+        rights_reviewed_at = str(row.get("rights_reviewed_at_utc") or "").strip()
+        rights_notes = str(row.get("rights_notes") or "").strip()
+        # Disabled, unlicensed or undocumented-rights sources must never
         # corroborate a match, even if their rows happen to agree.
         if row.get("source_enabled") is not True or row.get("source_rights_cleared") is not True:
             continue
         if not (event_key and entity_key and owner and upstream_owner_id
-                and verification_basis and source_id and source_url):
+                and verification_basis and source_id and source_url
+                and rights_reviewed_at and rights_notes):
             continue
         if not _source_url_matches_base_url(row):
             continue
