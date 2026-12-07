@@ -49,6 +49,7 @@ def _rpc(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     body = json.dumps({
         "jsonrpc": "2.0",
         "id": 1,
+        "_meta": {},
         "method": method,
         **({"params": params} if params is not None else {}),
     }).encode("utf-8")
