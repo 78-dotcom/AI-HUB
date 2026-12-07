@@ -114,3 +114,7 @@ CI recheck after the audit documentation update (head
   head; adapter unit tests remain unverified on the latest code.
 - Pending migrations were moved after the Production head (20261207082206) so
   they do not appear out of order when the remaining changes are applied.
+- The read-only `validate_sources` archive action is in migration 20261207082600;
+  it returns `evidence_validation_passed=true` and `prediction_eligible=false`.
+  An unsafe intermediate migration that briefly returned `prediction_eligible=true`
+  was removed from the Draft branch.
