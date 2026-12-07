@@ -252,8 +252,10 @@ Deno.serve(async (req: Request) => {
     let result: unknown;
     switch (body.action) {
       case "prediction":
-        result = await archivePrediction(body.payload);
-        break;
+        return json({
+          error: "prediction archival is disabled until calibration is independently audited and approved",
+          prediction_eligible: false,
+        }, 409);
       case "odds":
         result = await archiveOdds(body.payload);
         break;
