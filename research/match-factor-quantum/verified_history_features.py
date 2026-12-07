@@ -73,15 +73,24 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
 
     verified: list[dict[str, Any]] = []
     for (event_key, entity_key), candidates in groups.items():
-        owners = {str(r["owner_key"]).strip() for r in candidates}
+        # Independence is defined by the canonical upstream owner ID, not
+        # by a display/key alias. Multiple registry keys for one upstream
+        # provider must never satisfy the 1+1 verification threshold.
+        upstream_owners = {
+            str(r["upstream_owner_id"]).strip()
+            for r in candidates
+            if str(r.get("upstream_owner_id") or "").strip()
+        }
+        owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        if len(owners) < 2 or len(signatures) != 1:
+        if len(upstream_owners) < 2 or len(signatures) != 1:
             continue
         # The newest copy is used only after all required fields agree.
         selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
         item = dict(selected)
-        item["independent_owner_count"] = len(owners)
-        item["corroborating_owner_keys"] = sorted(owners)
+        item["independent_owner_count"] = len(upstream_owners)
+        item["corroborating_owner_keys"] = sorted(owner_keys)
+        item["corroborating_upstream_owner_ids"] = sorted(upstream_owners)
         item["canonical_event_key"] = event_key
         item["canonical_entity_key"] = entity_key
         verified.append(item)
