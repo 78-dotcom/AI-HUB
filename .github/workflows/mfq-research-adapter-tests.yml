@@ -19,28 +19,23 @@ jobs:
       - name: Compile adapter and tests
         run: python -m py_compile research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/test_read_only_research_adapter.py
 
-      - name: Verify mfq PostgREST schema routing with publishable key
+      - name: Verify protected research RPC denies missing archive credential
         env:
           SUPABASE_URL: https://qklegntwetagsgdctrlr.supabase.co
           SUPABASE_PUBLISHABLE_KEY: sb_publishable_jPcyGe2QrIHAfQ1e-eNo7A_iBaPcNod
         run: |
-          set +e
-          code=$(curl --silent --show-error --output /tmp/mfq-rest-body.txt --write-out "%{http_code}" \
+          code=$(curl --silent --show-error --output /tmp/mfq-rpc-body.txt --write-out "%{http_code}" \
+            --request POST \
             --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
             --header "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
-            --header "Accept: application/json" \
-            --header "Accept-Profile: mfq" \
-            "$SUPABASE_URL/rest/v1/research_observations?select=observation_id&limit=1")
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            echo "PostgREST network request failed"
+            --header "Content-Type: application/json" \
+            --header "Content-Profile: public" \
+            --data '{"p_sport":"NBA","p_cutoff_utc":"2026-12-07T00:00:00Z","p_limit":1,"p_offset":0}' \
+            "$SUPABASE_URL/rest/v1/rpc/mfq_read_research_bundle")
+          echo "Unauthenticated research RPC HTTP status: $code"
+          if [ "$code" != "403" ]; then
+            echo "Expected HTTP 403 without the private archive credential:"
+            head -c 500 /tmp/mfq-rpc-body.txt
             exit 1
           fi
-          echo "PostgREST HTTP status: $code"
-          if [ "$code" = "406" ] || [ "$code" = "404" ] || [ "$code" -ge 500 ]; then
-            echo "mfq schema/table is not exposed or PostgREST is unavailable:"
-            head -c 500 /tmp/mfq-rest-body.txt
-            exit 1
-          fi
-          echo "Schema routing responded; public-role row access may still be denied by grants/RLS."
+          echo "Protected RPC correctly rejects requests without the private archive credential."
