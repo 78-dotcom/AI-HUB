@@ -225,13 +225,13 @@ def get_athlete_gamelog(sport: str, league: str, athlete_id: str) -> Any:
     })
 
 
-def get_team_game_stats(league: str, team: str, limit: int = 10) -> Any:
+def get_team_game_stats(league: str, team: str, limit: int = 20) -> Any:
     if league not in {"mlb", "nba", "nfl", "nhl", "cfb", "cbb"}:
         raise ValueError(f"Team game stats are not supported for {league}.")
     return call_tool("get_team_game_stats", {
         "league": league,
         "team": team,
-        "limit": min(max(int(limit), 1), 10),
+        "limit": min(max(int(limit), 1), 20),
         "order": "desc",
     })
 
@@ -392,13 +392,13 @@ def _row_is_completed(row: dict[str, Any]) -> bool:
     return any(row.get(key) is not None for key in ("result", "score", "opponent", "opponentName"))
 
 
-def _last10_completed_rows(value: Any, cutoff_date: str) -> list[dict[str, Any]]:
+def _last20_completed_rows(value: Any, cutoff_date: str) -> list[dict[str, Any]]:
     rows = [
         row for row in _extract_rows(value)
         if _row_date_key(row) and _row_date_key(row) < cutoff_date and _row_is_completed(row)
     ]
     rows.sort(key=_row_date_key, reverse=True)
-    return rows[:10]
+    return rows[:20]
 
 
 def _collect_team_ids(value: Any) -> set[str]:
@@ -596,7 +596,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             for (sport, league, event_id), (game, direction, sport, league, event_id) in preview_tasks.items()
         }
         futures.update({
-            pool.submit(get_team_game_stats, league, team, 10): ("history", (league, team))
+            pool.submit(get_team_game_stats, league, team, 20): ("history", (league, team))
             for league, team in team_history_tasks
         })
         futures.update({
@@ -625,7 +625,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj = game.get(side) or {}
                             candidate = str(team_obj.get("abbrev") or team_obj.get("id") or "").strip()
                             if candidate == team:
-                                team_obj["mfq_last10_team_games"] = result_data
+                                team_obj["mfq_last20_team_games"] = result_data
                                 team_obj["mfq_last10_prediction_eligible"] = False
                     enrichment["team_histories_ok"] += 1
                 elif kind == "team_schedule":
