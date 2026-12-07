@@ -170,6 +170,17 @@ WHERE h.sport = 'FOOTBALL'
   AND h.canonical_event_key IS NOT NULL
   AND h.canonical_entity_key IS NOT NULL
   AND source_owner.owner_key = ANY(f.corroborating_owner_keys)
+  AND h.source_url ~ '^https://[^/:?#]+'
+  AND (
+    lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) =
+      lower(regexp_replace(substring(source.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    OR lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) LIKE '%.' ||
+      lower(regexp_replace(substring(source.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    OR (
+      lower(regexp_replace(substring(source.base_url from '^https?://([^/:?#]+)'), '^www\.', '')) = 'github.com'
+      AND lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) = 'raw.githubusercontent.com'
+    )
+  )
   AND h.score ~ '^[0-9]+-[0-9]+$'
   AND (
     h.score = (f.fact_value ->> 'home_score') || '-' || (f.fact_value ->> 'away_score')
