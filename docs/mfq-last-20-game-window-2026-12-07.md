@@ -17,7 +17,7 @@ The cutoff is the scheduled event date. Rows on or after the cutoff date, rows n
 | KHL | 835 raw rows; 22 teams have 20+ raw scored events. KHL.ru and KHL Webcaster are disabled; they are one upstream owner. | No verified 20 |
 | Association football | 7,248 raw rows; 110 teams have 20+ raw scored events. OpenFootball + OpenLigaDB produce 588 verified team-perspective score rows for 18 Bundesliga teams × 34 matches in 2025/2026. | Historical 20+ exists for 18 teams, but no verified 2026/2027 current-form window |
 | Tennis | 10 raw player rows; no entity has 20 scored matches. Valuebetennis is a result-data candidate with field-level rights limitations; no independent pair is integrated. | No verified 20 |
-| American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. NFL has only 2 exact 1+1 event groups; nflverse shares the NFL upstream owner. | No verified 20 |
+| American football (NFL + NCAA) | 2,190 raw rows; 32 NFL teams and 26 NCAA teams have 20+ raw scored events. There are 0 eligible NFL 1+1 event groups after restricted ESPN/NFL/NCAA feeds were disabled; nflverse shares the NFL upstream owner. | No verified 20 |
 | Volleyball | 52 entity-history rows; separate 4,846 match-result observations and 332 season aggregates are from one 2019 UW-Madison dataset with unmapped per-match provenance. FIVB VIS is disabled pending rights. | No verified 20 |
 | MLB | 1,528 raw rows; 30 teams have 20+ raw scored events, but all lack canonical event keys. Retrosheet is licensed for commercial use with attribution but is not yet ingested. | No verified 20 |
 
