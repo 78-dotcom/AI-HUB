@@ -2,17 +2,21 @@
 
 ## Decision
 
-This addendum supersedes every earlier Match-Factor rule that required independent sources as a prerequisite for collection, historical use, or result settlement.
+This document is superseded by the global 1+1 evidence rule approved on 2026-12-07 and applies to all eight Match-Factor directions.
 
-Per explicit user approval on 2026-12-07:
-- Source independence is **not mandatory**.
-- A source is not rejected merely because it republishes, aggregates, wraps, or derives from another source.
-- One reliable source is sufficient for a fact to be stored with status `single_source`.
-- A second source is useful where available, but if it shares an upstream owner/family it is recorded as `dependent_cross_check`, not independent corroboration.
-- Record the source, upstream owner/family, known dataset/API lineage, observation timestamp, event timestamp, and field-level provenance when available.
-- Prefer reliability, coverage, freshness, field completeness, stable identifiers, correction history, and lawful intended use over theoretical independence.
+## Mandatory verification rule
 
-This is a change to the Match-Factor evidence policy, not a claim that dependent sources are independent.
+For every fact admitted to a verified historical view, model-training sample, backtest, or settled result, use **exactly one primary source plus exactly one independent control source**.
+
+- The primary source supplies the record.
+- One independent control source checks the same canonical event/fact and the required fields.
+- The two records must map to exactly two distinct `upstream_owner_id` values and agree on the required event identity, date, participants and field values.
+- A third source is neither required nor counted. The verified pair is exactly 1+1.
+- Multiple URLs, brands, APIs, mirrors or wrappers from one upstream owner count as one source and cannot fill both roles.
+- If the control source is missing, dependent, or disagrees, retain the primary record only in raw research with status `single_source` / `unverified`; exclude it from verified views, model training and backtests until reconciled.
+- Preserve source ID, upstream owner/family, URL, licence/rights review, capture timestamp, event timestamp and field-level lineage.
+
+One source may therefore be stored for research, but it is never treated as verified. Rights, freshness, canonical identity, exact agreement and point-in-time cutoffs remain mandatory.
 
 ## Fixed eight-direction source stack
 
@@ -30,9 +34,9 @@ This is a change to the Match-Factor evidence policy, not a claim that dependent
 ## Storage and confidence semantics
 
 - `confirmed`: the source is authoritative for the field and the record passed deterministic validation; this does not imply a second independent source.
-- `single_source`: one suitable source supplied the fact; preserve the source URL and timestamps.
-- `dependent_cross_check`: another source agrees but shares an upstream owner, dataset, feed, or known lineage.
-- `corroborated`: a second source agrees; use this label only when the evidence supports actual corroboration, without requiring it for storage.
+- `single_source`: one suitable source supplied the raw fact; research-only and unverified until the independent control agrees.
+- `dependent_cross_check`: another feed agrees but shares an upstream owner, dataset, feed, or known lineage; it does not satisfy the control-source requirement.
+- `corroborated`: the one independent control source agrees with the primary on the required fields; this is the only two-source verified state.
 - `provisional` / `unverified`: retain when the field is incomplete, stale, ambiguous, or not yet reconciled.
 
 Do not convert missing values to zero. Do not treat probable lineups or goalies as confirmed. Preserve original and corrected versions separately. For pre-match modelling, enforce event-time cutoffs and prevent future-information leakage.
@@ -44,10 +48,10 @@ This policy does not authorise paid APIs, subscriptions, trials, paid data packs
 ## Database implementation
 
 On 2026-12-07 the Supabase `mfq.model_policies` rows were updated to:
-- set `minimum_result_sources = 1`;
-- set `sources_must_be_independent = false` and `dependent_sources_allowed = true`;
+- set `minimum_result_sources = 2` (one primary + one independent control);
+- set `sources_must_be_independent = true` for verification and `dependent_sources_allowed = true` only for raw/context retention;
 - require dependency/upstream-family tracking;
-- make a second source optional and label same-upstream agreement as dependent;
+- require exactly one independent control source for verified status; same-upstream agreement remains dependent and cannot qualify;
 - preserve the existing eight-direction quality framework, last-20 form windows, opponent pregame context, and no-future-leakage requirements.
 
 The Supabase `mfq.research_sources` catalogue was extended with:
