@@ -183,6 +183,46 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found_on_official_roster")
         self.assertIn("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER", nhl["mfq_data_qc_flags"])
 
+    def test_soccer_last10_schedule_rows_receive_historical_game_summaries(self):
+        historical = {
+            "id": "historic-1",
+            "date": "2026-12-01T19:00Z",
+            "status": {"state": "post", "detail": "FT"},
+            "name": "HOME @ AWAY",
+            "competitors": [],
+        }
+        game = {
+            "eventId": "soccer-event-1",
+            "home": {"id": "99", "abbrev": "HOME", "name": "Home FC"},
+            "away": {"id": "243", "abbrev": "AWAY", "name": "Away FC"},
+        }
+        catalog = {"leagues": [{"sport": "soccer", "league": "esp.1"}]}
+        with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
+            client, "get_slate", return_value={"gameCount": 1, "games": [game]}
+        ), patch.object(
+            client, "get_game_preview", return_value={"injuries": {}}
+        ), patch.object(
+            client, "get_team_schedule", return_value={"events": [historical]}
+        ), patch.object(
+            client, "get_game_summary", return_value={"score": "2-1", "stats": {"shots": 12}}
+        ) as summary_call, patch.object(
+            client, "get_teams", return_value={"teams": [{"id": "99", "name": "Home FC"}, {"id": "243", "name": "Away FC"}]}
+        ), patch.object(client.time, "sleep"):
+            result = client.get_eight_direction_slates("20261207")
+
+        football_game = result["sports_directions"]["FOOTBALL"]["leagues"][0]["data"]["games"][0]
+        self.assertEqual(
+            football_game["home"]["mfq_last10_team_games"][0]["mfq_game_summary"]["score"],
+            "2-1",
+        )
+        self.assertEqual(
+            football_game["away"]["mfq_last10_team_games"][0]["mfq_game_summary"]["score"],
+            "2-1",
+        )
+        self.assertEqual(result["enrichment"]["soccer_game_summaries_requested"], 1)
+        self.assertEqual(result["enrichment"]["soccer_game_summaries_ok"], 1)
+        summary_call.assert_called_once()
+
     def test_nba_slate_matches_official_nba_com_scoreboard_aliases(self):
         game = {
             "eventId": "nba-event-1",
