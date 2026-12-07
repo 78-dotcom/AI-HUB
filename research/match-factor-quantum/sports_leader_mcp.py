@@ -488,16 +488,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
     if len(date) != 8 or not date.isdigit():
         raise ValueError("date must be YYYYMMDD")
 
-    sportsleader_enabled = os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
+    sportsleader_requested = os.environ.get("MFQ_ENABLE_SPORTSLEADER_ESPN", "").strip().lower() == "true"
+    sportsleader_rights_cleared = os.environ.get("MFQ_ESPN_RIGHTS_CLEARED", "").strip().lower() == "true"
+    sportsleader_enabled = sportsleader_requested and sportsleader_rights_cleared
     if sportsleader_enabled:
         catalog = list_sports_and_leagues()
         league_rows = catalog.get("leagues", []) if isinstance(catalog, dict) else []
     else:
         league_rows = []
-    available = {
-        (str(row.get("sport", "")).lower(), str(row.get("league", "")).lower())
-        for row in league_rows if isinstance(row, dict)
-    }
     available = {
         (str(row.get("sport", "")).lower(), str(row.get("league", "")).lower())
         for row in league_rows if isinstance(row, dict)
@@ -809,8 +807,14 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
                 team_abbrev = str(team_obj.get("abbrev") or "").strip().upper()
-                if team_abbrev:
+                if team_abbrev and os.environ.get("MFQ_NHL_RIGHTS_CLEARED", "").strip().lower() == "true":
                     nhl_roster_tasks[team_abbrev] = None
+                elif team_abbrev:
+                    game["mfq_nhl_official_roster_validation"] = {
+                        "status": "blocked_pending_rights_review",
+                        "source": "NHL.com",
+                        "prediction_eligible": False,
+                    }
         elif direction == "NBA":
             for side in ("home", "away"):
                 team_obj = game.get(side) or {}
@@ -838,7 +842,16 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         for game, direction, sport, league, event_id in preview_tasks.values()
         if direction == "NBA"
     ]
-    if nba_games:
+    nba_rights_cleared = os.environ.get("MFQ_NBA_RIGHTS_CLEARED", "").strip().lower() == "true"
+    if nba_games and not nba_rights_cleared:
+        nba_scoreboard_status = "blocked_pending_rights_review"
+        for game, direction, sport, league, event_id in nba_games:
+            game["mfq_nba_official_scoreboard_validation"] = {
+                "status": "blocked_pending_rights_review",
+                "source": "NBA.com",
+                "prediction_eligible": False,
+            }
+    elif nba_games:
         try:
             scoreboard = get_nba_official_scoreboard(date)
             official_games = scoreboard["games"]
