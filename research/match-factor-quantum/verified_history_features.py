@@ -118,16 +118,18 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         source_ids = {str(r["source_id"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        # Exactly two independent upstream records are required; a third
-        # source is not required and extra rows cannot silently alter the pair.
-        # The current registry has no explicit primary/control role field, so
-        # this gate validates pair cardinality, independence and agreement only.
+        source_roles = [str(r.get("source_role") or "").strip().lower() for r in candidates]
+        # Exactly one reviewed primary and one reviewed independent control
+        # are required. Unknown/missing roles fail closed; tiers and names are
+        # not used to infer a role. A third source is neither required nor allowed.
         if (
             len(candidates) != 2
             or len(source_ids) != 2
             or len(upstream_owners) != 2
             or len(owner_keys) != 2
             or len(signatures) != 1
+            or source_roles.count("primary") != 1
+            or source_roles.count("control") != 1
         ):
             continue
         # The newest copy is used only after all required fields agree.
@@ -136,6 +138,8 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         item["independent_owner_count"] = len(upstream_owners)
         item["corroborating_owner_keys"] = sorted(owner_keys)
         item["corroborating_upstream_owner_ids"] = sorted(upstream_owners)
+        item["corroborating_source_ids"] = sorted(source_ids)
+        item["corroborating_source_roles"] = sorted(source_roles)
         item["canonical_event_key"] = event_key
         item["canonical_entity_key"] = entity_key
         verified.append(item)
@@ -226,11 +230,13 @@ def build_last20_verified_score_features(
             owner_ids = row.get("corroborating_upstream_owner_ids")
             owner_keys = row.get("corroborating_owner_keys")
             source_ids = row.get("corroborating_source_ids")
+            source_roles = row.get("corroborating_source_roles")
             if captured >= cutoff or match_day >= cutoff.date():
                 continue
             if (
                 owner_count != 2
-                or not all(isinstance(value, list) for value in (owner_names, owner_ids, owner_keys, source_ids))
+                or not all(isinstance(value, list) for value in (owner_names, owner_ids, owner_keys, source_ids, source_roles))
+                or sorted(str(value).strip().lower() for value in source_roles) != ["control", "primary"]
             ):
                 continue
             unique_owner_ids = {str(x).strip() for x in owner_ids if str(x).strip()}
