@@ -6,6 +6,7 @@ from verified_history_features import (
     verified_history_rows,
     build_last20_entity_features,
     build_last20_verified_score_features,
+    choose_freshest_verified_history,
 )
 
 
@@ -125,6 +126,13 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertFalse(result["current_form_complete"])
         self.assertIn("2026/2027", result["data_warning"])
         self.assertFalse(result["prediction_eligible"])
+
+    def test_fresh_current_history_beats_stale_larger_baseline(self):
+        raw = {"sample_size": 5, "last_games": [{"date": "2026-11-20"}]}
+        stale_score = {"sample_size": 20, "last_games": [{"date": "2026-05-16"}]}
+        self.assertIs(choose_freshest_verified_history(raw, stale_score), raw)
+        fresh_score = {"sample_size": 20, "last_games": [{"date": "2026-11-21"}]}
+        self.assertIs(choose_freshest_verified_history(raw, fresh_score), fresh_score)
 
     def test_verified_score_history_rejects_single_owner_and_post_cutoff(self):
         row = {
