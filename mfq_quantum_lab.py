@@ -432,7 +432,10 @@ def status() -> dict[str, Any]:
         "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
         "hybrid_engine": "six-factor evidence gate + server-approved calibration registry and deployment switch + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
         "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
-        "probability_model_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
+        "probability_model_code_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
+        "prediction_eligible_sports": sorted({
+            sport for sport, _market, _model_version in APPROVED_CALIBRATIONS
+        }) if CALIBRATION_DEPLOYMENT_ENABLED and len(INFERENCE_SIGNING_SECRET) >= 32 else [],
         "research_only_sports": ["AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
         "calibration_gate": {
             "server_deployment_switch_enabled": CALIBRATION_DEPLOYMENT_ENABLED,
