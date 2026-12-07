@@ -9,6 +9,7 @@ class LastTwentyFeatureTests(unittest.TestCase):
         return {
             "event_id": event_id,
             "sport": "FOOTBALL",
+            "competition": "Premier League",
             "start_time_utc": when.isoformat(),
             "home_name": home,
             "away_name": away,
@@ -55,6 +56,25 @@ class LastTwentyFeatureTests(unittest.TestCase):
         team_a_games = result["teams"]["Team A"]["last_games"]
         self.assertEqual(len(team_a_games), 20)
         self.assertNotIn("Unfinished Opponent", [g["opponent"] for g in team_a_games])
+
+    def test_history_does_not_mix_other_competitions(self):
+        other_league = self.make_event(
+            "cup-A", self.target_time - timedelta(days=1),
+            "Team A", "Cup Opponent", 8, 0
+        )
+        other_league["competition"] = "Domestic Cup"
+        self.events.append(other_league)
+        result = features.build_team_features(self.events, "target")
+        opponents = [game["opponent"] for game in result["teams"]["Team A"]["last_games"]]
+        self.assertNotIn("Cup Opponent", opponents)
+        self.assertEqual(result["competition"], "Premier League")
+
+    def test_missing_competition_fails_closed(self):
+        broken = [dict(row) for row in self.events]
+        for row in broken:
+            row.pop("competition", None)
+        with self.assertRaisesRegex(ValueError, "missing competition"):
+            features.build_team_features(broken, "target")
 
     def test_explicit_lookback_override_still_works(self):
         result = features.build_team_features(self.events, "target", n=5)
