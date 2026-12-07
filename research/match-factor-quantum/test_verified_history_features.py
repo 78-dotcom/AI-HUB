@@ -61,6 +61,15 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(verified[0]["independent_owner_count"], 4)
         self.assertEqual(len(verified[0]["corroborating_upstream_owner_ids"]), 4)
 
+    def test_five_independent_owners_are_also_accepted(self):
+        rows = self.three_owner_rows(0) + [
+            self.row(0, "fourth"),
+            self.row(0, "fifth"),
+        ]
+        verified = verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z")
+        self.assertEqual(len(verified), 1)
+        self.assertEqual(verified[0]["independent_owner_count"], 5)
+
     def test_sport_aliases_normalize_before_source_agreement(self):
         football_rows = self.three_owner_rows(0, sport="MAJOR_FOOTBALL")
         self.assertEqual(len(verified_history_rows(football_rows, "FOOTBALL", "2026-12-01T00:00:00Z")), 1)
