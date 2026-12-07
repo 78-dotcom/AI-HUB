@@ -69,6 +69,7 @@ class ReadOnlyResearchAdapterTests(unittest.TestCase):
         self.assertEqual(seen["method"], "GET")
         self.assertIn("/rest/v1/research_observations?", seen["url"])
         self.assertEqual(seen["headers"]["accept-profile"], "mfq")
+        self.assertIn("sport=ilike.NBA", seen["url"])
         self.assertFalse(rows[0]["prediction_eligible"])
         self.assertEqual(rows[0]["eligibility_status"], "research_only_unverified")
 
@@ -82,6 +83,26 @@ class ReadOnlyResearchAdapterTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertIn("match_date=lt.2026-12-07", seen["url"])
         self.assertIn("collected_at_utc=lt.", seen["url"])
+        self.assertIn("sport=ilike.NBA", seen["url"])
+        self.assertFalse(rows[0]["prediction_eligible"])
+
+    def test_lowercase_legacy_sport_rows_are_accepted(self):
+        with patch.object(
+            adapter.urllib.request, "urlopen",
+            lambda request, timeout: Response([observation(sport="nba")]),
+        ):
+            rows = adapter.load_research_observations("NBA", "2026-12-07T00:00:00Z")
+        self.assertEqual(len(rows), 1)
+
+    def test_missing_canonical_keys_are_retained_but_flagged(self):
+        with patch.object(
+            adapter.urllib.request, "urlopen",
+            lambda request, timeout: Response([
+                history(canonical_event_key=None, canonical_entity_key=None)
+            ]),
+        ):
+            rows = adapter.load_entity_match_history("NBA", "2026-12-07T00:00:00Z")
+        self.assertFalse(rows[0]["canonical_identity_complete"])
         self.assertFalse(rows[0]["prediction_eligible"])
 
     def test_rejects_post_cutoff_observations_even_if_server_filter_is_wrong(self):
