@@ -210,7 +210,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("jsonb_array_length(p_sources) <> 2", migration_sql)
         self.assertIn("verified_entity_match_history_1plus1", migration_sql)
         self.assertIn("drop view if exists mfq.verified_entity_match_history_3source", migration_sql)
-        self.assertIn("prediction archival is disabled until calibration is independently audited and approved", migration_sql)
+        self.assertIn("keep prediction archival disabled until calibration is independently audited and approved", migration_sql)
 
         client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
         self.assertIn("owner_count != 2", client_sql)
