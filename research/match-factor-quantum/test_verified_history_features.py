@@ -148,6 +148,11 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(sql.count("s.enabled as source_enabled"), 2)
         self.assertNotIn("s.owner_key", sql)
         self.assertIn("own.owner_key", sql)
+        self.assertIn("'verified_score_history'", sql)
+        access_migration = root / "supabase/migrations/20261207083000_mfq_verified_score_history_invoker_access.sql"
+        access_sql = access_migration.read_text(encoding="utf-8")
+        self.assertEqual(access_sql.count("security_invoker = true"), 2)
+        self.assertIn("GRANT SELECT ON mfq.verified_score_history TO anon", access_sql)
 
     def test_naive_timestamps_fail_closed(self):
         row = self.row(0, "primary", collected_at_utc="2026-11-03T00:00:00")
