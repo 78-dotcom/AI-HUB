@@ -6,7 +6,9 @@
 -- Keep this view isolated from mfq.verified_score_history and all last-20 prediction features.
 -- Promotion requires a separate point-in-time QC review of the complete feature set; score pairing alone is insufficient.
 
-create or replace view mfq.research_score_history_1plus1 as
+create or replace view mfq.research_score_history_1plus1
+with (security_invoker = true)
+as
 with
 -- Versioned, sport-scoped allowlist matching research/match-factor-quantum/source_roles.py.
 -- Only this reviewed Primary + Control pair is admissible for this football bridge.
@@ -252,6 +254,11 @@ bridged_history as (
 select * from existing_history
 union all
 select * from bridged_history;
+
+-- Keep this research projection private to the trusted service role.
+-- SECURITY INVOKER applies the caller's underlying privileges and RLS policies.
+revoke all on mfq.research_score_history_1plus1 from public, anon, authenticated;
+grant select on mfq.research_score_history_1plus1 to service_role;
 
 -- Fail the migration if the resulting projection ever violates the exact 1+1 contract
 -- or emits duplicate team/event rows. This checks structure, not prediction readiness.
