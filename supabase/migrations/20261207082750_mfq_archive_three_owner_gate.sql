@@ -80,7 +80,7 @@ BEGIN
         JOIN mfq.source_owner_registry own
           ON own.upstream_owner_id = s.upstream_owner_id
         WHERE supplied.captured_at <= p_cutoff_utc
-          AND nullif(btrim(s.upstream_owner_id), '') IS NOT NULL
+          AND s.upstream_owner_id IS NOT NULL
           AND nullif(btrim(own.owner_key), '') IS NOT NULL
           AND nullif(btrim(own.verification_basis), '') IS NOT NULL
           AND s.rights_reviewed_at_utc IS NOT NULL
