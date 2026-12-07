@@ -322,6 +322,11 @@ class QuantumLabAPITests(unittest.TestCase):
             self.assertFalse(payload["hardware_qpu"])
 
             candidate["evidence_refs"].pop("lineups_injuries")
+            incomplete_model = hybrid_engine.HybridCandidate(**candidate)
+            incomplete_model.inference_signature = hybrid_engine._sign_inference_record(
+                incomplete_model.model_dump(), secret
+            )
+            candidate = incomplete_model.model_dump(mode="json")
             incomplete = self.client.post("/api/hybrid/analyze", json={
                 "candidates": [candidate], "max_picks": 1,
                 "reads": 4, "sweeps": 20, "qaoa_grid_size": 4,
