@@ -1123,7 +1123,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
         leagues = result.get("leagues", [])
         if result.get("source") in {"FIVB VIS official", "KHL Webcaster official"}:
             continue
-        if result["status"] == "not_supported_by_provider":
+        if result["status"] in {"not_supported_by_provider", "blocked_pending_rights_review"}:
             continue
         if leagues and all(item["status"] == "ok" for item in leagues):
             result["status"] = "ok"
