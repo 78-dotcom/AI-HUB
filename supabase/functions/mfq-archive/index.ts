@@ -49,16 +49,7 @@ function timestamp(value: unknown, name: string): number {
 }
 
 function sourceEvidence(value: unknown, cutoffMs: number) {
-  if (![1, 3].includes(minSources) || !Array.isArray(value)) {
-    throw new Error("source evidence must be an array with a supported minimum source count");
-  }
-  if (minSources === 1 && value.length !== 1) {
-    throw new Error("odds snapshots require exactly one bookmaker quote source");
-  }
-  if (minSources === 3 && (value.length < 3 || value.length > 20)) {
-    throw new Error("facts require exactly one primary plus one independent control source (maximum 20 records)");
-  }
-  const evidence = value.map((raw, index) => {
+  if (!Array.isArray(value) || value.length !== 2) {\n    throw new Error("every fact requires exactly one primary and one independent control source");\n  }\n  const evidence = value.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
     const sourceId = requiredString(raw.source_id, `data_sources[${index}].source_id`, 36);
     if (!UUID_RE.test(sourceId)) throw new Error(`data_sources[${index}].source_id must be a UUID`);
@@ -76,7 +67,7 @@ function sourceEvidence(value: unknown, cutoffMs: number) {
   const sourceIds = new Set(evidence.map((source) => source.source_id));
   if (sourceIds.size !== evidence.length) throw new Error("source evidence records must use distinct source IDs");
   if (sourceIds.size !== 2) {
-    throw new Error("factual evidence requires at least three distinct source records");
+    throw new Error("the 1+1 pair must contain exactly two distinct source records");
   }
   return evidence;
 }
