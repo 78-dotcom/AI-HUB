@@ -208,7 +208,7 @@ The 294 fact-level rows do not constitute verified team/player match history and
 
 ### PR #86 — exact pair semantics
 
-The RPC reader now requires exactly two unique source IDs, two unique upstream-owner IDs, two owner-registry keys and two source names, plus exactly one reviewed Primary and one reviewed Control. It rejects a third source rather than normalizing it away. The versioned source-role registry currently contains only the reviewed FOOTBALL pair; other sports intentionally fail closed until their own pair is reviewed. Service/last-20 and quantum simulator CI both pass at head `bdde23097bd7ab0873bc2becd090fe80414e4eb73` (see branch head before merge; verify current SHA at review time).
+The RPC reader now requires exactly two unique source IDs, two unique upstream-owner IDs, two owner-registry keys and two source names, plus exactly one reviewed Primary and one reviewed Control. It rejects a third source rather than normalizing it away. The versioned source-role registry currently contains only the reviewed FOOTBALL pair; other sports intentionally fail closed until their own pair is reviewed. Service/last-20 and quantum simulator CI both pass at head `bdde23097bd7ff1f346188045b9187254e1954be` (see branch head before merge; verify current SHA at review time).
 
 ### PR #87 — role + QC enforcement at the application boundary
 
