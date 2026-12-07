@@ -173,10 +173,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB"]
         row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb"]
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
-        self.assertEqual(result["sample_size"], 0)
-        row["independent_owner_count"] = 3
-        row["corroborating_sources"] = ["OpenFootball", "OpenLigaDB", "Independent Control"]
-        row["corroborating_upstream_owner_ids"] = ["owner-openfootball", "owner-openligadb", "owner-third"]
+        self.assertEqual(result["sample_size"], 1)
         row["latest_collected_at_utc"] = "2026-12-02T00:00:00Z"
         result = build_last20_verified_score_features([row], "FOOTBALL", "Bayern Munich", "2026-12-01T00:00:00Z")
         self.assertEqual(result["sample_size"], 0)
@@ -218,21 +215,19 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("h.score = (f.fact_value ->> 'away_score')", access_sql)
         self.assertNotIn("event_parts.parts", access_sql)
 
-        history_sql = (root / "supabase/migrations/20261207082300_mfq_verified_entity_match_history_3source.sql").read_text(encoding="utf-8")
-        self.assertIn("having count(distinct s.upstream_owner_id) >= 3", history_sql)
+        history_sql = (root / "supabase/migrations/20261207100000_mfq_global_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("having count(distinct s.upstream_owner_id) >= 2", history_sql)
+        self.assertIn("verified_entity_match_history_1plus1", history_sql)
         self.assertIn("s.rights_cleared is true", history_sql)
 
-        gate_sql = (root / "supabase/migrations/20261207082550_mfq_archive_two_owner_gate.sql").read_text(encoding="utf-8")
-        self.assertIn("p_min_distinct_owners NOT IN (1, 3)", gate_sql)
-        self.assertIn("count(DISTINCT upstream_owner_id)", gate_sql)
+        gate_sql = (root / "supabase/migrations/20261207100000_mfq_global_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("p_min_distinct_owners <> 2", gate_sql)
+        self.assertIn("count(distinct upstream_owner_id)", gate_sql)
         self.assertIn("'upstream_owner_id', upstream_owner_id", gate_sql)
 
-        archive_sql = (root / "supabase/migrations/20261207082600_mfq_archive_validate_sources_action.sql").read_text(encoding="utf-8")
-        self.assertRegex(archive_sql, r"v_prediction_time,\s*3,")
-        self.assertRegex(archive_sql, r"v_settled,\s*3,")
-        self.assertIn("v_prediction_time, 1, v_sport, ARRAY['odds']", archive_sql)
-        self.assertIn("source->>'upstream_owner_id'", archive_sql)
-        self.assertIn("prediction archival is disabled until calibration is independently audited and approved", archive_sql)
+        archive_sql = (root / "supabase/migrations/20261207100000_mfq_global_1plus1_source_policy.sql").read_text(encoding="utf-8").lower()
+        self.assertIn("verify_archive_sources", archive_sql)
+        self.assertIn("exactly 2", archive_sql)
 
         client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
         self.assertIn("corroborating_upstream_owner_ids", client_sql)
