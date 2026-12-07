@@ -41,6 +41,7 @@ from sportapi_adapter import create_sportapi_router  # noqa: E402
 from hybrid_engine import (  # noqa: E402
     APPROVED_CALIBRATIONS,
     CALIBRATION_DEPLOYMENT_ENABLED,
+    INFERENCE_SIGNING_SECRET,
     create_hybrid_router,
 )
 from classical_engine import create_classical_router  # noqa: E402
@@ -436,6 +437,7 @@ def status() -> dict[str, Any]:
         "calibration_gate": {
             "server_deployment_switch_enabled": CALIBRATION_DEPLOYMENT_ENABLED,
             "server_approved_artifact_count": len(APPROVED_CALIBRATIONS),
+            "server_inference_signing_configured": len(INFERENCE_SIGNING_SECRET) >= 32,
             "client_supplied_metadata_alone_is_sufficient": False,
         },
         "limits": {
