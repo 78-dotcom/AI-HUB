@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Header
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
@@ -892,6 +892,12 @@ def evaluate(request: EvaluationRequest) -> dict[str, Any]:
         ),
     }
     return response
+
+
+@app.head("/")
+def dashboard_head() -> Response:
+    """Return a successful empty response for platform HEAD health probes."""
+    return Response(status_code=200)
 
 
 @app.get("/", response_class=HTMLResponse)
