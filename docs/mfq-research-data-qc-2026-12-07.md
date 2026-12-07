@@ -54,7 +54,7 @@ Football observations span three source IDs but only two distinct upstream owner
 - Prediction archival is disabled until calibration is independently audited and approved.
 - A row that lacks three owners remains raw/unverified and cannot be used to form last-20 features for betting predictions.
 
-The active database migration enforcing this is `20261207093816_mfq_final_three_owner_enforcement_20261207.sql`. The source-rights lockdown is `20261207094617_mfq_disable_unlicensed_sources_20261207.sql`; the disabled SportAPI candidate registration is `20261207095534_mfq_register_sportapi_candidate_disabled_20261207.sql`.
+Migration `20261207093816` originally established the three-owner views, but later applied migrations `20261207100047` and `20261207100459` temporarily reverted to 1+1 and removed the three-source view. Forward reconciliation `20261207101556_mfq_archive_three_owner_policy_reconcile_20261207.sql` has now recreated the three-source views and restored the read/archive RPCs. The source-rights lockdown is `20261207094617_mfq_disable_unlicensed_sources_20261207.sql`; the disabled SportAPI candidate registration is `20261207095534_mfq_register_sportapi_candidate_disabled_20261207.sql`.
 
 ## Service and RPC checks
 
