@@ -50,6 +50,16 @@ class ReadOnlyResearchRpcTests(unittest.TestCase):
         self.assertFalse(result["prediction_eligible"])
 
     @patch("read_only_research_rpc._rpc")
+    def test_rejects_unknown_sources_even_when_names_claim_known_providers(self, rpc):
+        row = self.row()
+        row["corroborating_source_ids"] = ["unknown-primary", "unknown-control"]
+        rpc.return_value = self.bundle([row])
+        with self.assertRaises(ResearchDataError):
+            load_research_evidence_bundle(
+                "FOOTBALL", "2026-12-01T00:00:00Z", page_size=250, max_rows_per_table=100
+            )
+
+    @patch("read_only_research_rpc._rpc")
     def test_rejects_verified_score_row_with_one_owner(self, rpc):
         row = self.row()
         row["independent_owner_count"] = 1
