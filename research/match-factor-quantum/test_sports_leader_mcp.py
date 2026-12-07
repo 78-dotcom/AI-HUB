@@ -155,14 +155,14 @@ class SportsLeaderMCPTests(unittest.TestCase):
     def test_eight_direction_slate_enriches_nhl_preview_and_last_ten(self):
         game = {
             "eventId": "nhl-event-1",
-            "home": {"abbrev": "NYI"},
-            "away": {"abbrev": "COL"},
+            "home": {"id": "2", "abbrev": "NYI"},
+            "away": {"id": "7", "abbrev": "COL"},
         }
         catalog = {"leagues": [{"sport": "hockey", "league": "nhl"}]}
         with patch.object(client, "list_sports_and_leagues", return_value=catalog), patch.object(
             client, "get_slate", return_value={"gameCount": 1, "games": [game]}
         ), patch.object(
-            client, "get_game_preview", return_value={"probables": {"status": "probable"}}
+            client, "get_game_preview", return_value={"probables": {"home": {"player": "Sample Goalie"}, "away": {"player": "Other Goalie"}}}
         ), patch.object(
             client, "get_team_game_stats", side_effect=lambda league, team, limit: {"team": team, "games": [1] * 10}
         ), patch.object(
@@ -177,6 +177,10 @@ class SportsLeaderMCPTests(unittest.TestCase):
         self.assertEqual(result["enrichment"]["previews_ok"], 1)
         self.assertEqual(result["enrichment"]["team_histories_ok"], 2)
         self.assertEqual(result["enrichment"]["rosters_ok"], 2)
+        self.assertEqual(result["enrichment"]["identity_flags"], 1)
+        self.assertEqual(nhl["home"]["mfq_identity_validation"]["probable_goalie"]["status"], "on_roster")
+        self.assertEqual(nhl["away"]["mfq_identity_validation"]["probable_goalie"]["status"], "not_found")
+        self.assertIn("GOALIE_NOT_ON_TEAM_ROSTER", nhl["mfq_data_qc_flags"])
 
     def test_event_count_reads_provider_game_count(self):
         self.assertEqual(client._event_count({"gameCount": 0}), 0)
