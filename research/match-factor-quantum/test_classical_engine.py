@@ -55,6 +55,12 @@ class ClassicalScoringTests(unittest.TestCase):
         self.assertFalse(result["evidence_complete"])
         self.assertEqual(result["missing_evidence"], ["lineups_injuries"])
 
+    def test_classical_scoring_accepts_all_eight_directions(self):
+        for sport in ("NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"):
+            data = self.make_candidate().model_dump()
+            data["sport"] = sport
+            self.assertEqual(ClassicalCandidate(**data).sport, sport)
+
     def test_post_start_snapshot_is_rejected(self):
         data = self.make_candidate().model_dump()
         data["captured_at_utc"] = "2026-12-03T19:00:00Z"
