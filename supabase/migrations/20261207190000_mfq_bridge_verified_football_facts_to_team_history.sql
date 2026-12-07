@@ -83,7 +83,7 @@ paired_facts as (
      and nullif(btrim(own.verification_basis), '') is not null
     where f.sport = 'FOOTBALL'
       and f.fact_type = 'final_score_after_90'
-    group by f.canonical_event_key, f.competition, f.fact_value
+    group by f.canonical_event_key, f.canonical_fact_key, f.competition, f.fact_value
     having count(*) = 2
        and count(distinct o.source_id) = 2
        and count(distinct s.upstream_owner_id) = 2
