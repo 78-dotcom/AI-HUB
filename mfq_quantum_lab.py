@@ -425,9 +425,21 @@ def status() -> dict[str, Any]:
         "prediction_engine": "sport probabilities require a separately calibrated model and verified inputs",
         "classical_scoring": "six-factor weighted score /100 plus favorite-loss scenario diagnostics",
         "classical_probability_models": "Poisson score Monte Carlo (NHL/KHL/football), normal-score Monte Carlo (NBA), serve-point Monte Carlo (tennis); supplied parameters only",
-        "hybrid_engine": "six-factor evidence gate + conservative EV + at-most-K exact QUBO selection (empty portfolio allowed) + annealing/local-QAOA diagnostics",
+        "hybrid_engine": (
+            "Research-only optimizer; candidate-supplied evidence is not sufficient. "
+            "Per-factor 1+1 evidence, server-verified last-20 history and approved "
+            "calibration are mandatory release gates."
+        ),
         "supported_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "research_directions": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "prediction_model_sports": ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"],
+        "unsupported_prediction_model_sports": ["AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"],
+        "prediction_eligible": False,
+        "research_only": True,
+        "deployed_commit": os.environ.get("RENDER_GIT_COMMIT", "unknown"),
+        "deployed_branch": os.environ.get("RENDER_GIT_BRANCH", "unknown"),
         "limits": {
+            "max_betting_recommendations": 3,
             "max_candidates": 30,
             "exact_solver_candidates": 18,
             "max_picks": 18,
