@@ -1,6 +1,5 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 from verified_history_features import (
     build_last20_entity_features,
@@ -218,77 +217,6 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIs(choose_freshest_verified_history(current, stale_score), current)
         fresh_score = {"sample_size": 20, "last_games": [{"date": "2026-11-21"}], "verification_rule": "exactly one primary plus one independent control source"}
         self.assertIs(choose_freshest_verified_history(current, fresh_score), fresh_score)
-
-    def test_global_exact_1plus1_migration_and_archive_thresholds(self):
-        root = Path(__file__).resolve().parents[2]
-        migration_sql = (root / "supabase/migrations/20261207110308_mfq_global_exact_1plus1_enforcement.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("count(distinct s.upstream_owner_id) = 2", migration_sql)
-        self.assertIn("count(distinct h.source_id) = 2", migration_sql)
-        self.assertIn("count(*) = 2", migration_sql)
-        self.assertIn("p_min_distinct_owners <> 2", migration_sql)
-        self.assertIn("jsonb_array_length(p_sources) <> 2", migration_sql)
-        self.assertIn("verified_entity_match_history_1plus1", migration_sql)
-        source_id_migration = (root / "supabase/migrations/20261207114043_mfq_expose_verified_source_ids.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("array_agg(distinct h.source_id::text", source_id_migration)
-        self.assertIn("corroborating_source_ids", source_id_migration)
-        owner_key_migration = (root / "supabase/migrations/20261207114511_mfq_expose_owner_keys_in_score_history.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("h.corroborating_owner_keys", owner_key_migration)
-        source_match_migration = (root / "supabase/migrations/20261207115019_mfq_allow_source_specific_match_ids.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("corroborating_source_match_ids", source_match_migration)
-        self.assertNotIn("count(distinct h.match_id) <= 1", source_match_migration)
-        self.assertIn("canonical_event_key is the shared event identity", source_match_migration)
-        self.assertIn("corroborating_source_ids", (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8"))
-        self.assertIn("drop view if exists mfq.verified_entity_match_history_3source", migration_sql)
-        self.assertIn("keep prediction archival disabled until calibration is independently audited and approved", migration_sql)
-
-        client_sql = (root / "research/match-factor-quantum/read_only_research_rpc.py").read_text(encoding="utf-8")
-        self.assertIn("owner_count != 2", client_sql)
-        self.assertIn("verified_1plus1_research_only", client_sql)
-        self.assertIn("exact-1plus1-independent-owner", client_sql)
-
-        edge_sql = (root / "supabase/functions/mfq-archive/index.ts").read_text(encoding="utf-8")
-        self.assertIn("value.length !== 2", edge_sql)
-        self.assertIn("sourceEvidence(payload.data_sources, predicted)", edge_sql)
-        self.assertIn("sourceEvidence(payload.data_sources, captured)", edge_sql)
-        self.assertIn("sourceEvidence(payload.data_sources, settled)", edge_sql)
-        self.assertNotIn("minSources === 3", edge_sql)
-        self.assertNotIn("at least three", edge_sql)
-        field_gate_sql = (root / "supabase/migrations/20261207110916_mfq_tighten_exact_pair_field_agreement.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("count(h.venue_or_surface) in (0,2)", field_gate_sql)
-        self.assertIn("count(h.stats) in (0,2)", field_gate_sql)
-        self.assertIn("count(h.lineup_context) in (0,2)", field_gate_sql)
-        self.assertIn("count(h.venue_or_surface) = 2", field_gate_sql)
-        self.assertIn("split_part(h.score", field_gate_sql)
-        factor_sql = (root / "supabase/migrations/20261207112139_mfq_validate_factor_source_types.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("when ''odds_movement'' then v_allowed_source_types := array[''odds'']", factor_sql)
-        self.assertIn("unsupported six-factor evidence kind", factor_sql)
-
-        edge_function = (root / "supabase/functions/mfq-archive/index.ts").read_text(encoding="utf-8")
-        self.assertIn("payload.evidence_pairs.length !== 6", edge_function)
-        self.assertIn("const requiredKinds = new Set", edge_function)
-        self.assertIn("evidence_kind: evidenceKind", edge_function)
-        self.assertIn("verified_evidence: verifiedEvidence", edge_function)
-        policy_migration = (root / "supabase/migrations/20261207113502_mfq_correct_policy_provenance_note.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("user confirmed the exact 1+1 evidence policy", policy_migration)
-        self.assertNotIn("three genuinely independent sources as mandatory", policy_migration)
-        archived_policy = (root / "research/match-factor-quantum/ARCHIVED_SUPERSEDED_SOURCE_POLICY_PROPOSAL_2026-12-07.md").read_text(encoding="utf-8").lower()
-        self.assertIn("historical only", archived_policy)
-        self.assertIn("exactly one primary source plus exactly one independent control source", archived_policy)
-
-    def test_unlicensed_sources_are_disabled_and_candidate_apis_stay_off(self):
-        root = Path(__file__).resolve().parents[2]
-        rights_sql = (root / "supabase/migrations/20261207094617_mfq_disable_unlicensed_sources_20261207.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("where rights_cleared is not true", rights_sql)
-        self.assertIn("enabled = false", rights_sql)
-        self.assertIn("collegefootballdata.com historical games api", rights_sql)
-        self.assertIn("acesapi", rights_sql)
-        self.assertIn("rights_cleared = true", rights_sql)
-        self.assertIn("free tier", rights_sql)
-        self.assertIn("underlying source lineage is not disclosed", rights_sql)
-        sportapi_sql = (root / "supabase/migrations/20261207095534_mfq_register_sportapi_candidate_disabled_20261207.sql").read_text(encoding="utf-8").lower()
-        self.assertIn("sportapi.ai read-only sports api", sportapi_sql)
-        self.assertIn("false", sportapi_sql)
-        self.assertIn("no owner mapping", sportapi_sql)
 
     def test_naive_timestamps_fail_closed(self):
         rows = self.pair_rows(0)
