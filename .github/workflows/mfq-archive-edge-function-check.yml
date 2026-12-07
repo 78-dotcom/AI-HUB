@@ -1,0 +1,32 @@
+name: MFQ Archive Edge Function Check
+
+on:
+  push:
+    branches:
+      - mfq/read-only-research-adapter-2026-12-07
+    paths:
+      - "supabase/functions/mfq-archive/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/mfq-archive-edge-function-check.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/mfq-archive/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/mfq-archive-edge-function-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check archive Edge Function
+        run: deno check supabase/functions/mfq-archive/index.ts

@@ -6,6 +6,19 @@ The read-only database audit and a fresh GitHub Actions run on the deployed `mfq
 
 This report is diagnostic only. It does not promote any source, train a model, produce betting picks, or alter Production.
 
+**Policy supersession note — 2026-12-07:** The global rule is exactly one
+primary source plus one independent control source for all eight directions.
+The earlier three-owner gate was incorrect and has been superseded. The
+294 event-level score-fact groups had exactly two upstream owners and therefore fail the current three-owner rule; they meet the
+source-count requirement, but they do not by themselves prove team-perspective
+scores for both participating teams. The old score view's 236/588 mismatch
+finding remains a data-quality warning: verified team-score history must be
+built only from three independent entity-history records that agree on the
+canonical entity, result and team-perspective score. Do not infer home/away
+orientation from sorted canonical keys or event-level home/away score facts.
+Until such entity-level pairs exist, the verified team-score view must remain
+empty and the rows must stay out of training and backtests.
+
 ## 1. Read-only Supabase snapshot
 
 Project: `qklegntwetagsgdctrlr`.

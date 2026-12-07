@@ -1,0 +1,59 @@
+name: Match-Factor read-only research adapter
+
+on:
+  push:
+    branches:
+      - mfq/read-only-research-adapter-2026-12-07
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test read-only Supabase research adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_read_only_research_adapter
+      - name: Test stateless sports-leader MCP client
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_sports_leader_mcp
+      - name: Test last-20 leakage-aware feature builder
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_features
+      - name: Test exact 1+1 verified-history last-20 feature gate
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_verified_history_features
+      - name: Test verified-score research RPC reader
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_read_only_research_rpc
+      - name: Test official FIVB VIS volleyball adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_fivb_vis
+      - name: Test gated KHL Webcaster adapter
+        working-directory: research/match-factor-quantum
+        run: python -m unittest -v test_khl_webcaster
+      - name: Compile adapter, MCP client, service and tests
+        run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/fivb_vis.py research/match-factor-quantum/test_read_only_research_adapter.py research/match-factor-quantum/test_sports_leader_mcp.py research/match-factor-quantum/test_fivb_vis.py research/match-factor-quantum/features.py research/match-factor-quantum/test_features.py research/match-factor-quantum/verified_history_features.py research/match-factor-quantum/test_verified_history_features.py research/match-factor-quantum/test_read_only_research_rpc.py research/match-factor-quantum/khl_webcaster.py research/match-factor-quantum/test_khl_webcaster.py
+
+      - name: Verify protected research RPC denies missing archive credential
+        env:
+          SUPABASE_URL: https://qklegntwetagsgdctrlr.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_jPcyGe2QrIHAfQ1e-eNo7A_iBaPcNod
+        run: |
+          code=$(curl --silent --show-error --output /tmp/mfq-rpc-body.txt --write-out "%{http_code}" \
+            --request POST \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            --header "Content-Type: application/json" \
+            --header "Content-Profile: public" \
+            --data '{"p_sport":"NBA","p_cutoff_utc":"2026-12-07T00:00:00Z","p_limit":1,"p_offset":0}' \
+            "$SUPABASE_URL/rest/v1/rpc/mfq_read_research_bundle")
+          echo "Unauthenticated research RPC HTTP status: $code"
+          if [ "$code" != "401" ] && [ "$code" != "403" ]; then
+            echo "Expected HTTP 401 or 403 without the private archive credential:"
+            head -c 500 /tmp/mfq-rpc-body.txt
+            exit 1
+          fi
+          echo "Protected RPC correctly rejects requests without the private archive credential."

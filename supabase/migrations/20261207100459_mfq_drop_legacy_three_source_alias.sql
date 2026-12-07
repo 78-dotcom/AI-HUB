@@ -1,0 +1,4 @@
+-- Historical migration 20261207100459 was applied to production and removed the three-source view.
+-- Its original SQL is intentionally not replayed from source control.
+-- The active three-source view is restored by 20261207101556_mfq_archive_three_owner_policy_reconcile_20261207.sql.
+-- No-op history marker only.
