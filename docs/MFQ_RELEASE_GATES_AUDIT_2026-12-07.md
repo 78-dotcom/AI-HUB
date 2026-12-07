@@ -255,3 +255,16 @@ The live database does grant `anon` USAGE on schema `mfq` and SELECT on four raw
 - `authenticated` has neither schema USAGE nor SELECT/EXECUTE access to these research objects.
 
 This is an intentional server-held bearer-key access path, not a confirmed RLS bypass. Keep `MFQ_ARCHIVE_KEY` server-side only; never return it in API payloads, logs or client configuration. Continue to treat compromise of that key as broad access to raw research rows. No privilege changes were made.
+
+
+### Render production smoke and provider-gate review (read-only)
+
+- Workspace contains one project workspace; the Match-Factor service is `mfq-quantum-lab` (`srv-dc83i168bjmc73dbimf0`), connected to `78-dotcom/AI-HUB` branch `mfq-quantum-lab-service`, auto-deploy enabled, not suspended, Free plan, Frankfurt region.
+- Latest live deploy at inspection: commit `b69a28020f956952ac451698d121f7010edd5185`, deploy `dep-dcb9ca3tqb8s738uso60`, status `live`, completed 2026-12-07 11:20 UTC. No deployment was triggered during this audit.
+- Logs after that deploy show successful application startup, `HEAD /` and `GET /` HTTP 200, and no error-level log entries after 11:20 UTC.
+- Latest eight-direction protected-RPC smoke returned `ok=true` for all eight directions and `prediction_eligible=false` for every direction. It returned football-only raw history (1,091 observations; 7,206 entity-history rows), one MLB observation and zero rows for NHL, NBA, KHL, tennis, American football, and volleyball. Verified score/entity history counts were zero for all eight.
+- The service environment-variable name inventory contains `MFQ_ARCHIVE_KEY`, `MFQ_ARCHIVE_URL`, `SPORTS_LEADER_MCP_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_URL`; it does not contain the SportsLeader/ESPN or NHL/NBA rights-enable flags. Values were not retrieved. This keeps those provider calls blocked by the application gate.
+- The previously logged SportsLeader MCP protocol error predates the latest live deploy and the current absence of rights-enable flags. It is historical, not an observed current failure; do not enable the provider to retest it without written rights clearance.
+- Render metrics returned no datapoints during this read-only check, so CPU/memory/latency health cannot be concluded from metrics. The data service `match-factor-sports-data` is live on its separate repository and returned no error-level logs in the inspected range.
+
+The production service is live but research-only. The latest smoke confirms transport availability, not verified history coverage or prediction readiness.
