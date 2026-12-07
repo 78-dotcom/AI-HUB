@@ -190,3 +190,41 @@ Read-only catalog inspection confirmed:
 6. Reconcile and replay the full migration sequence on an isolated clean database and a schema clone before any production change.
 
 Production remains frozen. No migration or deployment was applied as part of this inspection.
+
+
+## Addendum — post-fix verification (2026-12-07)
+
+### Live row counts (read-only Supabase queries)
+
+- Applied migration ledger: **81**.
+- `mfq.research_sources`: **108** rows.
+- `mfq.tavily_discovery_candidates`: **62** rows (discovery candidates only; not verified facts).
+- `mfq.verified_research_facts`: **294** rows.
+- `mfq.verified_entity_match_history`: **0** rows.
+- `mfq.verified_entity_match_history_1plus1`: **0** rows.
+- `mfq.verified_score_history`: **0** rows.
+
+The 294 fact-level rows do not constitute verified team/player match history and do not satisfy last-20. The verified entity/score history views are empty in production.
+
+### PR #86 — exact pair semantics
+
+The RPC reader now requires exactly two unique source IDs, two unique upstream-owner IDs, two owner-registry keys and two source names, plus exactly one reviewed Primary and one reviewed Control. It rejects a third source rather than normalizing it away. The versioned source-role registry currently contains only the reviewed FOOTBALL pair; other sports intentionally fail closed until their own pair is reviewed. Service/last-20 and quantum simulator CI both pass at head `bdde23097bd7ab0873bc2becd090fe80414e4eb73` (see branch head before merge; verify current SHA at review time).
+
+### PR #87 — role + QC enforcement at the application boundary
+
+The reader now cross-checks the exact source-role registry against the returned primary/control fields and validates current rights, distinct dependency keys, QC audit identity/policy, non-expired passing status, sample reconciliation, discrepancy threshold and zero unresolved material discrepancies. The feature builder also rejects rows without that contract. Integrated tests cover missing/expired QC and role mismatch. Service/last-20 and quantum simulator CI both pass at head `70656a68b9594ac9b1bf8f6454e2fa32e2f422f5`.
+
+The live Supabase views/RPC still do not emit the required Primary/Control + dependency + QC fields. This is intentionally a fail-closed mismatch: current live verified history is empty, so no production rows become model-eligible. Do not weaken the Python contract to accept the legacy view.
+
+### PR #88 — score-only research bridge separated from model-verified history
+
+The proposed football bridge now creates `mfq.research_score_history_1plus1`, not `mfq.verified_score_history`. It therefore cannot promote score-only rows without QC into the model-verified history path. The isolated PostgreSQL 16 fixture includes a sentinel verified-history object and asserts it remains empty; negative cases reject duplicate Primary observations, an unregistered purported Control and a missing Control. SQL migration test and quantum simulator CI pass at head `52dcc70741d24005ff25eb686d9b0d56c4e8f7f9`.
+
+### Remaining blockers
+
+- Six of the eight missing applied migration files are available in PR #85; the files for versions `20261205155933` and `20261206212330` remain unrecovered. The live schema contains no object named `single_source_confidence`; the exact effect of the latter migration is therefore not established from current catalog inspection.
+- No production source-role assignment table or QC audit table exists in the inspected `mfq` schema. The Python gate is ready to reject missing fields, but a database-side role/QC registry and a dedicated role-aware server-only RPC are still required.
+- The PR #88 research-only projection is not deployed; production `verified_score_history` remains empty.
+- No production migration, merge or deployment was performed during this work.
+
+Production stays frozen. A green isolated CI run proves only the tested branch/fixture, not that the live database is migration-reproducible or prediction-ready.
