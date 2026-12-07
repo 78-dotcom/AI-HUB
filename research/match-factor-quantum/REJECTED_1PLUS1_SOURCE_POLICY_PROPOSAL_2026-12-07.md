@@ -15,8 +15,6 @@ A previous draft proposed replacing the three-independent-owner requirement with
 
 ## Migration safety
 
-The unapplied migrations `20261207110000_mfq_global_exact_1plus1_source_policy.sql` and `20261207111500_mfq_drop_legacy_three_source_alias.sql` were removed from the active migration directory because they would have reverted the required policy and removed the three-source view.
-
-The applied forward migration `20261207093816_mfq_final_three_owner_enforcement_20261207.sql` is the authoritative database policy. The later rights lockdown is `20261207094617_mfq_disable_unlicensed_sources_20261207.sql`.
+The migrations `20261207100047_mfq_global_exact_1plus1_source_policy.sql` and `20261207100459_mfq_drop_legacy_three_source_alias.sql` were applied to production and temporarily reverted the required policy. Their original SQL has been removed from the active branch and replaced by inert no-op history markers. The forward reconciliation migration `20261207101556_mfq_archive_three_owner_policy_reconcile_20261207.sql` recreated the three-source views and restored the archive/read RPCs. The rights lockdown remains `20261207094617_mfq_disable_unlicensed_sources_20261207.sql`.
 
 This document is retained only to explain why the earlier proposal was rejected.
