@@ -377,22 +377,36 @@ def _row_date_key(row: dict[str, Any]) -> str:
 
 
 def _row_is_completed(row: dict[str, Any]) -> bool:
+    # Fail closed: a score/opponent field alone is not proof that an event is final.
+    for key in ("isCompleted", "is_completed", "completed"):
+        if row.get(key) is True:
+            return True
+        if row.get(key) is False:
+            return False
+
     status = row.get("status")
     if isinstance(status, dict):
         status_type = status.get("type") or {}
         completed = status_type.get("completed")
-        state = str(status_type.get("state") or status.get("state") or "").lower()
-        if completed is True or state in {"post", "final", "completed"}:
+        if completed is None:
+            completed = status.get("completed")
+        if completed is True:
             return True
-        if completed is False or state in {"pre", "in", "scheduled"}:
+        if completed is False:
             return False
+        state = str(
+            status_type.get("state")
+            or status.get("state")
+            or status.get("name")
+            or status.get("detail")
+            or ""
+        ).strip().lower()
+        return state in {"post", "final", "finished", "complete", "completed", "ft", "aet", "after extra time"}
+
     if isinstance(status, str):
-        value = status.lower()
-        if "final" in value or "complete" in value or value == "post":
-            return True
-        if "scheduled" in value or value == "pre":
-            return False
-    return any(row.get(key) is not None for key in ("result", "score", "opponent", "opponentName"))
+        value = status.strip().lower()
+        return value in {"post", "final", "finished", "complete", "completed", "ft", "aet", "after extra time"}
+    return False
 
 
 def _last20_completed_rows(value: Any, cutoff_date: str) -> list[dict[str, Any]]:
@@ -907,17 +921,26 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             if str(team_obj.get("abbrev") or "").strip().upper() != team_abbrev:
                                 continue
                             probable = (preview.get("probables") or {}).get(side) or {}
-                            goalie_name = str(probable.get("player") or "").strip()
-                            goalie_status = "not_applicable"
+                            goalie_name = str(probable.get("player") or probable.get("name") or "").strip()
+                            explicit_status = str(probable.get("status") or probable.get("designation") or "").strip().lower()
+                            confirmed = (
+                                probable.get("confirmed") is True
+                                or probable.get("isConfirmed") is True
+                                or explicit_status in {"confirmed", "starting", "starter_confirmed", "confirmed_starter"}
+                            )
+                            goalie_status = "not_listed"
                             flags = []
                             if goalie_name:
-                                goalie_status = (
-                                    "on_official_roster"
-                                    if _normalize_person_name(goalie_name) in names
-                                    else "not_found_on_official_roster"
-                                )
-                                if goalie_status == "not_found_on_official_roster":
+                                on_roster = _normalize_person_name(goalie_name) in names
+                                if not on_roster:
+                                    goalie_status = "not_found_on_official_roster"
                                     flags.append("GOALIE_NOT_ON_OFFICIAL_NHL_ROSTER")
+                                elif confirmed:
+                                    goalie_status = "confirmed_on_official_roster"
+                                else:
+                                    goalie_status = "probable_only_not_confirmed"
+                            if goalie_status != "confirmed_on_official_roster":
+                                flags.append("NHL_STARTER_NOT_CONFIRMED")
                             injuries = list(team_obj.get("keyInjuries") or [])
                             preview_injuries = (preview.get("injuries") or {}).get(side) or []
                             if isinstance(preview_injuries, list):
@@ -941,7 +964,7 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                             team_obj["mfq_identity_validation"] = {
                                 "roster_source": "NHL official API",
                                 "roster_status": "verified",
-                                "probable_goalie": {"name": goalie_name, "status": goalie_status},
+                                "starting_goalie": {"name": goalie_name, "status": goalie_status, "confirmed": confirmed if goalie_name else False},
                                 "injury_players": injury_checks,
                                 "flags": sorted(set(flags)),
                                 "prediction_eligible": False,
@@ -995,65 +1018,104 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         if (game_sport, game_league) == (sport, league):
                             game["mfq_league_membership_error"] = str(exc)[:240]
 
-    try:
-        khl_result = fetch_khl_matches(date)
-        khl_matches = khl_result["matches"]
+    # KHL Webcaster and FIVB VIS adapters are gated until commercial-use rights
+    # and hosted-processing permission are documented. Do not fetch by default.
+    khl_enabled = os.environ.get("MFQ_ENABLE_KHL_WEBCASTER", "").strip().lower() == "true"
+    fivb_enabled = os.environ.get("MFQ_ENABLE_FIVB_VIS", "").strip().lower() == "true"
+
+    if khl_enabled:
+        try:
+            khl_result = fetch_khl_matches(date)
+            khl_matches = khl_result["matches"]
+            output["KHL"] = {
+                "status": "research_only_not_prediction_eligible" if khl_matches else "no_games_in_scope",
+                "source": khl_result["source"],
+                "source_url": khl_result["source_url"],
+                "scope_note": khl_result["scope"],
+                "season": khl_result["season"],
+                "stage_id": khl_result["stage_id"],
+                "tournament_id": khl_result["tournament_id"],
+                "leagues": [{
+                    "sport": "hockey",
+                    "league": "KHL",
+                    "status": "research_only" if khl_matches else "no_games",
+                    "data": {"gameCount": len(khl_matches), "games": khl_matches},
+                }],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["khl_webcaster_status"] = output["KHL"]["status"]
+            enrichment["khl_webcaster_matches"] = len(khl_matches)
+        except KHLWebcasterError as exc:
+            output["KHL"] = {
+                "status": "source_unavailable",
+                "source": "KHL Webcaster official",
+                "source_url": "https://khl.api.webcaster.pro/api/khl_mobile/events_v2.json",
+                "scope_note": "KHL regular-season Webcaster schedule; internal research only",
+                "error": str(exc)[:240],
+                "leagues": [],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["khl_webcaster_status"] = "source_unavailable"
+            enrichment["khl_webcaster_matches"] = 0
+    else:
         output["KHL"] = {
-            "status": "ok" if khl_matches else "no_games_in_scope",
-            "source": khl_result["source"],
-            "source_url": khl_result["source_url"],
-            "scope_note": khl_result["scope"],
-            "season": khl_result["season"],
-            "stage_id": khl_result["stage_id"],
-            "tournament_id": khl_result["tournament_id"],
-            "leagues": [{
-                "sport": "hockey",
-                "league": "KHL",
-                "status": "ok" if khl_matches else "no_games",
-                "data": {"gameCount": len(khl_matches), "games": khl_matches},
-            }],
-        }
-        enrichment["khl_webcaster_status"] = output["KHL"]["status"]
-        enrichment["khl_webcaster_matches"] = len(khl_matches)
-    except KHLWebcasterError as exc:
-        output["KHL"] = {
-            "status": "source_unavailable",
-            "source": "KHL Webcaster official",
+            "status": "blocked_pending_rights_review",
+            "source": "KHL Webcaster official (not queried)",
             "source_url": "https://khl.api.webcaster.pro/api/khl_mobile/events_v2.json",
-            "scope_note": "KHL regular-season Webcaster schedule; internal research only",
-            "error": str(exc)[:240],
+            "scope_note": "No hosted fetch or model ingestion until owner-rights and sanctions review is documented.",
             "leagues": [],
+            "last20_history_status": "not_implemented",
+            "prediction_eligible": False,
         }
-        enrichment["khl_webcaster_status"] = "source_unavailable"
+        enrichment["khl_webcaster_status"] = "blocked_pending_rights_review"
         enrichment["khl_webcaster_matches"] = 0
 
-    try:
-        fivb_result = fetch_fivb_matches(date)
-        fivb_matches = fivb_result["matches"]
+    if fivb_enabled:
+        try:
+            fivb_result = fetch_fivb_matches(date)
+            fivb_matches = fivb_result["matches"]
+            output["VOLLEYBALL"] = {
+                "status": "research_only_not_prediction_eligible" if fivb_matches else "no_matches_in_fivb_scope",
+                "source": fivb_result["source"],
+                "source_url": fivb_result["source_url"],
+                "scope_note": fivb_result["scope"],
+                "leagues": [{
+                    "sport": "volleyball",
+                    "league": "FIVB VIS",
+                    "status": "research_only" if fivb_matches else "no_matches",
+                    "data": {"gameCount": len(fivb_matches), "games": fivb_matches},
+                }],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["fivb_volleyball_status"] = output["VOLLEYBALL"]["status"]
+            enrichment["fivb_volleyball_matches"] = len(fivb_matches)
+        except FIVBVisError as exc:
+            output["VOLLEYBALL"] = {
+                "status": "source_unavailable",
+                "source": "FIVB VIS official",
+                "source_url": "https://www.fivb.org/VisSDK/VisWebService/Requests.html",
+                "scope_note": "FIVB-organized competitions; not exhaustive for domestic leagues",
+                "error": str(exc)[:240],
+                "leagues": [],
+                "last20_history_status": "not_implemented",
+                "prediction_eligible": False,
+            }
+            enrichment["fivb_volleyball_status"] = "source_unavailable"
+            enrichment["fivb_volleyball_matches"] = 0
+    else:
         output["VOLLEYBALL"] = {
-            "status": "ok" if fivb_matches else "no_matches_in_fivb_scope",
-            "source": fivb_result["source"],
-            "source_url": fivb_result["source_url"],
-            "scope_note": fivb_result["scope"],
-            "leagues": [{
-                "sport": "volleyball",
-                "league": "FIVB VIS",
-                "status": "ok" if fivb_matches else "no_matches",
-                "data": {"gameCount": len(fivb_matches), "games": fivb_matches},
-            }],
-        }
-        enrichment["fivb_volleyball_status"] = output["VOLLEYBALL"]["status"]
-        enrichment["fivb_volleyball_matches"] = len(fivb_matches)
-    except FIVBVisError as exc:
-        output["VOLLEYBALL"] = {
-            "status": "source_unavailable",
-            "source": "FIVB VIS official",
+            "status": "blocked_pending_rights_review",
+            "source": "FIVB VIS official (not queried)",
             "source_url": "https://www.fivb.org/VisSDK/VisWebService/Requests.html",
-            "scope_note": "FIVB-organized competitions; not exhaustive for domestic leagues",
-            "error": str(exc)[:240],
+            "scope_note": "No hosted fetch or model ingestion until commercial-use rights are documented.",
             "leagues": [],
+            "last20_history_status": "not_implemented",
+            "prediction_eligible": False,
         }
-        enrichment["fivb_volleyball_status"] = "source_unavailable"
+        enrichment["fivb_volleyball_status"] = "blocked_pending_rights_review"
         enrichment["fivb_volleyball_matches"] = 0
 
     for direction, result in output.items():
