@@ -42,7 +42,7 @@ history requires an individual account.
 
 ## Known MVP limitations
 
-- Individual account registration and login remain invitation-only and require a PostgreSQL `DATABASE_URL` plus private `HUB_SIGNUP_CODE` in the hosting environment.
+- Individual account registration and login remain invitation-only and require a working Supabase `aihub-db` bridge plus private `HUB_SIGNUP_CODE` in the hosting environment.
 - Account-owned chat history is stored server-side and syncs when the same individual account signs in on another device. The shared-workspace preview still uses browser-local history.
 - Account signup is invitation-only; email verification, password recovery, distributed abuse protection, and admin account management are not implemented yet.
 - No subscriptions, billing, provider price catalogue, or user-level spending limits yet. Token usage is recorded, but monetary cost is not guessed.
@@ -160,7 +160,7 @@ The Telegram bot remains an experimental, separate entry point. It is started wi
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
-2. Provision PostgreSQL and enable individual accounts in the deployed environment.
+2. Verify the Supabase account-storage bridge and enable invitation-only individual accounts in the deployed environment.
 3. Add usage metering, quotas, email verification, password recovery, and admin controls.
 4. Add more provider adapters and model capabilities with transparent pricing.
 5. Add subscriptions and payment processing.
