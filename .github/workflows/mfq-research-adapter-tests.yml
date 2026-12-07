@@ -31,6 +31,7 @@ jobs:
           required = {"list_sports_and_leagues", "get_slate", "get_game_odds", "get_game_summary", "get_player_report"}
           missing = sorted(required - names)
           print("sports-leader MCP tools discovered:", len(names))
+          print("all tool names:", sorted(names))
           print("required tools:", sorted(required & names))
           catalog = list_sports_and_leagues()
           print("sports and leagues catalog:", json.dumps(catalog, default=str)[:12000])
