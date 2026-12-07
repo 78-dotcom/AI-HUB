@@ -1,5 +1,5 @@
--- Expose source enablement to the strict 1+1 history verifier.
--- Disabled sources remain visible for research auditing but cannot corroborate facts.
+-- Expose source enablement and the already-verified football score history
+-- to the protected point-in-time research RPC. No prediction eligibility is granted.
 CREATE OR REPLACE FUNCTION public.mfq_read_research_bundle(p_sport text, p_cutoff_utc timestamp with time zone, p_limit integer DEFAULT 250, p_offset integer DEFAULT 0, p_fact_types text[] DEFAULT NULL::text[], p_entity_names text[] DEFAULT NULL::text[])
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -11,8 +11,10 @@ declare
   v_offset integer;
   v_observations jsonb;
   v_history jsonb;
+  v_score_history jsonb;
   v_observations_total bigint;
   v_history_total bigint;
+  v_score_history_total bigint;
 begin
   if not mfq.mfq_archive_request_authorized() then
     raise insufficient_privilege using message = 'Valid MFQ archive credential is required';
@@ -93,6 +95,47 @@ begin
     left join mfq.source_owner_registry own on own.upstream_owner_id = s.upstream_owner_id
   ) q;
 
+  select count(*) into v_score_history_total
+  from mfq.verified_score_history h
+  where h.latest_collected_at_utc < p_cutoff_utc
+    and h.match_date < (p_cutoff_utc at time zone 'UTC')::date
+    and pg_catalog.upper(h.sport) = any(mfq.mfq_sport_labels(p_sport))
+    and (
+      p_entity_names is null
+      or mfq.normalize_football_team(h.entity_name) in (
+        select mfq.normalize_football_team(name)
+        from pg_catalog.unnest(p_entity_names) as names(name)
+      )
+    );
+
+  with page as (
+    select h.*
+    from mfq.verified_score_history h
+    where h.latest_collected_at_utc < p_cutoff_utc
+      and h.match_date < (p_cutoff_utc at time zone 'UTC')::date
+      and pg_catalog.upper(h.sport) = any(mfq.mfq_sport_labels(p_sport))
+      and (
+        p_entity_names is null
+        or mfq.normalize_football_team(h.entity_name) in (
+          select mfq.normalize_football_team(name)
+          from pg_catalog.unnest(p_entity_names) as names(name)
+        )
+      )
+    order by h.match_date desc, h.latest_collected_at_utc desc,
+             h.canonical_event_key, h.canonical_entity_key
+    limit v_limit offset v_offset
+  )
+  select coalesce(
+    pg_catalog.jsonb_agg(
+      pg_catalog.to_jsonb(q) || pg_catalog.jsonb_build_object('prediction_eligible', false)
+      order by q.match_date desc, q.latest_collected_at_utc desc,
+               q.canonical_event_key, q.canonical_entity_key
+    ),
+    '[]'::jsonb
+  )
+  into v_score_history
+  from page q;
+
   return pg_catalog.jsonb_build_object(
     'sport_filter', pg_catalog.upper(p_sport),
     'cutoff_utc', p_cutoff_utc,
@@ -100,7 +143,8 @@ begin
     'offset', v_offset,
     'prediction_eligible', false,
     'research_observations', pg_catalog.jsonb_build_object('total', v_observations_total, 'rows', v_observations),
-    'entity_match_history', pg_catalog.jsonb_build_object('total', v_history_total, 'rows', v_history)
+    'entity_match_history', pg_catalog.jsonb_build_object('total', v_history_total, 'rows', v_history),
+    'verified_score_history', pg_catalog.jsonb_build_object('total', v_score_history_total, 'rows', v_score_history)
   );
 end;
 $function$
