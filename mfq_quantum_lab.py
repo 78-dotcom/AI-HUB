@@ -280,7 +280,7 @@ def research_last20_features(
     before_utc: str,
     x_mfq_research_access: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    """Build a strict last-20 window from three-source corroborated history only."""
+    """Build last-20 only from server-verified primary/control QC history; raw rows are never features."""
     expected = os.environ.get("MFQ_ARCHIVE_KEY", "")
     if not expected or not x_mfq_research_access or not hmac.compare_digest(
         expected, x_mfq_research_access
@@ -292,17 +292,19 @@ def research_last20_features(
             page_size=500, max_rows_per_table=5000,
         )
         raw_history = bundle.get("entity_match_history", [])
+        verified_entity_history = bundle.get("verified_entity_match_history", [])
         verified_scores = bundle.get("verified_score_history", [])
-        raw_result = build_last20_entity_features(
-            raw_history, sport, entity_name, before_utc, n=20
+        verified_entity_result = build_last20_entity_features(
+            verified_entity_history, sport, entity_name, before_utc, n=20
         )
         verified_score_result = build_last20_verified_score_features(
             verified_scores, sport, entity_name, before_utc, n=20
         )
-        # Select the freshest verified window, not simply the largest/stalest sample.
-        result = choose_freshest_verified_history(raw_result, verified_score_result)
-        result["raw_history_rows_received"] = len(raw_history)
-        result["raw_history_sample_size"] = raw_result["sample_size"]
+        # Raw observations are diagnostics only; they are never used as features.
+        result = choose_freshest_verified_history(verified_entity_result, verified_score_result)
+        result["raw_history_rows_received_unverified"] = len(raw_history)
+        result["verified_entity_history_rows_received"] = len(verified_entity_history)
+        result["verified_entity_history_sample_size"] = verified_entity_result["sample_size"]
         result["verified_score_history_rows_received"] = len(verified_scores)
         result["verified_score_history_sample_size"] = verified_score_result["sample_size"]
         result["prediction_eligible"] = False
