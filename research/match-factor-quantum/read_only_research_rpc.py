@@ -201,7 +201,7 @@ def load_research_evidence_bundle(
                             f"{key} is missing canonical event/entity or participant result fields."
                         )
                     item_provenance = pair_provenance
-                    eligibility_status = "verified_primary_control_qc_research_only"
+                    eligibility_status = "verified_primary_control_dependency_qc_research_only"
                 else:
                     if (
                         row.get("source_enabled") is not True
@@ -245,10 +245,11 @@ def load_research_evidence_bundle(
         "status": "research_only",
         "warning": (
             "Only verified_score_history and verified_entity_match_history rows that carry "
-            "an explicit primary/control pair, current rights approvals and a passing, "
-            "unexpired QC audit can enter verified history. Raw rows remain unverified. "
-            "The live bundle currently lacks the role/QC fields, so those rows are rejected "
-            "until the role-aware SQL read path is deployed. All returned rows remain "
+            "an explicit primary/control pair, distinct upstream dependency keys, current rights "
+            "approvals and a passing, unexpired QC audit can enter verified history. "
+            "Raw rows remain unverified. The live bundle currently lacks the role, "
+            "dependency-lineage and QC fields, so those rows are rejected until the "
+            "role-aware SQL read path is deployed. All returned rows remain "
             "prediction-ineligible; score-only rows do not imply verified xG, shots or lineups."
         ),
     }
