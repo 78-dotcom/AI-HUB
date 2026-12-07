@@ -11,6 +11,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from fivb_vis import FIVBVisError, fetch_fivb_matches
+
 DEFAULT_MCP_URL = "https://match-factor-sports-data.onrender.com/mcp"
 PROTOCOL_VERSION = "2026-07-28"
 
@@ -992,8 +994,39 @@ def get_eight_direction_slates(date: str, include_identity_checks: bool = True) 
                         if (game_sport, game_league) == (sport, league):
                             game["mfq_league_membership_error"] = str(exc)[:240]
 
+    try:
+        fivb_result = fetch_fivb_matches(date)
+        fivb_matches = fivb_result["matches"]
+        output["VOLLEYBALL"] = {
+            "status": "ok" if fivb_matches else "no_matches_in_fivb_scope",
+            "source": fivb_result["source"],
+            "source_url": fivb_result["source_url"],
+            "scope_note": fivb_result["scope"],
+            "leagues": [{
+                "sport": "volleyball",
+                "league": "FIVB VIS",
+                "status": "ok" if fivb_matches else "no_matches",
+                "data": {"gameCount": len(fivb_matches), "games": fivb_matches},
+            }],
+        }
+        enrichment["fivb_volleyball_status"] = output["VOLLEYBALL"]["status"]
+        enrichment["fivb_volleyball_matches"] = len(fivb_matches)
+    except FIVBVisError as exc:
+        output["VOLLEYBALL"] = {
+            "status": "source_unavailable",
+            "source": "FIVB VIS official",
+            "source_url": "https://www.fivb.org/VisSDK/VisWebService/Requests.html",
+            "scope_note": "FIVB-organized competitions; not exhaustive for domestic leagues",
+            "error": str(exc)[:240],
+            "leagues": [],
+        }
+        enrichment["fivb_volleyball_status"] = "source_unavailable"
+        enrichment["fivb_volleyball_matches"] = 0
+
     for direction, result in output.items():
         leagues = result.get("leagues", [])
+        if result.get("source") == "FIVB VIS official":
+            continue
         if result["status"] == "not_supported_by_provider":
             continue
         if leagues and all(item["status"] == "ok" for item in leagues):
