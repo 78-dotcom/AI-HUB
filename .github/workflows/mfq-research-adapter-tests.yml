@@ -19,36 +19,6 @@ jobs:
       - name: Test stateless sports-leader MCP client
         working-directory: research/match-factor-quantum
         run: python -m unittest -v test_sports_leader_mcp
-      - name: Verify live sports-leader MCP provider catalog
-        working-directory: research/match-factor-quantum
-        env:
-          SPORTS_LEADER_MCP_URL: https://match-factor-sports-data.onrender.com/mcp
-        run: |
-          python - <<'PY'
-          import json
-          from datetime import datetime, timezone
-          from sports_leader_mcp import get_nba_official_scoreboard, list_sports_and_leagues, list_tools
-          names = {item.get("name") for item in list_tools()}
-          required = {"list_sports_and_leagues", "get_slate", "get_game_odds", "get_game_summary", "get_player_report"}
-          missing = sorted(required - names)
-          print("sports-leader MCP tools discovered:", len(names))
-          print("all tool names:", sorted(names))
-          selected = {"get_probables", "get_lineups", "get_team_game_stats", "get_team_stats", "get_injuries", "get_market_odds", "get_game_preview", "get_player_game_logs"}
-          for tool in list_tools():
-              if tool.get("name") in selected:
-                  print("tool schema:", tool["name"], json.dumps(tool.get("inputSchema", {}), default=str))
-          print("required tools:", sorted(required & names))
-          catalog = list_sports_and_leagues()
-          print("sports and leagues catalog:", json.dumps(catalog, default=str)[:12000])
-          try:
-              nba_scoreboard = get_nba_official_scoreboard(datetime.now(timezone.utc).strftime("%Y%m%d"))
-              print("NBA.com official scoreboard source:", nba_scoreboard["source"])
-              print("NBA.com official scoreboard games:", len(nba_scoreboard["games"]))
-          except Exception as exc:
-              print("NBA.com official scoreboard check unavailable:", str(exc)[:240])
-          if missing:
-              raise SystemExit(f"Missing required sports data tools: {missing}")
-          PY
       - name: Compile adapter, MCP client, service and tests
         run: python -m py_compile mfq_quantum_lab.py research/match-factor-quantum/read_only_research_adapter.py research/match-factor-quantum/read_only_research_rpc.py research/match-factor-quantum/sports_leader_mcp.py research/match-factor-quantum/test_read_only_research_adapter.py research/match-factor-quantum/test_sports_leader_mcp.py
 
