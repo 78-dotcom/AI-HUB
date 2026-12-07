@@ -1,6 +1,6 @@
-"""Last-20 features built only from independently corroborated history rows.
+"""Last-20 features built only from three-source, rights-cleared history rows.
 
-A history group is admitted only when at least two distinct, enabled and rights-cleared upstream
+A history group is admitted only when at least three distinct, enabled and rights-cleared upstream
 owners have verified provenance and agree on its canonical event/entity, date,
 competition, participants, result and score. Unverified rows are ignored,
 never imputed.
@@ -47,7 +47,7 @@ def _source_url_matches_base_url(row: dict[str, Any]) -> bool:
 
 
 def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: str) -> list[dict[str, Any]]:
-    """Return one row per canonical entity-match group after 1+1 verification."""
+    """Return one row per canonical entity-match group after three-source verification."""
     cutoff = _utc(cutoff_utc)
     sport_key = sport.strip().upper()
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -83,7 +83,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         required_fields = AGREEMENT_FIELDS[:-1]
         if any(not str(row.get(field) or "").strip() for field in required_fields):
             continue
-        # Venue is optional for team sports when both owners agree it is absent;
+        # Venue is optional for team sports when all three owners agree it is absent;
         # tennis surface is a material condition and must always be known.
         if sport_key == "TENNIS" and not str(row.get("venue_or_surface") or "").strip():
             continue
@@ -93,7 +93,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
     for (event_key, entity_key), candidates in groups.items():
         # Independence is defined by the canonical upstream owner ID, not
         # by a display/key alias. Multiple registry keys for one upstream
-        # provider must never satisfy the 1+1 verification threshold.
+        # provider must never satisfy the three-source verification threshold.
         upstream_owners = {
             str(r["upstream_owner_id"]).strip()
             for r in candidates
@@ -101,7 +101,7 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         }
         owner_keys = {str(r["owner_key"]).strip() for r in candidates}
         signatures = {_field_signature(r) for r in candidates}
-        if len(upstream_owners) < 2 or len(signatures) != 1:
+        if len(upstream_owners) < 3 or len(signatures) != 1:
             continue
         # The newest copy is used only after all required fields agree.
         selected = max(candidates, key=lambda r: _utc(r["collected_at_utc"]))
