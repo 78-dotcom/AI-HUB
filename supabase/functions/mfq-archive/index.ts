@@ -55,8 +55,8 @@ function sourceEvidence(value: unknown, minSources: number, cutoffMs: number) {
   if (minSources === 1 && value.length !== 1) {
     throw new Error("odds snapshots require exactly one bookmaker quote source");
   }
-  if (minSources === 3 && (value.length < 3 || value.length > 10)) {
-    throw new Error("factual evidence requires at least three independent sources (maximum 10 records)");
+  if (minSources === 3 && (value.length < 3 || value.length > 20)) {
+    throw new Error("factual evidence requires at least three independent sources (maximum 20 records)");
   }
   const evidence = value.map((raw, index) => {
     if (!isRecord(raw)) throw new Error(`data_sources[${index}] must be an object`);
