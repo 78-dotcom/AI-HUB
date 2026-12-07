@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 from pydantic import ValidationError
 
@@ -11,7 +12,9 @@ from sports_intelligence import (  # noqa: E402
     SportsIntelligenceRequest,
     build_recommendations,
     market_comparison,
+    validate_registered_evidence,
 )
+from supabase_archive_client import ArchiveClientError
 
 
 class SportsIntelligenceTests(unittest.TestCase):
@@ -167,6 +170,43 @@ class SportsIntelligenceTests(unittest.TestCase):
         validated = SportsIntelligenceRequest.model_validate({"candidates": [candidate]})
         self.assertEqual(len(validated.candidates), 1)
         self.assertEqual(len(validated.candidates[0].evidence_refs["statistics_form"]), 2)
+
+        candidate_model = validated.candidates[0]
+        verified_evidence = [
+            {
+                "evidence_kind": kind,
+                "verified_sources": [
+                    {
+                        "source_id": str(reference.source_id),
+                        "upstream_owner_id": str(reference.upstream_owner_id),
+                    }
+                    for reference in references
+                ],
+            }
+            for kind, references in candidate_model.evidence_refs.items()
+        ]
+        with patch("sports_intelligence.archive_configured", return_value=True), patch(
+            "sports_intelligence.archive_call",
+            return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": verified_evidence},
+        ) as archive:
+            validate_registered_evidence(candidate_model)
+            action, payload = archive.call_args.args
+            self.assertEqual(action, "validate_sources")
+            self.assertEqual(len(payload["evidence_pairs"]), 6)
+            self.assertTrue(all(len(pair["data_sources"]) == 2 for pair in payload["evidence_pairs"]))
+
+        mismatched = [dict(item) for item in verified_evidence]
+        mismatched[0] = {
+            **mismatched[0],
+            "verified_sources": [dict(source) for source in mismatched[0]["verified_sources"]],
+        }
+        mismatched[0]["verified_sources"][0]["upstream_owner_id"] = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+        with patch("sports_intelligence.archive_configured", return_value=True), patch(
+            "sports_intelligence.archive_call",
+            return_value={"ok": True, "evidence_validation_passed": True, "verified_evidence": mismatched},
+        ):
+            with self.assertRaises(ArchiveClientError):
+                validate_registered_evidence(candidate_model)
 
 if __name__ == "__main__":
     unittest.main()
