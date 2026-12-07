@@ -63,6 +63,8 @@ jobs:
                      or cardinality(corroborating_upstream_owner_ids) <> 2
                      or cardinality(corroborating_owner_keys) <> 2
                      or cardinality(corroborating_sources) <> 2
+                     or cardinality(corroborating_source_roles) <> 2
+                     or not (corroborating_source_roles @> array['primary','control']::text[])
               ) then
                   raise exception 'exact 1+1 provenance assertion failed';
               end if;
