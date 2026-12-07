@@ -33,6 +33,9 @@ class QuantumLabAPITests(unittest.TestCase):
         status = self.client.get("/api/status")
         self.assertEqual(status.status_code, 200)
         payload = status.json()
+        self.assertEqual(payload["supported_sports"], ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS", "AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"])
+        self.assertEqual(payload["hybrid_supported_sports"], payload["supported_sports"])
+        self.assertEqual(payload["probability_supported_sports"], ["NHL", "NBA", "KHL", "FOOTBALL", "TENNIS"])
         self.assertEqual(payload["hardware_qpu"], "disabled")
         self.assertEqual(payload["live_betting"], "disabled")
         self.assertEqual(payload["limits"]["statevector_qubits"], 20)
@@ -316,7 +319,7 @@ class QuantumLabAPITests(unittest.TestCase):
         self.assertEqual(incomplete.status_code, 200, incomplete.text)
         self.assertEqual(incomplete.json()["status"], "NO_BET")
 
-    def test_classical_probability_endpoint_supports_all_five_sports(self):
+    def test_classical_probability_endpoint_supports_five_implemented_models(self):
         base = {
             "event_id": "probability-test",
             "event_start_utc": "2026-12-03T19:00:00Z",
@@ -340,6 +343,20 @@ class QuantumLabAPITests(unittest.TestCase):
             self.assertEqual(payload["sport"], sport)
             self.assertIn("probabilities", payload)
             self.assertAlmostEqual(sum(payload["probabilities"].values()), 1.0, delta=0.02)
+
+    def test_classical_probability_fails_closed_for_unimplemented_directions(self):
+        base = {
+            "event_id": "unimplemented-probability-test",
+            "event_start_utc": "2026-12-03T19:00:00Z",
+            "captured_at_utc": "2026-12-02T17:00:00Z",
+            "iterations": 1000,
+            "seed": 12,
+        }
+        for sport in ("AMERICAN_FOOTBALL", "VOLLEYBALL", "MLB"):
+            response = self.client.post("/api/classical/probability", json={
+                **base, "sport": sport, "home_rate": 2.5, "away_rate": 2.2,
+            })
+            self.assertEqual(response.status_code, 422, f"{sport}: {response.text}")
 
     def test_classical_probability_rejects_post_start_snapshot(self):
         response = self.client.post("/api/classical/probability", json={
