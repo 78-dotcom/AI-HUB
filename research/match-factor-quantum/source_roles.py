@@ -1,8 +1,8 @@
 """Versioned primary/control roles for reviewed MFQ source pairs.
 
 Exactly one reviewed primary and one independent control are used per sport.
-Additional source candidates are ignored; they are not requested, required or
-counted. Unknown sources fail closed.
+Any additional source is rejected; a record must contain exactly two sources.
+Unknown sources fail closed.
 """
 
 SOURCE_REGISTRY_BY_SPORT_AND_ID = {
