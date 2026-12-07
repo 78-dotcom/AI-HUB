@@ -72,13 +72,13 @@ WHERE NULLIF(btrim(own.owner_key), '') IS NOT NULL
   AND NULLIF(btrim(s.base_url), '') IS NOT NULL
   AND h.source_url ~ '^https://[^/:?#]+'
   AND (
-    lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\\.', '')) =
-      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\\.', ''))
-    OR lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\\.', '')) LIKE '%.' ||
-      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\\.', ''))
+    lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) =
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
+    OR lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) LIKE '%.' ||
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', ''))
     OR (
-      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\\.', '')) = 'github.com'
-      AND lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\\.', '')) = 'raw.githubusercontent.com'
+      lower(regexp_replace(substring(s.base_url from '^https?://([^/:?#]+)'), '^www\.', '')) = 'github.com'
+      AND lower(regexp_replace(substring(h.source_url from '^https://([^/:?#]+)'), '^www\.', '')) = 'raw.githubusercontent.com'
     )
   )
   AND NULLIF(btrim(h.canonical_event_key), '') IS NOT NULL
@@ -104,8 +104,7 @@ GRANT SELECT ON mfq.verified_entity_match_history_1plus1 TO anon, service_role;
 COMMENT ON VIEW mfq.verified_entity_match_history_1plus1 IS
 'Exactly one primary plus exactly one independent control source. Requires two distinct upstream owners, rights review and exact event/field agreement. Research-only and prediction-ineligible.';
 
--- Preserve the old view name as a compatibility alias, but remove its old
--- three-source semantics. All current readers are moved to the explicit name.
+-- Keep the historical name as a compatibility alias only; it has 1+1 semantics.
 CREATE OR REPLACE VIEW mfq.verified_entity_match_history_3source
 WITH (security_invoker = true) AS
 SELECT
@@ -120,7 +119,7 @@ GRANT SELECT ON mfq.verified_entity_match_history_3source TO anon, service_role;
 COMMENT ON VIEW mfq.verified_entity_match_history_3source IS
 'DEPRECATED compatibility alias for mfq.verified_entity_match_history_1plus1. Historical name only; the rule is exactly 1+1, never three sources.';
 
--- Normalize the existing verified facts to exactly two owners; rebuild score history from the exact 1+1 entity view.
+-- Normalize verified event facts to exactly two distinct owners.
 DO $migration$
 DECLARE
   v_definition text;
@@ -135,59 +134,79 @@ BEGIN
     'count(DISTINCT s.upstream_owner_id) = 2'
   );
   EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_research_facts WITH (security_invoker = true) AS ' || v_definition;
-
-  -- Do not infer home/away orientation from sorted canonical keys or from
-  -- event-level home_score/away_score facts. Build team-perspective score rows
-  -- only from the two independent entity-history records that agree exactly.
-  EXECUTE $view$
-    CREATE OR REPLACE VIEW mfq.verified_score_history
-    WITH (security_invoker = true) AS
-    SELECT
-      h.sport,
-      h.competition,
-      h.season,
-      h.match_id,
-      h.match_date,
-      h.entity_type,
-      h.entity_name,
-      h.opponent_name,
-      upper(h.result) AS result,
-      h.score,
-      coalesce(
-        h.stats,
-        jsonb_build_object(
-          'data_scope', 'verified_final_score_only',
-          'xg_available', false,
-          'shots_available', false,
-          'player_metrics_available', false
-        )
-      ) AS stats,
-      coalesce(
-        h.lineup_context,
-        jsonb_build_object('home_away', NULL, 'lineups_verified', false)
-      ) AS lineup_context,
-      h.independent_owner_count,
-      h.corroborating_sources,
-      h.latest_collected_at_utc,
-      h.canonical_event_key,
-      h.canonical_entity_key,
-      h.corroborating_upstream_owner_ids,
-      false AS prediction_eligible
-    FROM mfq.verified_entity_match_history_1plus1 h
-    WHERE upper(h.sport) = 'FOOTBALL'
-      AND lower(h.entity_type) = 'team'
-      AND h.match_id IS NOT NULL
-      AND h.score ~ '^[0-9]+-[0-9]+
 END
 $migration$;
+
+-- Never infer team home/away orientation from sorted canonical keys or from
+-- event-level home_score/away_score facts. Team-perspective score history is
+-- admitted only when the two independent entity-history records agree exactly.
+CREATE OR REPLACE VIEW mfq.verified_score_history
+WITH (security_invoker = true) AS
+SELECT
+  h.sport,
+  h.competition,
+  h.season,
+  h.match_id,
+  h.match_date,
+  h.entity_type,
+  h.entity_name,
+  h.opponent_name,
+  upper(h.result) AS result,
+  h.score,
+  coalesce(
+    h.stats,
+    jsonb_build_object(
+      'data_scope', 'verified_final_score_only',
+      'xg_available', false,
+      'shots_available', false,
+      'player_metrics_available', false
+    )
+  ) AS stats,
+  coalesce(
+    h.lineup_context,
+    jsonb_build_object('home_away', NULL, 'lineups_verified', false)
+  ) AS lineup_context,
+  h.independent_owner_count,
+  h.corroborating_sources,
+  h.latest_collected_at_utc,
+  h.canonical_event_key,
+  h.canonical_entity_key,
+  h.corroborating_upstream_owner_ids,
+  false AS prediction_eligible
+FROM mfq.verified_entity_match_history_1plus1 h
+WHERE upper(h.sport) = 'FOOTBALL'
+  AND lower(h.entity_type) = 'team'
+  AND h.match_id IS NOT NULL
+  AND h.score ~ '^[0-9]+-[0-9]+$'
+  AND upper(h.result) IN ('W', 'D', 'L');
 
 COMMENT ON VIEW mfq.verified_research_facts IS
 'Exactly one primary plus one independent control source; single-source and dependent-source records remain outside this verified view.';
 COMMENT ON VIEW mfq.verified_score_history IS
 'Team-perspective football scores are projected only from exactly one primary plus one independent control entity-history pair that agrees on score and result. No home/away orientation is inferred from canonical key order or event-level score facts. Prediction-ineligible.';
 
--- Move the protected reader from the deprecated compatibility alias to the
--- explicit 1+1 view, preserving its SECURITY INVOKER definition and grants.
+-- Align the older verified history view too; no legacy consumer keeps >=2.
+DO $migration$
+DECLARE
+  v_definition text;
+BEGIN
+  v_definition := pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true);
+  IF position('count(DISTINCT s.upstream_owner_id) >= 2' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Expected legacy owner threshold not found in verified_entity_match_history';
+  END IF;
+  v_definition := replace(
+    v_definition,
+    'count(DISTINCT s.upstream_owner_id) >= 2',
+    'count(DISTINCT s.upstream_owner_id) = 2'
+  );
+  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_entity_match_history WITH (security_invoker = true) AS ' || v_definition;
+END
+$migration$;
+
+COMMENT ON VIEW mfq.verified_entity_match_history IS
+'Legacy verified history aligned to exactly one primary plus one independent control source. The explicit rights-cleared 1+1 view is mfq.verified_entity_match_history_1plus1.';
+
+-- Move the protected reader from the deprecated compatibility alias to 1+1.
 DO $migration$
 DECLARE
   v_definition text;
@@ -207,7 +226,7 @@ BEGIN
 END
 $migration$;
 
--- Archive validation now accepts exactly two distinct upstream owners.
+-- Exactly two distinct upstream owners and exactly two source records.
 DO $migration$
 DECLARE
   v_definition text;
@@ -244,8 +263,8 @@ BEGIN
 END
 $migration$;
 
--- Update every archive action: source validation, odds observations and
--- settlement all pass an exact 1+1 pair. Odds snapshots persist both records.
+-- Update validation, odds and settlement archive actions to the exact 1+1 pair.
+-- Odds snapshots retain both source records; the primary is selected by source_id.
 DO $migration$
 DECLARE
   v_definition text;
@@ -256,8 +275,8 @@ BEGIN
 
   v_definition := replace(
     v_definition,
-    E'v_prediction_time,\\n            3,\\n            v_sport',
-    E'v_prediction_time,\\n            2,\\n            v_sport'
+    E'v_prediction_time,\n            3,\n            v_sport',
+    E'v_prediction_time,\n            2,\n            v_sport'
   );
   v_definition := replace(v_definition, 'v_settled, 3, v_sport', 'v_settled, 2, v_sport');
 
@@ -309,201 +328,15 @@ BEGIN
   END IF;
   v_definition := replace(v_definition, v_old, v_new);
 
-  IF position(E'v_prediction_time,\\n            3,\\n            v_sport' IN v_definition) > 0
+  IF position(E'v_prediction_time,\n            3,\n            v_sport' IN v_definition) > 0
      OR position('v_settled, 3, v_sport' IN v_definition) > 0
      OR position('v_prediction_time, 1, v_sport' IN v_definition) > 0 THEN
     RAISE EXCEPTION 'Archive RPC still contains an old source threshold';
   END IF;
-
-  EXECUTE v_definition;
-END
-$migration$;
-
-
--- The older verified_entity_match_history view is also aligned to exactly 1+1
--- so no legacy consumer can retain a broader >=2 rule.
-DO $migration$
-DECLARE
-  v_definition text;
-BEGIN
-  v_definition := pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true);
-  IF position('count(DISTINCT s.upstream_owner_id) >= 2' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Expected legacy owner threshold not found in verified_entity_match_history';
-  END IF;
-  v_definition := replace(
-    v_definition,
-    'count(DISTINCT s.upstream_owner_id) >= 2',
-    'count(DISTINCT s.upstream_owner_id) = 2'
-  );
-  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_entity_match_history WITH (security_invoker = true) AS ' || v_definition;
-END
-$migration$;
-
-COMMENT ON VIEW mfq.verified_entity_match_history IS
-'Legacy verified history aligned to exactly one primary plus one independent control source. The explicit rights-cleared 1+1 view is mfq.verified_entity_match_history_1plus1.';
-
-      AND upper(h.result) IN ('W', 'D', 'L')
-  $view$;
-END
-$migration$;
-
-COMMENT ON VIEW mfq.verified_research_facts IS
-'Exactly one primary plus one independent control source; single-source and dependent-source records remain outside this verified view.';
-COMMENT ON VIEW mfq.verified_score_history IS
-'Football score history verified by exactly one primary plus one independent control source. Prediction-ineligible until separate model calibration approval.';
-
--- Move the protected reader from the deprecated compatibility alias to the
--- explicit 1+1 view, preserving its SECURITY INVOKER definition and grants.
-DO $migration$
-DECLARE
-  v_definition text;
-BEGIN
-  v_definition := pg_get_functiondef(
-    'public.mfq_read_research_bundle(text,timestamptz,integer,integer,text[],text[])'::regprocedure
-  );
-  IF position('mfq.verified_entity_match_history_3source h' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Expected legacy history view reference not found in protected research RPC';
-  END IF;
-  v_definition := replace(
-    v_definition,
-    'mfq.verified_entity_match_history_3source h',
-    'mfq.verified_entity_match_history_1plus1 h'
-  );
-  EXECUTE v_definition;
-END
-$migration$;
-
--- Archive validation now accepts exactly two distinct upstream owners.
-DO $migration$
-DECLARE
-  v_definition text;
-BEGIN
-  v_definition := pg_get_functiondef(
-    'mfq.verify_archive_sources(jsonb,timestamptz,integer,text,text[])'::regprocedure
-  );
-  v_definition := replace(
-    v_definition,
-    'IF p_min_distinct_owners NOT IN (1, 3) THEN',
-    'IF p_min_distinct_owners <> 2 THEN'
-  );
-  v_definition := replace(
-    v_definition,
-    'IF jsonb_array_length(p_sources) < p_min_distinct_owners',
-    'IF jsonb_array_length(p_sources) <> 2'
-  );
-  v_definition := replace(
-    v_definition,
-    'v_distinct_owners < p_min_distinct_owners',
-    'v_distinct_owners <> 2'
-  );
-  v_definition := replace(
-    v_definition,
-    'minimum distinct upstream owner count must be 1 for odds quotes or 3 for verified facts',
-    'minimum distinct upstream owner count must be exactly 2: one primary plus one independent control source'
-  );
-  IF position('p_min_distinct_owners <> 2' IN v_definition) = 0
-     OR position('jsonb_array_length(p_sources) <> 2' IN v_definition) = 0
-     OR position('v_distinct_owners <> 2' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Archive source validator could not be upgraded to exact 1+1';
-  END IF;
-  EXECUTE v_definition;
-END
-$migration$;
-
--- Update every archive action: source validation, odds observations and
--- settlement all pass an exact 1+1 pair. Odds snapshots persist both records.
-DO $migration$
-DECLARE
-  v_definition text;
-  v_old text;
-  v_new text;
-BEGIN
-  v_definition := pg_get_functiondef('public.mfq_archive_rpc(text,jsonb)'::regprocedure);
-
-  v_definition := replace(
-    v_definition,
-    E'v_prediction_time,\\n            3,\\n            v_sport',
-    E'v_prediction_time,\\n            2,\\n            v_sport'
-  );
-  v_definition := replace(v_definition, 'v_settled, 3, v_sport', 'v_settled, 2, v_sport');
-
-  v_old := $old$v_sources := jsonb_build_array(jsonb_build_object(
-            'source_id', v_source_id,
-            'captured_at_utc', p_payload->>'captured_at_utc',
-            'url', p_payload->>'source_url'
-        ));$old$;
-  v_new := $new$v_sources := p_payload->'data_sources';$new$;
-  IF position(v_old IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Legacy single-source odds payload builder not found';
-  END IF;
-  v_definition := replace(v_definition, v_old, v_new);
-
-  v_definition := replace(
-    v_definition,
-    'mfq.verify_archive_sources(v_sources, v_prediction_time, 1, v_sport, ARRAY[''odds''])',
-    'mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport, ARRAY[''odds''])'
-  );
-
-  v_old := $old$v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport, ARRAY['odds']);
-        v_source := v_verified_sources->0;
-        v_source_owner_key := v_source->>'owner_key';$old$;
-  v_new := $new$v_verified_sources := mfq.verify_archive_sources(v_sources, v_prediction_time, 2, v_sport, ARRAY['odds']);
-        SELECT item.source INTO v_source
-          FROM jsonb_array_elements(v_verified_sources) AS item(source)
-         WHERE item.source->>'source_id' = v_source_id::text;
-        IF v_source IS NULL OR v_source->>'url' IS DISTINCT FROM p_payload->>'source_url' THEN
-            RAISE EXCEPTION 'primary odds source must match the supplied source_id and source_url' USING ERRCODE = '22023';
-        END IF;
-        v_source_owner_key := v_source->>'owner_key';$new$;
-  IF position(v_old IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Legacy odds source selection not found';
-  END IF;
-  v_definition := replace(v_definition, v_old, v_new);
-
-  v_old := $old$source_id,source_owner_key,idempotency_key
-        ) VALUES (
-            v_prediction_id,left(p_payload->>'bookmaker',120),v_captured,v_odds,
-            left(v_source->>'name',120),left(v_source->>'url',1000),
-            v_source_id,v_source_owner_key,(p_payload->>'idempotency_key')::uuid$old$;
-  v_new := $new$source_id,source_owner_key,data_sources,idempotency_key
-        ) VALUES (
-            v_prediction_id,left(p_payload->>'bookmaker',120),v_captured,v_odds,
-            left(v_source->>'name',120),left(v_source->>'url',1000),
-            v_source_id,v_source_owner_key,v_verified_sources,(p_payload->>'idempotency_key')::uuid$new$;
-  IF position(v_old IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Legacy odds snapshot insert not found';
-  END IF;
-  v_definition := replace(v_definition, v_old, v_new);
-
-  IF position(E'v_prediction_time,\\n            3,\\n            v_sport' IN v_definition) > 0
-     OR position('v_settled, 3, v_sport' IN v_definition) > 0
-     OR position('v_prediction_time, 1, v_sport' IN v_definition) > 0 THEN
-    RAISE EXCEPTION 'Archive RPC still contains an old source threshold';
+  IF position('prediction archival is disabled until calibration is independently audited and approved' IN v_definition) = 0 THEN
+    RAISE EXCEPTION 'Prediction archive safety gate must remain disabled';
   END IF;
 
   EXECUTE v_definition;
 END
 $migration$;
-
-
--- The older verified_entity_match_history view is also aligned to exactly 1+1
--- so no legacy consumer can retain a broader >=2 rule.
-DO $migration$
-DECLARE
-  v_definition text;
-BEGIN
-  v_definition := pg_get_viewdef('mfq.verified_entity_match_history'::regclass, true);
-  IF position('count(DISTINCT s.upstream_owner_id) >= 2' IN v_definition) = 0 THEN
-    RAISE EXCEPTION 'Expected legacy owner threshold not found in verified_entity_match_history';
-  END IF;
-  v_definition := replace(
-    v_definition,
-    'count(DISTINCT s.upstream_owner_id) >= 2',
-    'count(DISTINCT s.upstream_owner_id) = 2'
-  );
-  EXECUTE 'CREATE OR REPLACE VIEW mfq.verified_entity_match_history WITH (security_invoker = true) AS ' || v_definition;
-END
-$migration$;
-
-COMMENT ON VIEW mfq.verified_entity_match_history IS
-'Legacy verified history aligned to exactly one primary plus one independent control source. The explicit rights-cleared 1+1 view is mfq.verified_entity_match_history_1plus1.';
