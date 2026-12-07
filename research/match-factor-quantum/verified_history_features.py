@@ -8,6 +8,7 @@ never imputed.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Any
@@ -86,6 +87,138 @@ def verified_history_rows(rows: list[dict[str, Any]], sport: str, cutoff_utc: st
         verified.append(item)
 
     return verified
+
+
+def _normalize_football_team(value: Any) -> str:
+    text = unicodedata.normalize("NFKD", str(value or ""))
+    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    text = re.sub(r"[^a-z0-9]+", " ", text).strip()
+    aliases = {
+        "1 fc heidenheim 1846": "heidenheim",
+        "heidenheim": "heidenheim",
+        "vfl wolfsburg": "wolfsburg",
+        "wolfsburg": "wolfsburg",
+        "1 fc union berlin": "union berlin",
+        "union berlin": "union berlin",
+        "fc st pauli 1910": "st pauli",
+        "fc st pauli": "st pauli",
+        "st pauli": "st pauli",
+        "sc freiburg": "freiburg",
+        "freiburg": "freiburg",
+        "1 fsv mainz 05": "mainz",
+        "mainz": "mainz",
+        "sv werder bremen": "werder bremen",
+        "werder bremen": "werder bremen",
+        "1 fc koln": "koln",
+        "fc koln": "koln",
+        "koln": "koln",
+        "bayer 04 leverkusen": "bayer leverkusen",
+        "bayer leverkusen": "bayer leverkusen",
+        "borussia m gladbach": "borussia monchengladbach",
+        "borussia monchengladbach": "borussia monchengladbach",
+        "fc bayern munchen": "bayern munchen",
+        "bayern munchen": "bayern munchen",
+        "bayern munich": "bayern munchen",
+        "fc augsburg": "augsburg",
+        "augsburg": "augsburg",
+        "tsg 1899 hoffenheim": "tsg hoffenheim",
+        "tsg hoffenheim": "tsg hoffenheim",
+    }
+    return aliases.get(text, text)
+
+
+def build_last20_verified_score_features(
+    rows: list[dict[str, Any]], sport: str, entity_name: str,
+    before_utc: str, n: int = 20,
+) -> dict[str, Any]:
+    """Build last-20 from the pre-verified 1+1 final-score view."""
+    if n < 1:
+        raise ValueError("n must be >= 1")
+    cutoff = _utc(before_utc)
+    sport_key = sport.strip().upper()
+    target = _normalize_football_team(entity_name)
+    selected: list[dict[str, Any]] = []
+
+    if sport_key == "FOOTBALL":
+        for row in rows:
+            if not isinstance(row, dict) or row.get("prediction_eligible") is not False:
+                continue
+            if str(row.get("sport", "")).upper() != "FOOTBALL":
+                continue
+            if str(row.get("entity_type", "")).lower() != "team":
+                continue
+            if _normalize_football_team(row.get("entity_name")) != target:
+                continue
+            try:
+                captured = _utc(row.get("latest_collected_at_utc"))
+                match_day = date.fromisoformat(str(row.get("match_date"))[:10])
+                owner_count = int(row.get("independent_owner_count") or 0)
+            except (TypeError, ValueError):
+                continue
+            owners = row.get("corroborating_sources")
+            if captured >= cutoff or match_day >= cutoff.date():
+                continue
+            if owner_count < 2 or not isinstance(owners, list):
+                continue
+            if len({str(x).strip() for x in owners if str(x).strip()}) < 2:
+                continue
+            if not all(str(row.get(field) or "").strip() for field in (
+                "competition", "season", "entity_name", "opponent_name", "result", "score",
+                "canonical_event_key", "canonical_entity_key",
+            )):
+                continue
+            selected.append(row)
+
+    selected.sort(key=lambda r: (str(r.get("match_date")), str(r.get("canonical_event_key"))))
+    games = selected[-n:]
+    wins = sum(str(r.get("result", "")).upper() in {"W", "WIN", "WON"} for r in games)
+    draws = sum(str(r.get("result", "")).upper() in {"D", "DRAW", "TIE"} for r in games)
+    losses = sum(str(r.get("result", "")).upper() in {"L", "LOSS", "LOST"} for r in games)
+    scores = []
+    for row in games:
+        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", str(row.get("score", "")))
+        if match:
+            scores.append((int(match.group(1)), int(match.group(2))))
+
+    count = len(games)
+    return {
+        "sport": sport_key,
+        "entity_name": entity_name,
+        "before_utc": cutoff.isoformat(),
+        "lookback": n,
+        "sample_size": count,
+        "wins": wins,
+        "draws": draws,
+        "losses": losses,
+        "win_rate": round(wins / count, 4) if count else None,
+        "mean_score_for": round(sum(x[0] for x in scores) / len(scores), 3) if scores else None,
+        "mean_score_against": round(sum(x[1] for x in scores) / len(scores), 3) if scores else None,
+        "score_sample_size": len(scores),
+        "competition_scope": sorted({str(r.get("competition")) for r in games}),
+        "season_scope": sorted({str(r.get("season")) for r in games}),
+        "last_games": [{
+            "date": str(r["match_date"]),
+            "opponent": r["opponent_name"],
+            "result": r["result"],
+            "score": r["score"],
+            "competition": r["competition"],
+            "season": r["season"],
+            "venue_or_surface": None,
+            "independent_owner_count": int(r["independent_owner_count"]),
+            "corroborating_sources": sorted({str(x) for x in r["corroborating_sources"]}),
+            "lineups_verified": False,
+            "xg_available": False,
+            "shots_available": False,
+        } for r in games],
+        "data_warning": (
+            "Fewer than requested verified completed matches; no missing games were imputed."
+            if count < n else None
+        ),
+        "verification_rule": "one primary plus one independent control source",
+        "history_source": "mfq.verified_score_history",
+        "scope_warning": "This verified history currently covers Bundesliga (Germany), season 2025/2026; it is not full all-competition football history.",
+        "prediction_eligible": False,
+    }
 
 
 def build_last20_entity_features(
