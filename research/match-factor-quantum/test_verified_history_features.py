@@ -52,7 +52,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(len(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z")), 1)
         self.assertEqual(verified_history_rows(rows[:1], "NHL", "2026-12-01T00:00:00Z"), [])
         conflict = self.row(0, "control", score="4-2")
-        self.assertEqual(verified_history_rows([rows[0], rows[1], conflict], "NHL", "2026-12-01T00:00:00Z"), [])
+        self.assertEqual(verified_history_rows([rows[0], conflict], "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_third_source_is_not_required_or_counted(self):
         rows = self.pair_rows(0) + [self.row(0, "third")]
@@ -78,7 +78,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_source_url_must_match_registered_source_host(self):
         rows = self.pair_rows(0)
-        rows[2]["source_url"] = "https://unrelated.example/game/0"
+        rows[1]["source_url"] = "https://unrelated.example/game/0"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_venue_is_optional_for_team_sports_but_tennis_surface_is_required(self):
@@ -98,17 +98,16 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
     def test_duplicate_owner_ids_do_not_count_as_three_independent_sources(self):
         primary = self.row(0, "primary", upstream_owner_id="upstream-a")
         alias = self.row(0, "control", upstream_owner_id="upstream-a")
-        third = self.row(0, "control", upstream_owner_id="upstream-b")
-        self.assertEqual(verified_history_rows([primary, alias, third], "NHL", "2026-12-01T00:00:00Z"), [])
         independent = self.row(0, "fourth", upstream_owner_id="upstream-c")
-        self.assertEqual(len(verified_history_rows([primary, alias, third, independent], "NHL", "2026-12-01T00:00:00Z")), 1)
+        self.assertEqual(verified_history_rows([primary, alias], "NHL", "2026-12-01T00:00:00Z"), [])
+        self.assertEqual(len(verified_history_rows([primary, independent], "NHL", "2026-12-01T00:00:00Z")), 1)
 
     def test_rejects_post_cutoff_and_prediction_eligible_rows(self):
         rows = self.pair_rows(0)
-        rows[2]["collected_at_utc"] = "2026-12-02T00:00:00Z"
+        rows[1]["collected_at_utc"] = "2026-12-02T00:00:00Z"
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
         rows = self.pair_rows(0)
-        rows[2]["prediction_eligible"] = True
+        rows[1]["prediction_eligible"] = True
         self.assertEqual(verified_history_rows(rows, "NHL", "2026-12-01T00:00:00Z"), [])
 
     def test_last20_window_and_no_imputation(self):
@@ -156,7 +155,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["last_games"][0]["date"], "2026-10-04")
         self.assertEqual(result["last_games"][-1]["date"], "2026-10-23")
         self.assertEqual(result["last_games"][0]["home_away"], "home")
-        self.assertEqual(result["verification_rule"], "three independent upstream owners")
+        self.assertEqual(result["verification_rule"], "exactly one primary plus one independent control source")
         self.assertFalse(result["current_form_complete"])
         self.assertFalse(result["prediction_eligible"])
 
@@ -195,10 +194,10 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertEqual(result["sample_size"], 0)
 
     def test_fresh_current_history_beats_stale_larger_baseline(self):
-        current = {"sample_size": 5, "last_games": [{"date": "2026-11-20"}], "verification_rule": "three independent upstream owners"}
-        stale_score = {"sample_size": 20, "last_games": [{"date": "2026-05-16"}], "verification_rule": "three independent upstream owners"}
+        current = {"sample_size": 5, "last_games": [{"date": "2026-11-20"}], "verification_rule": "exactly one primary plus one independent control source"}
+        stale_score = {"sample_size": 20, "last_games": [{"date": "2026-05-16"}], "verification_rule": "exactly one primary plus one independent control source"}
         self.assertIs(choose_freshest_verified_history(current, stale_score), current)
-        fresh_score = {"sample_size": 20, "last_games": [{"date": "2026-11-21"}], "verification_rule": "three independent upstream owners"}
+        fresh_score = {"sample_size": 20, "last_games": [{"date": "2026-11-21"}], "verification_rule": "exactly one primary plus one independent control source"}
         self.assertIs(choose_freshest_verified_history(current, fresh_score), fresh_score)
 
     def test_global_exact_1plus1_migration_and_archive_thresholds(self):
