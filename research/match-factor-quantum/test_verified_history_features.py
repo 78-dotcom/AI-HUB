@@ -190,7 +190,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
 
     def test_rpc_migrations_expose_rights_and_three_owner_lineage(self):
         root = Path(__file__).resolve().parents[2]
-        rpc_sql = (root / "supabase/migrations/20261207082400_mfq_read_research_bundle_source_enabled.sql").read_text(encoding="utf-8")
+        rpc_sql = (root / "supabase/migrations/20261207082400_mfq_read_research_bundle_source_enabled.sql").read_text(encoding="utf-8").lower()
         self.assertEqual(rpc_sql.count("s.enabled as source_enabled"), 2)
         self.assertEqual(rpc_sql.count("s.rights_cleared as source_rights_cleared"), 2)
         self.assertGreaterEqual(rpc_sql.count("s.rights_reviewed_at_utc"), 4)
@@ -200,7 +200,7 @@ class VerifiedHistoryFeatureTests(unittest.TestCase):
         self.assertIn("own.owner_key", rpc_sql)
         self.assertIn("verified_score_history", rpc_sql)
         self.assertIn("verified_entity_match_history_3source", rpc_sql)
-        self.assertIn("SET statement_timeout TO '10s'", rpc_sql)
+        self.assertIn("set statement_timeout to '10s'", rpc_sql)
         self.assertIn("no_rights_cleared_owner_mapped_source_for_sport", rpc_sql)
         self.assertIn("IF 'FOOTBALL' = ANY(v_sport_labels)", rpc_sql)
 
