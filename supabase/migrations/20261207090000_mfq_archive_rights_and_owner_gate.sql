@@ -116,6 +116,7 @@ BEGIN
             own.owner_key,
             own.verification_basis,
             s.rights_notes,
+            s.sport_scope,
             supplied.captured_at,
             supplied.source_url
         FROM supplied
@@ -173,7 +174,7 @@ BEGIN
                     'captured_at_utc', captured_at,
                     'rights_verified', true,
                     'rights_notes', rights_notes,
-                    'sport_scope', (SELECT to_jsonb(s2.sport_scope) FROM mfq.research_sources s2 WHERE s2.source_id = source_id),
+                    'sport_scope', to_jsonb(sport_scope),
                     'url', source_url
                 ) ORDER BY owner_key, source_name
             ),
