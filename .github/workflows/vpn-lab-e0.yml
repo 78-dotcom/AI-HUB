@@ -1,0 +1,49 @@
+name: VPN lab — E0 runner capability probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vpn-lab-e0
+  cancel-in-progress: false
+
+jobs:
+  e0:
+    name: Probe disposable Ubuntu runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture runner baseline
+        run: |
+          echo "Runner: $RUNNER_OS / $RUNNER_ARCH"
+          uname -a
+          nproc
+          free -h
+          df -h /
+          id
+
+      - name: Run E0 capability probe
+        id: probe
+        continue-on-error: true
+        run: python3 vpn-lab/e0_probe.py
+
+      - name: Upload machine-readable report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vpn-lab-e0-report
+          path: vpn-lab/e0-report.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Fail job when required capabilities are unavailable
+        if: steps.probe.outcome != 'success'
+        run: |
+          echo "E0 is BLOCKED. Download vpn-lab-e0-report artifact for exact failures."
+          exit 1
