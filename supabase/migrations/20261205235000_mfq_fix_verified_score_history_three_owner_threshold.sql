@@ -1,0 +1,4 @@
+-- Historical migration slot retained for version ordering only.
+-- The active Match-Factor policy is >= 2 genuinely independent upstream owners.
+-- Score-history view is defined with the same threshold by the final migration
+-- 20261205235500_mfq_reassert_two_owner_verified_views.sql.

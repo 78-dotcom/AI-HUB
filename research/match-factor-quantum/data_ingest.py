@@ -1,11 +1,13 @@
 """Auditable Match-Factor data ingestion (stdlib only).
 
 Live adapters:
-- NHL public schedule API (no key)
-- football-data.org v4 (X-Auth-Token required)
+- football-data.org v4 (X-Auth-Token required; explicit permission gate)
+- NHL automated ingestion remains disabled pending written permission.
 
-NBA, KHL and tennis accept normalized CSV imports until stable sources
-with verified access rights and documentation are selected.
+All eight Match-Factor directions are accepted by the normalized CSV importer:
+NHL, NBA, KHL, FOOTBALL, TENNIS, AMERICAN_FOOTBALL (NFL/NCAA),
+VOLLEYBALL and MLB. Acceptance by the importer does not mean a source,
+license, sport-specific model or 20-match team history is available.
 Every observation keeps source, retrieval timestamp and raw payload.
 """
 from __future__ import annotations
@@ -14,7 +16,12 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-SPORTS = {'NBA', 'NHL', 'KHL', 'FOOTBALL', 'TENNIS'}
+try:
+    from source_audit import check_source_rights, load_rights_registry
+except ImportError:  # package-style import
+    from .source_audit import check_source_rights, load_rights_registry
+
+SPORTS = {'NBA', 'NHL', 'KHL', 'FOOTBALL', 'TENNIS', 'AMERICAN_FOOTBALL', 'VOLLEYBALL', 'MLB'}
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS events (event_id TEXT PRIMARY KEY, sport TEXT NOT NULL, start_time_utc TEXT, home_name TEXT, away_name TEXT, status TEXT, home_score INTEGER, away_score INTEGER, competition TEXT, season TEXT, source TEXT NOT NULL, source_event_id TEXT, captured_at_utc TEXT NOT NULL, raw_sha256 TEXT NOT NULL, raw_json TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_events_sport_start ON events(sport, start_time_utc);
@@ -69,7 +76,12 @@ def normalize_football_match(match, captured):
       'season':str((match.get('season') or {}).get('startDate') or ''),
       'source':'football-data.org v4', 'source_event_id':str(mid), 'captured_at_utc':captured, 'raw':match}
 
-def save_batch(db_path, source, request_url, payload, normalized, http_status=200):
+def save_batch(db_path, source, request_url, payload, normalized, http_status=200, *, rights_registry=None):
+    source_names = sorted({str(item.get('source') or source).strip() for item in normalized}) or [source]
+    for source_name in source_names:
+        eligible, reason, _ = check_source_rights(source_name, rights_registry)
+        if not eligible:
+            raise PermissionError(f'Persistence blocked for source {source_name}: {reason}')
     captured, payload_text = utc_now(), canonical_json(payload)
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db_path) as con:
@@ -92,22 +104,21 @@ def sync_nhl(day, db_path):
         'Use a properly licensed normalized CSV import instead.'
     )
 
-def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL'):
-    if os.environ.get('FOOTBALL_DATA_USE_APPROVED', '').strip().lower() not in ('yes', 'true', '1'):
+def sync_football(day, db_path, token, competitions='PL,PD,BL1,SA,FL1,DED,CL', *, rights_registry=None):
+    eligible, reason, _ = check_source_rights('football-data.org v4', rights_registry)
+    if not eligible:
         raise PermissionError(
-            'football-data.org ingestion is disabled until the current plan and '
-            'written terms are verified for this application and its intended '
-            'public/commercial betting use. Set FOOTBALL_DATA_USE_APPROVED=yes '
-            'only after approval is confirmed.'
+            'football-data.org ingestion is blocked by the structured source-rights gate: '
+            + reason
         )
     date.fromisoformat(day)
     params=urllib.parse.urlencode({'dateFrom':day,'dateTo':day,'competitions':competitions})
     url=f'https://api.football-data.org/v4/matches?{params}'
     payload,status=request_json(url,{'X-Auth-Token':token}); captured=utc_now()
     rows=[normalize_football_match(m,captured) for m in payload.get('matches',[])]
-    return save_batch(db_path,'football-data.org v4',url,payload,rows,status)
+    return save_batch(db_path,'football-data.org v4',url,payload,rows,status,rights_registry=rights_registry)
 
-def validate_import_rights(row):
+def validate_import_rights(row, rights_registry=None):
     required = ('license_name', 'license_url', 'rights_for_betting',
                 'rights_for_storage', 'rights_for_public_commercial_use')
     missing = [key for key in required if not (row.get(key) or '').strip()]
@@ -125,19 +136,25 @@ def validate_import_rights(row):
     denied = [key for key in required[2:] if row[key].strip().lower() not in ('yes', 'true', '1')]
     if denied:
         raise PermissionError(f'Data source is not cleared for this project: {denied}')
+    if not source_label:
+        raise ValueError('CSV source is required to match an exact rights-review record')
+    source_name = row['source'].strip()
+    eligible, reason, _ = check_source_rights(source_name, rights_registry)
+    if not eligible:
+        raise PermissionError(f'Source {source_name} is not rights-cleared: {reason}')
     return True
 
-def import_normalized_csv(csv_path, sport, db_path):
+def import_normalized_csv(csv_path, sport, db_path, *, rights_registry=None):
     sport=sport.upper()
     if sport not in SPORTS: raise ValueError(f'sport must be one of {sorted(SPORTS)}')
     captured=utc_now(); raw_rows=[]; normalized=[]
     with Path(csv_path).open(newline='',encoding='utf-8-sig') as f:
-        reader=csv.DictReader(f); required={'source_event_id','start_time_utc','home_name','away_name',
+        reader=csv.DictReader(f); required={'source','source_event_id','start_time_utc','home_name','away_name',
           'license_name','license_url','rights_for_betting','rights_for_storage','rights_for_public_commercial_use'}
         missing=required-set(reader.fieldnames or [])
         if missing: raise ValueError(f'CSV missing columns: {sorted(missing)}')
         for row in reader:
-            validate_import_rights(row)
+            validate_import_rights(row, rights_registry)
             source=(row.get('source') or 'user_csv').strip(); sid=row['source_event_id'].strip(); raw_rows.append(dict(row))
             normalized.append({'event_id':stable_id(sport,source,sid),'sport':sport,
               'start_time_utc':parse_utc(row['start_time_utc']),'home_name':row['home_name'].strip(),'away_name':row['away_name'].strip(),
@@ -146,14 +163,14 @@ def import_normalized_csv(csv_path, sport, db_path):
               'away_score':int(row['away_score']) if row.get('away_score','').strip() else None,
               'competition':(row.get('competition') or '').strip(),'season':(row.get('season') or '').strip(),
               'source':source,'source_event_id':sid,'captured_at_utc':captured,'raw':dict(row)})
-    return save_batch(db_path,f'{sport} CSV import',str(csv_path),raw_rows,normalized)
+    return save_batch(db_path,f'{sport} CSV import',str(csv_path),raw_rows,normalized,rights_registry=rights_registry)
 
 def main():
     p=argparse.ArgumentParser(description='Match-Factor auditable sports data ingestion'); p.add_argument('--db',default='data/match_factor.sqlite')
     sub=p.add_subparsers(dest='command',required=True)
     n=sub.add_parser('nhl'); n.add_argument('--date',required=True)
-    f=sub.add_parser('football'); f.add_argument('--date',required=True); f.add_argument('--competitions',default='PL,PD,BL1,SA,FL1,DED,CL')
-    i=sub.add_parser('import-csv'); i.add_argument('--sport',required=True,choices=sorted(SPORTS)); i.add_argument('--file',required=True)
+    f=sub.add_parser('football'); f.add_argument('--date',required=True); f.add_argument('--competitions',default='PL,PD,BL1,SA,FL1,DED,CL'); f.add_argument('--rights-registry',required=True)
+    i=sub.add_parser('import-csv'); i.add_argument('--sport',required=True,choices=sorted(SPORTS)); i.add_argument('--file',required=True); i.add_argument('--rights-registry',required=True)
     a=p.parse_args()
     if a.command=='nhl':
         try: count=sync_nhl(a.date,a.db)
@@ -161,8 +178,8 @@ def main():
     elif a.command=='football':
         token=os.environ.get('FOOTBALL_DATA_TOKEN')
         if not token: p.error('Set FOOTBALL_DATA_TOKEN in environment; never put API tokens in source code.')
-        try: count=sync_football(a.date,a.db,token,a.competitions)
+        try: count=sync_football(a.date,a.db,token,a.competitions,rights_registry=load_rights_registry(a.rights_registry))
         except PermissionError as exc: p.error(str(exc))
-    else: count=import_normalized_csv(a.file,a.sport,a.db)
+    else: count=import_normalized_csv(a.file,a.sport,a.db,rights_registry=load_rights_registry(a.rights_registry))
     print(f'Stored {count} events in {a.db}')
 if __name__=='__main__': main()

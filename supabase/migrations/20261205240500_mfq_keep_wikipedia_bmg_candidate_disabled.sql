@@ -1,0 +1,2 @@
+-- Intentionally retired migration slot. No Wikipedia candidate observations
+-- are ingested. Match-Factor requires two independent upstream owners only.

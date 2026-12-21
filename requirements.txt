@@ -1,7 +1,9 @@
 python-telegram-bot>=21.6,<23.0
 httpx>=0.27,<1.0
 python-dotenv>=1.0,<2.0
-fastapi>=0.115,<1.0
+# Keep the current FastAPI line until its native OpenTelemetry integration
+# and the installed OpenTelemetry API agree on the logger interface.
+fastapi>=0.115,<0.116
 uvicorn[standard]>=0.30,<1.0
 SQLAlchemy>=2.0,<3.0
 psycopg[binary]>=3.2,<4.0
