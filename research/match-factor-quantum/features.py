@@ -39,7 +39,14 @@ def build_team_features(events, target_event_id, n=10):
     history = []
     for e in events:
         dt = parse_dt(e.get("start_time_utc"))
-        if dt is None or dt >= kickoff or e["event_id"] == target_event_id: continue
+        captured = parse_dt(e.get("captured_at_utc"))
+        # A final score is usable only if the result was actually captured
+        # after that event began and strictly before the target kickoff.
+        # This prevents retrospective imports from leaking future knowledge.
+        if (dt is None or captured is None or dt >= kickoff
+                or captured < dt or captured >= kickoff
+                or e["event_id"] == target_event_id):
+            continue
         if e.get("status", "").upper() not in {"FINISHED", "FINAL", "OFF", "COMPLETED"}: continue
         if e.get("home_score") is None or e.get("away_score") is None: continue
         history.append((dt, e))
@@ -88,7 +95,7 @@ def build_team_features(events, target_event_id, n=10):
         }
     return {"event_id": target_event_id, "sport": target["sport"],
             "target_kickoff_utc": kickoff.isoformat(), "lookback": n, "teams": output,
-            "leakage_guard": "Only completed events strictly earlier than target kickoff were used."}
+            "leakage_guard": "Only completed events with start_time_utc < captured_at_utc < target kickoff were used; missing or late captures were excluded."}
 
 def main():
     p=argparse.ArgumentParser(description="Build pre-match last-N team features")
