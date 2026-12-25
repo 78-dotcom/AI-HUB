@@ -198,9 +198,11 @@ async def run_research(body: ResearchBody, request: Request) -> dict[str, Any]:
     report_cost = actual_cost_usd(report_usage, model) if report_usage is not None else None
     actual_total = planner_cost + report_cost if planner_cost is not None and report_cost is not None else None
     citation_ids = {match[1:-1] for match in re.findall(r"\[S\d+\]", report)}
-    return {"status":"partial" if planning_failed or synthesis_failed or search_errors else "complete",
+    valid_ids = {source["id"] for source in sources}
+    invalid_citations = sorted(citation_ids - valid_ids)
+    return {"status":"partial" if planning_failed or synthesis_failed or search_errors or invalid_citations else "complete",
         "question":body.question,"depth":body.depth,"queries":queries,"report":report,"sources":sources,
-        "uncited_sources":[source["id"] for source in sources if source["id"] not in citation_ids],
+        "uncited_sources":[source["id"] for source in sources if source["id"] not in citation_ids], "invalid_citations":invalid_citations,
         "estimated_max_cost_usd":estimate["estimated_max_cost_usd"],
         "actual_model_cost_usd":round(actual_total,8) if actual_total is not None else None,
         "budget_cap_usd":body.budget_cap_usd,"search_errors":search_errors,
