@@ -61,7 +61,7 @@ async def _call(model: dict[str, Any], system: str, prompt: str, max_tokens: int
         data = response.json()
     return _extract_text(data), data.get("usage") if isinstance(data.get("usage"), dict) else None
 
-def _prepare(prompt: str, model_ids: list[str], budget_cap_usd: float, proposal_chars: int | None = None, critique_chars: int | None = None):
+def _prepare(prompt: str, model_ids: list[str], budget_cap_usd: float, proposal_chars: int | None = None, critique_chars: int | None = None, enforce_budget: bool = True):
     if len(set(model_ids)) != len(model_ids):
         raise HTTPException(status_code=400, detail="Choose different models for each team role.")
     configured = _models()
@@ -75,12 +75,25 @@ def _prepare(prompt: str, model_ids: list[str], budget_cap_usd: float, proposal_
         estimate = estimate_collective_cost(prompt, models, proposal_chars=proposal_chars, critique_chars=critique_chars)
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    if estimate["estimated_max_cost_usd"] > budget_cap_usd:
+    if enforce_budget and estimate["estimated_max_cost_usd"] > budget_cap_usd:
         raise HTTPException(status_code=402, detail="Estimated maximum cost exceeds the budget you set.")
     return models, estimate
 
 def _stage_cost(usage: Any, model: dict[str, Any]) -> float | None:
     return round(actual_cost_usd(usage, model), 8) if usage is not None else None
+
+@router.post("/estimate")
+async def estimate_collective(body: CollectiveBody, request: Request) -> dict[str, Any]:
+    _require_session(request)
+    models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd, enforce_budget=False)
+    return {
+        **estimate,
+        "models": [model.get("display_name", body.model_ids[index]) for index, model in enumerate(models)],
+        "budget_cap_usd": body.budget_cap_usd,
+        "within_budget": estimate["estimated_max_cost_usd"] <= body.budget_cap_usd,
+        "provider_calls": 0,
+    }
+
 
 @router.post("/lead")
 async def lead_stage(body: CollectiveBody, request: Request) -> dict[str, Any]:
