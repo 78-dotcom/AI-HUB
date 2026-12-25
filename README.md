@@ -127,6 +127,10 @@ The Match-Factor product module and its discovery/odds API routes are disabled i
 
 The Telegram bot remains an experimental, separate entry point. It is started with `python -m app` after setting `TELEGRAM_BOT_TOKEN`, provider credentials, and (for private use) `TELEGRAM_ALLOWED_USER_IDS`. Public bot access is disabled unless explicitly enabled with `BOT_PUBLIC_ACCESS=true`. It is not deployed by the current Render web service.
 
+## Collective Intelligence (early release)
+
+The authenticated, opt-in team workflow is available at `/collective`: a lead thinker proposes, an independent challenger reviews, and an optional coordinator reconciles the result. It requires verified per-model USD pricing and applies a preflight budget check before provider calls. See [the configuration and safety guide](docs/COLLECTIVE_INTELLIGENCE.md). Cross-model review is not external fact verification.
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
