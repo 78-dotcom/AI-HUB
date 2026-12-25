@@ -95,6 +95,37 @@ class CollectiveIntelligenceTests(unittest.TestCase):
         self.assertEqual(result["outputs"][0]["answer"],"Lead proposal")
         self.assertFalse(result["outputs"][1]["available"])
 
+    def test_staged_team_supports_user_edits_between_roles(self):
+        calls=[]
+        async def fake_call(model,system,prompt,max_tokens):
+            calls.append((model["model"],prompt))
+            return ("Output from "+model["model"],{"prompt_tokens":10,"completion_tokens":20})
+        with patch("collective_intelligence._models",return_value=configured_models()):
+            with patch("collective_intelligence._call",side_effect=fake_call):
+                lead=self.client.post("/api/collective/lead",json=self.payload(["p:m0","p:m1","p:m2"]))
+                self.assertEqual(lead.status_code,200)
+                self.assertEqual(lead.json()["stage"],"lead")
+                self.assertEqual(len(calls),1)
+                challenge=self.client.post("/api/collective/challenge",json={
+                    **self.payload(["p:m0","p:m1","p:m2"]),
+                    "proposal":"User-edited proposal",
+                })
+                self.assertEqual(challenge.status_code,200)
+                self.assertIn("User-edited proposal",calls[-1][1])
+                synthesis=self.client.post("/api/collective/synthesize",json={
+                    **self.payload(["p:m0","p:m1","p:m2"]),
+                    "proposal":"User-edited proposal","critique":"User-edited critique",
+                })
+                self.assertEqual(synthesis.status_code,200)
+                self.assertIn("User-edited proposal",calls[-1][1])
+                self.assertIn("User-edited critique",calls[-1][1])
+        self.assertEqual([item[0] for item in calls],["m0","m1","m2"])
+
+    def test_collective_workspace_page_is_served(self):
+        response=self.client.get("/collective")
+        self.assertEqual(response.status_code,200)
+        self.assertIn("Collective Intelligence",response.text)
+
     def test_three_model_team_adds_synthesis(self):
         calls=[]
         class Response:
