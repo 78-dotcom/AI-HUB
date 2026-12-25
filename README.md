@@ -135,6 +135,10 @@ The authenticated, opt-in team workflow is available at `/collective`: a lead th
 
 The authenticated `/research` workspace provides quick, standard and deep multi-query research using Tavily and a configured text model. Reports include source links and inline source IDs, plus checks for uncited or unknown source IDs. See [the Deep Research guide](docs/DEEP_RESEARCH.md). Retrieved content is untrusted and citations still require human verification.
 
+## Smart model routing (early release)
+
+The main composer includes **AI HUB Auto**, which recommends a model from declared task capabilities and explains the choice. Routing is deterministic and makes no provider call; users can override the recommendation. See [the routing guide](docs/SMART_MODEL_ROUTING.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
