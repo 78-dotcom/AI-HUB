@@ -12,5 +12,6 @@ COPY conversations.py .
 COPY ai_council.py .
 COPY collective_intelligence.py .
 COPY research.py .
+COPY intelligence.py .
 COPY web ./web
 CMD ["sh", "-c", "exec uvicorn web_app:app --host 0.0.0.0 --port ${PORT:-10000}"]
