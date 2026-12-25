@@ -267,6 +267,7 @@ class ChatBody(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     messages: list[dict[str, str]] = Field(min_length=1, max_length=MAX_HISTORY)
     conversation_id: str | None = Field(default=None, max_length=36)
+    system_prompt: str | None = Field(default=None, max_length=8000)
 
 
 class RoutingBody(BaseModel):
@@ -375,13 +376,15 @@ async def chat(body: ChatBody, request: Request) -> dict[str, str]:
         messages.append({"role": role, "content": content})
     if not messages or messages[-1]["role"] != "user":
         raise HTTPException(status_code=400, detail="The last message must be from the user.")
+    provider_messages = ([{"role": "system", "content": body.system_prompt.strip()}]
+                         if isinstance(body.system_prompt, str) and body.system_prompt.strip() else []) + messages
 
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=15.0)) as client:
             result = await client.post(
                 f'{model["base_url"]}/chat/completions',
                 headers={"Authorization": f'Bearer {model["api_key"]}', "Content-Type": "application/json"},
-                json={"model": model["model"], "messages": messages, "temperature": 0.7},
+                json={"model": model["model"], "messages": provider_messages, "temperature": 0.7},
             )
             result.raise_for_status()
             data = result.json()
