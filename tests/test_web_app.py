@@ -1,4 +1,5 @@
 import os
+import base64
 import unittest
 from unittest.mock import patch
 
@@ -162,6 +163,75 @@ class WebAppAccessTests(unittest.TestCase):
         self.assertEqual(persisted_messages,[{"role":"user","content":"Explain fractions."}])
         self.assertNotIn("provider-secret",response.text)
         self.assertNotIn("patient mathematics tutor",response.text)
+
+    def test_image_attachment_is_sent_to_vision_model_but_not_persisted_as_payload(self):
+        self.login()
+        import base64
+        png = bytes([137,80,78,71,13,10,26,10]) + bytes(24)
+        data_url = "data:image/png;base64," + base64.b64encode(png).decode("ascii")
+        provider_requests = []
+        class ProviderResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"choices":[{"message":{"content":"This is a test image."}}],
+                        "usage":{"prompt_tokens":20,"completion_tokens":8}}
+        class ProviderClient:
+            def __init__(self,*args,**kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self,*args): return False
+            async def post(self,url,headers,json):
+                provider_requests.append(json)
+                return ProviderResponse()
+        configured = {"vision:model":{"model":"vision-model","base_url":"https://provider.invalid/v1",
+                                      "api_key":"provider-secret","input_modalities":["text","image"]}}
+        with patch("web_app.load_models",return_value=configured):
+            with patch("web_app.httpx.AsyncClient",ProviderClient):
+                with patch("web_app.persist_chat",return_value="conversation-vision") as persist:
+                    response=self.client.post("/api/chat",json={
+                        "model":"vision:model",
+                        "messages":[{"role":"user","content":"Describe this image."}],
+                        "images":[{"name":"sample.png","data_url":data_url}],
+                    })
+        self.assertEqual(response.status_code,200)
+        provider_content=provider_requests[0]["messages"][-1]["content"]
+        self.assertEqual(provider_content[0],{"type":"text","text":"Describe this image."})
+        self.assertEqual(provider_content[1]["type"],"image_url")
+        self.assertEqual(persist.call_args.args[3][0]["content"],
+                         "Describe this image.\\n\\n[Image attached: sample.png]")
+        self.assertNotIn(data_url,str(persist.call_args.args[3]))
+        self.assertNotIn(data_url,response.text)
+
+    def test_image_attachment_rejected_for_text_only_model(self):
+        self.login()
+        import base64
+        png=bytes([137,80,78,71,13,10,26,10])+bytes(24)
+        data_url="data:image/png;base64,"+base64.b64encode(png).decode("ascii")
+        configured={"text:model":{"model":"text-model","base_url":"https://provider.invalid/v1",
+                                  "api_key":"provider-secret","input_modalities":["text"]}}
+        with patch("web_app.load_models",return_value=configured):
+            with patch("web_app.httpx.AsyncClient") as provider:
+                response=self.client.post("/api/chat",json={
+                    "model":"text:model","messages":[{"role":"user","content":"Describe this."}],
+                    "images":[{"name":"sample.png","data_url":data_url}],
+                })
+        self.assertEqual(response.status_code,400)
+        provider.assert_not_called()
+
+    def test_invalid_image_signature_is_rejected(self):
+        self.login()
+        import base64
+        bad=base64.b64encode(b"not an image at all").decode("ascii")
+        configured={"vision:model":{"model":"vision-model","base_url":"https://provider.invalid/v1",
+                                   "api_key":"provider-secret","input_modalities":["text","image"]}}
+        with patch("web_app.load_models",return_value=configured):
+            with patch("web_app.httpx.AsyncClient") as provider:
+                response=self.client.post("/api/chat",json={
+                    "model":"vision:model","messages":[{"role":"user","content":"Describe this."}],
+                    "images":[{"name":"sample.png","data_url":"data:image/png;base64,"+bad}],
+                })
+        self.assertEqual(response.status_code,400)
+        provider.assert_not_called()
 
     def test_custom_assistant_system_prompt_has_size_limit(self):
         self.login()
