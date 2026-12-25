@@ -139,6 +139,10 @@ The authenticated `/research` workspace provides quick, standard and deep multi-
 
 The main composer includes **AI HUB Auto**, which recommends a model from declared task capabilities and explains the choice. Routing is deterministic and makes no provider call; users can override the recommendation. See [the routing guide](docs/SMART_MODEL_ROUTING.md).
 
+## Custom assistants (early release)
+
+Users can create up to 20 named assistants with custom system instructions, select them in the chat composer, and edit or delete them. Profiles are stored locally in the current browser; instructions are sent to the chosen provider only when used. See [the custom assistants guide](docs/CUSTOM_ASSISTANTS.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
