@@ -125,6 +125,53 @@ class WebAppAccessTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_custom_assistant_system_prompt_is_private_and_not_persisted(self):
+        self.login()
+        provider_requests = []
+        class ProviderResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"choices":[{"message":{"content":"I can help with that."}}],
+                        "usage":{"prompt_tokens":12,"completion_tokens":8}}
+        class ProviderClient:
+            def __init__(self,*args,**kwargs):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self,*args):
+                return False
+            async def post(self,url,headers,json):
+                provider_requests.append(json)
+                return ProviderResponse()
+        configured = {"test:model":{"model":"test-model","base_url":"https://provider.invalid/v1",
+                                    "api_key":"provider-secret"}}
+        with patch("web_app.load_models",return_value=configured):
+            with patch("web_app.httpx.AsyncClient",ProviderClient):
+                with patch("web_app.persist_chat",return_value="conversation-1") as persist:
+                    response = self.client.post("/api/chat",json={
+                        "model":"test:model",
+                        "system_prompt":"You are a patient mathematics tutor.",
+                        "messages":[{"role":"user","content":"Explain fractions."}],
+                    })
+        self.assertEqual(response.status_code,200)
+        sent = provider_requests[0]["messages"]
+        self.assertEqual(sent[0],{"role":"system","content":"You are a patient mathematics tutor."})
+        self.assertEqual(sent[1],{"role":"user","content":"Explain fractions."})
+        persisted_messages = persist.call_args.args[3]
+        self.assertEqual(persisted_messages,[{"role":"user","content":"Explain fractions."}])
+        self.assertNotIn("provider-secret",response.text)
+        self.assertNotIn("patient mathematics tutor",response.text)
+
+    def test_custom_assistant_system_prompt_has_size_limit(self):
+        self.login()
+        response = self.client.post("/api/chat",json={
+            "model":"openrouter:openai/gpt-4.1-mini",
+            "system_prompt":"x"*8001,
+            "messages":[{"role":"user","content":"Hello"}],
+        })
+        self.assertEqual(response.status_code,422)
+
     def test_login_is_rate_limited_after_five_failures(self):
         for _ in range(web_app.LOGIN_MAX_FAILURES):
             response = self.client.post("/api/login", json={"password": "wrong"})
