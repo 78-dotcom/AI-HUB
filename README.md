@@ -120,7 +120,7 @@ Never commit real credentials, `.env` files, or API keys. The web service uses t
 
 ## Archived Match-Factor code
 
-The Match-Factor product module and its discovery/odds API routes are disabled in the application source. The old page, retired discovery test, and original Supabase Edge Function implementations are preserved under `archive/`, outside public assets and active runtime paths. The active source paths for `mfq-tavily-ingest` and `mfq-archive` now contain reversible HTTP 410 retirement stubs; these stubs are not live until separately deployed to Supabase. Legacy research code, SQL schema, Supabase tables, and historical records are retained without deletion. No database migration or production data change is part of this PR.
+The Match-Factor product module and its discovery/odds API routes are disabled in the application source. The old page, retired Match-Factor API module and discovery test, and original Supabase Edge Function implementations are preserved under `archive/`, outside public assets and active runtime paths. The active source paths for `mfq-tavily-ingest` and `mfq-archive` now contain reversible HTTP 410 retirement stubs; these stubs are not live until separately deployed to Supabase. Legacy research code, SQL schema, Supabase tables, and historical records are retained without deletion. No database migration or production data change is part of this PR.
 
 
 ## Telegram prototype
