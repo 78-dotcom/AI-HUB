@@ -129,7 +129,7 @@ The Telegram bot remains an experimental, separate entry point. It is started wi
 
 ## Collective Intelligence (early release)
 
-The authenticated, opt-in team workflow is available at `/collective`: a lead thinker proposes, an independent challenger reviews, and an optional coordinator reconciles the result. It requires verified per-model USD pricing and applies a preflight budget check before provider calls. See [the configuration and safety guide](docs/COLLECTIVE_INTELLIGENCE.md). Cross-model review is not external fact verification.
+The authenticated, opt-in team workflow is available at `/collective`: a lead thinker proposes, an independent challenger reviews, and an optional coordinator reconciles the result. Users can edit each stage before sending it to the next role. It requires verified per-model USD pricing and applies a preflight budget check before provider calls. See [the configuration and safety guide](docs/COLLECTIVE_INTELLIGENCE.md). Cross-model review is not external fact verification.
 
 ## Product roadmap
 
