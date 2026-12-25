@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -383,7 +384,7 @@ def _validate_image_data_url(data_url: str) -> str:
         raise HTTPException(status_code=400, detail="Only JPEG, PNG and WebP image data is supported.")
     try:
         raw = base64.b64decode(match.group(2), validate=True)
-    except ValueError as exc:
+    except (ValueError, binascii.Error) as exc:
         raise HTTPException(status_code=400, detail="Invalid image encoding.") from exc
     if not raw or len(raw) > 1_000_000:
         raise HTTPException(status_code=413, detail="Each processed image must be at most 1 MB.")
