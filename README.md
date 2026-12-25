@@ -131,6 +131,10 @@ The Telegram bot remains an experimental, separate entry point. It is started wi
 
 The authenticated, opt-in team workflow is available at `/collective`: a lead thinker proposes, an independent challenger reviews, and an optional coordinator reconciles the result. Users can edit each stage before sending it to the next role. It requires verified per-model USD pricing and applies a preflight budget check before provider calls. See [the configuration and safety guide](docs/COLLECTIVE_INTELLIGENCE.md). Cross-model review is not external fact verification.
 
+## Deep Research (early release)
+
+The authenticated `/research` workspace provides quick, standard and deep multi-query research using Tavily and a configured text model. Reports include source links and inline source IDs, plus checks for uncited or unknown source IDs. See [the Deep Research guide](docs/DEEP_RESEARCH.md). Retrieved content is untrusted and citations still require human verification.
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
