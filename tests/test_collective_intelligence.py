@@ -69,6 +69,31 @@ class CollectiveIntelligenceTests(unittest.TestCase):
         self.assertEqual(len(result["outputs"]),2)
         self.assertNotIn("secret",response.text)
         self.assertNotIn("provider.invalid",response.text)
+    def test_critic_failure_preserves_lead_answer(self):
+        class Response:
+            def raise_for_status(self): pass
+            def json(self):
+                return {"choices":[{"message":{"content":"Lead proposal"}}],
+                        "usage":{"prompt_tokens":10,"completion_tokens":20}}
+        class Client:
+            def __init__(self,*args,**kwargs): self.calls=0
+            async def __aenter__(self): return self
+            async def __aexit__(self,*args): return False
+            async def post(self,url,headers,json):
+                self.calls+=1
+                if self.calls==2:
+                    import httpx
+                    raise httpx.ConnectError("critic offline")
+                return Response()
+        with patch("collective_intelligence._models",return_value=configured_models()):
+            with patch("collective_intelligence.httpx.AsyncClient",Client):
+                response=self.client.post("/api/collective/run",json=self.payload())
+        self.assertEqual(response.status_code,200)
+        result=response.json()
+        self.assertEqual(result["status"],"partial")
+        self.assertEqual(result["outputs"][0]["answer"],"Lead proposal")
+        self.assertFalse(result["outputs"][1]["available"])
+
     def test_three_model_team_adds_synthesis(self):
         calls=[]
         class Response:
