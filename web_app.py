@@ -22,6 +22,7 @@ from accounts import _bridge_call, _bridge_configured, _database_url, _engine, a
 from conversations import persist_chat, router as conversations_router
 from web.tavily_search_api import router as tavily_search_router
 from collective_intelligence import router as collective_router
+from research import router as research_router
 
 load_dotenv()
 
@@ -42,6 +43,7 @@ app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(tavily_search_router)
 app.include_router(collective_router)
+app.include_router(research_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
@@ -274,6 +276,11 @@ async def index() -> FileResponse:
 @app.get("/collective")
 async def collective_page() -> FileResponse:
     return FileResponse(os.path.join(WEB_DIR, "collective.html"))
+
+
+@app.get("/research")
+async def research_page() -> FileResponse:
+    return FileResponse(os.path.join(WEB_DIR, "research.html"))
 
 
 
