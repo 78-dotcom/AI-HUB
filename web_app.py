@@ -21,6 +21,7 @@ from sqlalchemy import text
 from accounts import _bridge_call, _bridge_configured, _database_url, _engine, account_user, revoke_account_session, router as accounts_router
 from conversations import persist_chat, router as conversations_router
 from web.tavily_search_api import router as tavily_search_router
+from collective_intelligence import router as collective_router
 
 load_dotenv()
 
@@ -40,6 +41,7 @@ logger.setLevel(logging.INFO)
 app.include_router(accounts_router)
 app.include_router(conversations_router)
 app.include_router(tavily_search_router)
+app.include_router(collective_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
@@ -183,6 +185,8 @@ def load_models() -> dict[str, dict[str, Any]]:
                 "input_modalities": clean_strings(input_modalities),
                 "output_modalities": clean_strings(output_modalities),
                 "context_window": context_window,
+                "input_cost_per_1m_usd": metadata.get("input_cost_per_1m_usd"),
+                "output_cost_per_1m_usd": metadata.get("output_cost_per_1m_usd"),
                 "base_url": base, "api_key": key,
             }
     return models
@@ -265,6 +269,11 @@ class ChatBody(BaseModel):
 @app.get("/")
 async def index() -> FileResponse:
     return FileResponse(os.path.join(WEB_DIR, "index.html"))
+
+
+@app.get("/collective")
+async def collective_page() -> FileResponse:
+    return FileResponse(os.path.join(WEB_DIR, "collective.html"))
 
 
 
