@@ -26,6 +26,18 @@ class CollectiveIntelligenceTests(unittest.TestCase):
         response=client.post("/api/collective/run",json=self.payload())
         client.close()
         self.assertEqual(response.status_code,401)
+    def test_estimate_endpoint_is_free_and_reports_budget(self):
+        with patch("collective_intelligence._models",return_value=configured_models()):
+            with patch("collective_intelligence._call") as call:
+                response=self.client.post("/api/collective/estimate",json=self.payload())
+                over=self.client.post("/api/collective/estimate",json=self.payload(budget=0.000001))
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()["provider_calls"],0)
+        self.assertTrue(response.json()["within_budget"])
+        self.assertEqual(over.status_code,200)
+        self.assertFalse(over.json()["within_budget"])
+        call.assert_not_called()
+
     def test_requires_distinct_models(self):
         response=self.client.post("/api/collective/run",json=self.payload(["p:m0","p:m0"]))
         self.assertEqual(response.status_code,400)

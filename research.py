@@ -116,6 +116,29 @@ def _source_prompt(sources: list[dict[str, Any]]) -> str:
             source["content"][:MAX_EXCERPT_CHARS]))
     return "\n\n".join(blocks)
 
+@router.post("/estimate")
+async def estimate_research(body: ResearchBody, request: Request) -> dict[str, Any]:
+    _require_session(request)
+    if not _api_key():
+        raise HTTPException(status_code=503, detail="Tavily search is not configured.")
+    model = _models().get(body.model_id)
+    if not model:
+        raise HTTPException(status_code=400, detail="The selected model is not configured.")
+    if "text" not in model.get("input_modalities", ["text"]):
+        raise HTTPException(status_code=400, detail="Deep Research currently supports text models.")
+    try:
+        estimate = _estimate(body.question, model, body.depth)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        **estimate,
+        "budget_cap_usd": body.budget_cap_usd,
+        "within_budget": estimate["estimated_max_cost_usd"] <= body.budget_cap_usd,
+        "provider_calls": 0,
+        "tavily_quota_calls": estimate["planned_searches"],
+    }
+
+
 @router.post("/run")
 async def run_research(body: ResearchBody, request: Request) -> dict[str, Any]:
     _require_session(request)

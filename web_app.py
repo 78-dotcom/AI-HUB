@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -347,17 +348,28 @@ async def logout(request: Request, response: Response) -> dict[str, bool]:
 async def models(request: Request) -> dict[str, Any]:
     require_session(request)
     configured = load_models()
-    public_models = [
-        {
+    public_models = []
+    for item in configured.values():
+        public = {
             key: item[key]
             for key in (
                 "id", "provider", "provider_name", "model", "display_name",
                 "description", "category", "capabilities", "input_modalities",
                 "output_modalities", "context_window",
             )
+            if key in item
         }
-        for item in configured.values()
-    ]
+        input_price = item.get("input_cost_per_1m_usd")
+        output_price = item.get("output_cost_per_1m_usd")
+        public["input_cost_per_1m_usd"] = input_price
+        public["output_cost_per_1m_usd"] = output_price
+        public["pricing_configured"] = (
+            isinstance(input_price, (int, float)) and not isinstance(input_price, bool)
+            and isinstance(output_price, (int, float)) and not isinstance(output_price, bool)
+            and math.isfinite(float(input_price)) and math.isfinite(float(output_price))
+            and float(input_price) >= 0 and float(output_price) >= 0
+        )
+        public_models.append(public)
     return {"models": public_models, "default": os.getenv("DEFAULT_MODEL", "") or (public_models[0]["id"] if public_models else "")}
 
 

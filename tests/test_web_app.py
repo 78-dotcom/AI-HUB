@@ -31,6 +31,23 @@ class WebAppAccessTests(unittest.TestCase):
             json={"password": "correct-horse-battery"},
         )
 
+    def test_model_catalogue_exposes_prices_but_not_provider_secrets(self):
+        self.login()
+        configured={"p:m":{"id":"p:m","provider":"test","provider_name":"Test",
+            "model":"m","display_name":"Model","input_modalities":["text"],
+            "input_cost_per_1m_usd":0.5,"output_cost_per_1m_usd":1.0,
+            "api_key":"do-not-return","base_url":"https://provider.invalid"}}
+        with patch("web_app.load_models",return_value=configured):
+            response=self.client.get("/api/models")
+        self.assertEqual(response.status_code,200)
+        model=response.json()["models"][0]
+        self.assertTrue(model["pricing_configured"])
+        self.assertEqual(model["input_cost_per_1m_usd"],0.5)
+        self.assertEqual(model["output_cost_per_1m_usd"],1.0)
+        self.assertNotIn("api_key",model)
+        self.assertNotIn("base_url",model)
+        self.assertNotIn("do-not-return",response.text)
+
     def test_health_endpoint_and_security_headers(self):
         response = self.client.get("/api/health")
         self.assertEqual(response.status_code, 200)

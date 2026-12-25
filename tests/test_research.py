@@ -25,6 +25,22 @@ class DeepResearchTests(unittest.TestCase):
         response=client.post("/api/research/run",json=self.payload())
         client.close()
         self.assertEqual(response.status_code,401)
+    def test_estimate_endpoint_is_free_and_reports_budget(self):
+        with patch("research._api_key",return_value="test-tavily"):
+            with patch("research._models",return_value={"p:m":research_model()}):
+                with patch("research._call_model") as call:
+                    with patch("research._search_tavily") as search:
+                        response=self.client.post("/api/research/estimate",json=self.payload())
+                        over=self.client.post("/api/research/estimate",json=self.payload(budget=0.000001))
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()["provider_calls"],0)
+        self.assertTrue(response.json()["within_budget"])
+        self.assertEqual(response.json()["tavily_quota_calls"],1)
+        self.assertEqual(over.status_code,200)
+        self.assertFalse(over.json()["within_budget"])
+        call.assert_not_called()
+        search.assert_not_called()
+
     def test_requires_tavily_before_model_calls(self):
         with patch("research._api_key",return_value=""):
             with patch("research._models",return_value={"p:m":research_model()}):

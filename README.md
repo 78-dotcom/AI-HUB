@@ -155,6 +155,10 @@ The chat composer accepts up to two JPEG/PNG/WebP images, resizes them in the br
 
 The chat composer supports optional browser speech-to-text when available, and assistant replies can be read aloud with browser speech synthesis. Voice recognition behavior depends on the browser/device provider; AI HUB does not store raw microphone audio. See [the voice guide](docs/VOICE_WORKFLOW.md).
 
+## Cost transparency (early release)
+
+The model catalogue shows configured input/output prices and flags missing pricing. AI Team and Deep Research provide no-cost preflight estimates and require confirmation before paid provider calls. If pricing is missing, the app fails closed instead of guessing. See [the cost guide](docs/COST_TRANSPARENCY.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
