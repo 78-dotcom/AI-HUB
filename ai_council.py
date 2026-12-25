@@ -16,13 +16,15 @@ def _price(model: Mapping[str, Any], field: str) -> float:
         raise ValueError("Model pricing is invalid.")
     return price
 
-def estimate_collective_cost(prompt: str, models: list[Mapping[str, Any]]) -> dict[str, Any]:
+def estimate_collective_cost(prompt: str, models: list[Mapping[str, Any]], proposal_chars: int | None = None, critique_chars: int | None = None) -> dict[str, Any]:
     """Conservative preflight for 2–3 sequential calls."""
     if len(models) not in (2, 3):
         raise ValueError("Choose two or three models.")
     proposal_input = len(prompt) * 2
-    critic_input = (len(prompt) + MAX_OUTPUT_TOKENS * 4 + 1200) * 2
-    synthesis_input = (len(prompt) + MAX_OUTPUT_TOKENS * 8 + 1800) * 2
+    proposal_size = proposal_chars if proposal_chars is not None else MAX_OUTPUT_TOKENS * 4
+    critique_size = critique_chars if critique_chars is not None else MAX_OUTPUT_TOKENS * 4
+    critic_input = (len(prompt) + proposal_size + 1200) * 2
+    synthesis_input = (len(prompt) + proposal_size + critique_size + 1800) * 2
     calls = [(models[0], proposal_input, MAX_OUTPUT_TOKENS),
              (models[1], critic_input, MAX_OUTPUT_TOKENS)]
     if len(models) == 3:
