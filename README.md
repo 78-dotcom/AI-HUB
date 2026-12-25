@@ -120,7 +120,7 @@ Never commit real credentials, `.env` files, or API keys. The web service uses t
 
 ## Archived Match-Factor code
 
-The Match-Factor product module and its discovery/odds API routes are disabled. The old page is moved under `archive/` outside public static assets. Legacy research code, tests, SQL schema, Supabase tables, and historical records are intentionally retained without deletion. No Match-Factor database migration or production data change is part of disabling the module.
+The Match-Factor product module and its discovery/odds API routes are disabled. The old page and retired discovery test are moved under `archive/`, outside public static assets and the active test suite. Legacy research code, remaining tests, SQL schema, Supabase tables, and historical records are intentionally retained without deletion. No Match-Factor database migration or production data change is part of disabling the module.
 
 
 ## Telegram prototype
