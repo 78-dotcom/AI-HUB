@@ -593,3 +593,6 @@ async def _run_one_shot_migration_export() -> None:
     except Exception as exc:
         print("[migration] startup export failed:", type(exc).__name__)
 
+# Ensure the comparison API is registered after all routers have finished loading.
+if not any(getattr(route, "path", None) == "/api/compare/run" for route in app.routes):
+    app.include_router(compare_router)
