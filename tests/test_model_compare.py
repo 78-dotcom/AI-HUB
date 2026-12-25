@@ -42,6 +42,19 @@ class ModelCompareTests(unittest.TestCase):
         self.assertEqual(len(response.json()["per_model"]),2)
         self.assertFalse(over.json()["within_budget"])
         call.assert_not_called()
+    def test_run_budget_overrun_blocks_provider_calls(self):
+        with patch("model_compare._models",return_value=models()):
+            with patch("model_compare._call_model") as call:
+                response=self.client.post("/api/compare/run",json=self.payload(budget=0.000001))
+        self.assertEqual(response.status_code,402)
+        call.assert_not_called()
+    def test_duplicate_models_are_rejected(self):
+        payload=self.payload()
+        payload["model_ids"]=["p:a","p:a"]
+        with patch("model_compare._models",return_value=models()):
+            response=self.client.post("/api/compare/estimate",json=payload)
+        self.assertEqual(response.status_code,400)
+
     def test_run_compares_models_and_reports_actual_costs(self):
         async def fake_call(model,prompt):
             return ("Answer from "+model["model"],{"prompt_tokens":10,"completion_tokens":20})
