@@ -15,6 +15,11 @@ class CollectiveBody(BaseModel):
     model_ids: list[str] = Field(min_length=2, max_length=3)
     budget_cap_usd: float = Field(default=0.25, gt=0, le=MAX_COLLECTIVE_BUDGET_USD)
 
+class CollectiveEstimateBody(CollectiveBody):
+    proposal: str | None = Field(default=None, max_length=12000)
+    critique: str | None = Field(default=None, max_length=12000)
+
+
 class ChallengeBody(CollectiveBody):
     proposal: str = Field(min_length=1, max_length=12000)
 
@@ -83,9 +88,9 @@ def _stage_cost(usage: Any, model: dict[str, Any]) -> float | None:
     return round(actual_cost_usd(usage, model), 8) if usage is not None else None
 
 @router.post("/estimate")
-async def estimate_collective(body: CollectiveBody, request: Request) -> dict[str, Any]:
+async def estimate_collective(body: CollectiveEstimateBody, request: Request) -> dict[str, Any]:
     _require_session(request)
-    models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd, enforce_budget=False)
+    models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd, proposal_chars=len(body.proposal or ""), critique_chars=len(body.critique or ""), enforce_budget=False)
     return {
         **estimate,
         "models": [model.get("display_name", body.model_ids[index]) for index, model in enumerate(models)],
