@@ -25,6 +25,7 @@ from conversations import persist_chat, router as conversations_router
 from web.tavily_search_api import router as tavily_search_router
 from collective_intelligence import router as collective_router
 from research import router as research_router
+from model_compare import router as compare_router
 from intelligence import public_routing_payload, select_model
 
 load_dotenv()
@@ -47,6 +48,7 @@ app.include_router(conversations_router)
 app.include_router(tavily_search_router)
 app.include_router(collective_router)
 app.include_router(research_router)
+app.include_router(compare_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
@@ -297,6 +299,11 @@ async def collective_page() -> FileResponse:
 @app.get("/research")
 async def research_page() -> FileResponse:
     return FileResponse(os.path.join(WEB_DIR, "research.html"))
+
+
+@app.get("/compare")
+async def compare_page() -> FileResponse:
+    return FileResponse(os.path.join(WEB_DIR, "compare.html"))
 
 
 
