@@ -151,6 +151,10 @@ The chat composer can read small `.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.xml`,
 
 The chat composer accepts up to two JPEG/PNG/WebP images, resizes them in the browser, and sends them only to a configured vision-capable model. Image bytes are not stored in chat history; only a placeholder is retained. AI HUB Auto can select a vision model. See [the image guide](docs/IMAGE_UNDERSTANDING.md).
 
+## Voice workflow (early release)
+
+The chat composer supports optional browser speech-to-text when available, and assistant replies can be read aloud with browser speech synthesis. Voice recognition behavior depends on the browser/device provider; AI HUB does not store raw microphone audio. See [the voice guide](docs/VOICE_WORKFLOW.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
