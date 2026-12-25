@@ -593,6 +593,8 @@ async def _run_one_shot_migration_export() -> None:
     except Exception as exc:
         print("[migration] startup export failed:", type(exc).__name__)
 
-# Ensure the comparison API is registered after all routers have finished loading.
+# Register comparison endpoints directly as a fallback for router import-order differences.
 if not any(getattr(route, "path", None) == "/api/compare/run" for route in app.routes):
-    app.include_router(compare_router)
+    from model_compare import CompareBody, estimate_compare, run_compare
+    app.add_api_route("/api/compare/estimate", estimate_compare, methods=["POST"])
+    app.add_api_route("/api/compare/run", run_compare, methods=["POST"])
