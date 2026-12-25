@@ -198,7 +198,7 @@ class WebAppAccessTests(unittest.TestCase):
         self.assertEqual(provider_content[0],{"type":"text","text":"Describe this image."})
         self.assertEqual(provider_content[1]["type"],"image_url")
         self.assertEqual(persist.call_args.args[3][0]["content"],
-                         "Describe this image.\\n\\n[Image attached: sample.png]")
+                         "Describe this image.\n\n[Image attached: sample.png]")
         self.assertNotIn(data_url,str(persist.call_args.args[3]))
         self.assertNotIn(data_url,response.text)
 
