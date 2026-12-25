@@ -389,8 +389,8 @@ def _validate_image_data_url(data_url: str) -> str:
         raise HTTPException(status_code=413, detail="Each processed image must be at most 1 MB.")
     mime = match.group(1)
     valid = (
-        (mime == "jpeg" and raw.startswith(b"\\xff\\xd8\\xff"))
-        or (mime == "png" and raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+        (mime == "jpeg" and raw.startswith(b"\xff\xd8\xff"))
+        or (mime == "png" and raw.startswith(b"\x89PNG\r\n\x1a\n"))
         or (mime == "webp" and raw.startswith(b"RIFF") and raw[8:12] == b"WEBP")
     )
     if not valid:
@@ -423,7 +423,7 @@ async def chat(body: ChatBody, request: Request) -> dict[str, str]:
         for image in body.images:
             data_url = _validate_image_data_url(image.data_url)
             image_parts.append({"type": "image_url", "image_url": {"url": data_url}})
-            persisted_messages[-1]["content"] += "\\n\\n[Image attached: " + image.name + "]"
+            persisted_messages[-1]["content"] += "\n\n[Image attached: " + image.name + "]"
         provider_messages[-1]["content"] = image_parts
 
     try:
