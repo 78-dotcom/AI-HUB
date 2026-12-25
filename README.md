@@ -143,6 +143,10 @@ The main composer includes **AI HUB Auto**, which recommends a model from declar
 
 Users can create up to 20 named assistants with custom system instructions, select them in the chat composer, and edit or delete them. Profiles are stored locally in the current browser; instructions are sent to the chosen provider only when used. See [the custom assistants guide](docs/CUSTOM_ASSISTANTS.md).
 
+## Text file context (early release)
+
+The chat composer can read small `.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.xml`, `.yaml`, `.yml` and `.log` files locally in the browser and include their text in a message. The raw file is not uploaded separately; extracted text is sent to the selected model and may be saved in chat history. See [the file context guide](docs/FILE_CONTEXT.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
