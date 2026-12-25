@@ -118,21 +118,9 @@ The repository includes a Render Blueprint in `render.yaml`. It describes the ex
 
 Never commit real credentials, `.env` files, or API keys. The web service uses the root `Dockerfile`; the container starts Uvicorn on Render's `PORT`.
 
-## Match-Factor
+## Archived Match-Factor code
 
-Match-Factor is an authenticated module inside the AI HUB web app. Open it from the **Match-Factor** button in the main workspace or visit `/match-factor`.
-
-- Live odds are retrieved server-side from The Odds API; the API key is never sent to the browser.
-- Configure `ODDS_API_KEY` only in the Render service environment. Never commit the key to Git.
-- The initial integration requests the EU region and supports the `h2h`, `spreads`, and `totals` markets.
-- The active sports catalogue is cached for one hour. Odds responses are cached for 90 seconds to reduce credit use.
-- The module displays provider usage headers when available. The Odds API charges credits based on requested markets and regions; the sports catalogue endpoint is free.
-- Current integration is a live-odds foundation, not yet the complete Match-Factor analysis engine or bet journal.
-
-
-### Match-Factor Quantum research prototype
-
-The experimental research engine is isolated under [research/match-factor-quantum](research/match-factor-quantum/README.md). It currently provides pre-match snapshot validation, EV/fair-odds calculations, historical scoring metrics, and a QUBO-inspired **classical** simulated-annealing shortlist. It does not yet fetch independent model probabilities or run on quantum hardware. Keep it in paper-testing until walk-forward validation supports any further use.
+The Match-Factor product module and its discovery/odds API routes are disabled. Legacy research code, tests, SQL schema, Supabase tables, and historical records are intentionally retained without deletion. No Match-Factor database migration or production data change is part of disabling the module.
 
 
 ## Telegram prototype
