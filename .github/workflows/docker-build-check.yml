@@ -23,4 +23,7 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: ai-hub:pr-check
+      - name: Smoke-test application imports inside production image
+        run: docker run --rm --entrypoint python ai-hub:pr-check -c "import web_app; assert any(getattr(route, 'path', None) == '/collective' for route in web_app.app.routes)"
