@@ -23,6 +23,7 @@ class MatchFactorDisabledTests(unittest.TestCase):
             "/api/match-factor/odds",
             "/api/search/mfq-discover",
             "/assets/match-factor.html",
+            "/assets/match_factor_api.py",
         ):
             with self.subTest(path=path):
                 response = self.client.post(path, json={}) if path == "/api/search/mfq-discover" else self.client.get(path)
