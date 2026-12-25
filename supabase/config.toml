@@ -1,0 +1,5 @@
+[functions.mfq-tavily-ingest]
+verify_jwt = true
+
+[functions.mfq-archive]
+verify_jwt = false
