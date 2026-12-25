@@ -79,7 +79,10 @@ def _score_model(model: Mapping[str, Any], classification: TaskClassification,
     return score,display+": "+reason
 
 def select_model(models: Mapping[str,Mapping[str,Any]],prompt: str,
-                 preferred_model: str | None=None) -> RoutingDecision | None:
+                 preferred_model: str | None=None, requires_vision: bool=False) -> RoutingDecision | None:
+    if requires_vision:
+        models = {model_id:model for model_id,model in models.items()
+                  if _model_capabilities(model).intersection({"image","vision"})}
     if not models:
         return None
     classification=classify_task(prompt)
@@ -101,10 +104,10 @@ def select_model(models: Mapping[str,Mapping[str,Any]],prompt: str,
         classification.reason+" "+best_reason)
 
 def public_routing_payload(decision: RoutingDecision | None,
-                           models: Mapping[str,Mapping[str,Any]]) -> dict[str,Any]:
+                           models: Mapping[str,Mapping[str,Any]], requires_vision: bool=False) -> dict[str,Any]:
     if decision is None:
         return {"available":False,"task":None,"selected_model":None,"alternatives":[],
-                "reason":"No AI providers are configured."}
+                "reason":"No configured model supports image input." if requires_vision else "No AI providers are configured."}
     def describe(model_id: str) -> dict[str,str]:
         model=models[model_id]
         return {"id":model_id,

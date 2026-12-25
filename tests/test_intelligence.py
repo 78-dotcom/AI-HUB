@@ -31,6 +31,15 @@ class SmartRoutingTests(unittest.TestCase):
         models=catalogue()
         decision=select_model(models,"Research current sources",preferred_model="p:general")
         self.assertEqual(decision.model_id,"p:reasoner")
+    def test_vision_routing_only_returns_image_capable_models(self):
+        models=catalogue()
+        models["p:vision"]={"id":"p:vision","display_name":"Vision","provider_name":"Provider",
+                            "category":"general","capabilities":["vision","chat"],
+                            "input_modalities":["text","image"]}
+        decision=select_model(models,"Describe this picture",requires_vision=True)
+        self.assertEqual(decision.model_id,"p:vision")
+        self.assertIsNone(select_model(catalogue(),"Describe this picture",requires_vision=True))
+
     def test_empty_catalogue_is_handled(self):
         self.assertIsNone(select_model({},"hello"))
         self.assertFalse(public_routing_payload(None,{})["available"])

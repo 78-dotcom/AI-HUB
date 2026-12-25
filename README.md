@@ -147,6 +147,10 @@ Users can create up to 20 named assistants with custom system instructions, sele
 
 The chat composer can read small `.txt`, `.md`, `.csv`, `.tsv`, `.json`, `.xml`, `.yaml`, `.yml` and `.log` files locally in the browser and include their text in a message. The raw file is not uploaded separately; extracted text is sent to the selected model and may be saved in chat history. See [the file context guide](docs/FILE_CONTEXT.md).
 
+## Image understanding (early release)
+
+The chat composer accepts up to two JPEG/PNG/WebP images, resizes them in the browser, and sends them only to a configured vision-capable model. Image bytes are not stored in chat history; only a placeholder is retained. AI HUB Auto can select a vision model. See [the image guide](docs/IMAGE_UNDERSTANDING.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
