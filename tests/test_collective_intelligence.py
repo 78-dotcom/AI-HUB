@@ -75,13 +75,14 @@ class CollectiveIntelligenceTests(unittest.TestCase):
             def json(self):
                 return {"choices":[{"message":{"content":"Lead proposal"}}],
                         "usage":{"prompt_tokens":10,"completion_tokens":20}}
+        calls=[]
         class Client:
-            def __init__(self,*args,**kwargs): self.calls=0
+            def __init__(self,*args,**kwargs): pass
             async def __aenter__(self): return self
             async def __aexit__(self,*args): return False
             async def post(self,url,headers,json):
-                self.calls+=1
-                if self.calls==2:
+                calls.append(json["model"])
+                if len(calls)==2:
                     import httpx
                     raise httpx.ConnectError("critic offline")
                 return Response()
