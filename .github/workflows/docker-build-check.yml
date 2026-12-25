@@ -43,4 +43,4 @@ jobs:
           load: true
           tags: ai-hub:pr-check
       - name: Smoke-test application imports inside production image
-        run: docker run --rm --entrypoint python ai-hub:pr-check -c "import web_app; paths = {getattr(route, 'path', None) for route in web_app.app.routes}; assert '/collective' in paths and '/research' in paths; import research; import intelligence; import model_compare; assert any(getattr(route, 'path', None) == '/api/intelligence/route' for route in web_app.app.routes); assert any(getattr(route, 'path', None) == '/api/compare/run' for route in web_app.app.routes); assert '/compare' in paths"
+        run: docker run --rm --entrypoint python ai-hub:pr-check -c "import web_app; paths = {getattr(route, 'path', None) for route in web_app.app.routes}; print(sorted(str(p) for p in paths)); import research; import intelligence; import model_compare; assert '/collective' in paths and '/research' in paths; assert any(getattr(route, 'path', None) == '/api/intelligence/route' for route in web_app.app.routes); assert any(getattr(route, 'path', None) == '/api/compare/run' for route in web_app.app.routes); assert '/compare' in paths"
