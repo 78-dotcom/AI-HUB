@@ -263,16 +263,23 @@ class LoginBody(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class ImageAttachment(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    data_url: str = Field(min_length=32, max_length=1_500_000)
+
+
 class ChatBody(BaseModel):
     model: str = Field(min_length=1, max_length=200)
     messages: list[dict[str, str]] = Field(min_length=1, max_length=MAX_HISTORY)
     conversation_id: str | None = Field(default=None, max_length=36)
     system_prompt: str | None = Field(default=None, max_length=8000)
+    images: list[ImageAttachment] = Field(default_factory=list, max_length=2)
 
 
 class RoutingBody(BaseModel):
     prompt: str = Field(min_length=1, max_length=8000)
     preferred_model: str | None = Field(default=None, max_length=200)
+    requires_vision: bool = False
 
 
 @app.get("/")
@@ -357,8 +364,38 @@ async def models(request: Request) -> dict[str, Any]:
 async def intelligence_route(body: RoutingBody, request: Request) -> dict[str, Any]:
     require_session(request)
     configured = load_models()
-    decision = select_model(configured, body.prompt, body.preferred_model)
-    return public_routing_payload(decision, configured)
+    decision = select_model(configured, body.prompt, body.preferred_model, requires_vision=body.requires_vision)
+    return public_routing_payload(decision, configured, requires_vision=body.requires_vision)
+
+
+def _supports_vision(model: dict[str, Any]) -> bool:
+    values = set()
+    for key in ("input_modalities", "capabilities"):
+        raw = model.get(key, [])
+        if isinstance(raw, (list, tuple, set)):
+            values.update(str(item).strip().lower() for item in raw)
+    return bool(values.intersection({"image", "vision"}))
+
+
+def _validate_image_data_url(data_url: str) -> str:
+    match = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})", data_url)
+    if not match:
+        raise HTTPException(status_code=400, detail="Only JPEG, PNG and WebP image data is supported.")
+    try:
+        raw = base64.b64decode(match.group(2), validate=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid image encoding.") from exc
+    if not raw or len(raw) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Each processed image must be at most 1 MB.")
+    mime = match.group(1)
+    valid = (
+        (mime == "jpeg" and raw.startswith(b"\\xff\\xd8\\xff"))
+        or (mime == "png" and raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"))
+        or (mime == "webp" and raw.startswith(b"RIFF") and raw[8:12] == b"WEBP")
+    )
+    if not valid:
+        raise HTTPException(status_code=400, detail="Image content does not match its declared format.")
+    return data_url
 
 
 @app.post("/api/chat")
@@ -376,8 +413,18 @@ async def chat(body: ChatBody, request: Request) -> dict[str, str]:
         messages.append({"role": role, "content": content})
     if not messages or messages[-1]["role"] != "user":
         raise HTTPException(status_code=400, detail="The last message must be from the user.")
+    if body.images and not _supports_vision(model):
+        raise HTTPException(status_code=400, detail="The selected model does not support image input. Choose a vision-capable model or AI HUB Auto.")
     provider_messages = ([{"role": "system", "content": body.system_prompt.strip()}]
                          if isinstance(body.system_prompt, str) and body.system_prompt.strip() else []) + messages
+    persisted_messages = [dict(item) for item in messages]
+    if body.images:
+        image_parts = [{"type": "text", "text": provider_messages[-1]["content"]}]
+        for image in body.images:
+            data_url = _validate_image_data_url(image.data_url)
+            image_parts.append({"type": "image_url", "image_url": {"url": data_url}})
+            persisted_messages[-1]["content"] += "\\n\\n[Image attached: " + image.name + "]"
+        provider_messages[-1]["content"] = image_parts
 
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(75.0, connect=15.0)) as client:
@@ -389,7 +436,7 @@ async def chat(body: ChatBody, request: Request) -> dict[str, str]:
             result.raise_for_status()
             data = result.json()
         answer = _extract_assistant_text(data)
-        conversation_id = persist_chat(request, body.conversation_id, body.model, messages, answer, data.get("usage") if isinstance(data.get("usage"), dict) else None)
+        conversation_id = persist_chat(request, body.conversation_id, body.model, persisted_messages, answer, data.get("usage") if isinstance(data.get("usage"), dict) else None)
         return {"answer": answer, "conversation_id": conversation_id}
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
