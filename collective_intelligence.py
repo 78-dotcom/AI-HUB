@@ -61,7 +61,7 @@ async def _call(model: dict[str, Any], system: str, prompt: str, max_tokens: int
         data = response.json()
     return _extract_text(data), data.get("usage") if isinstance(data.get("usage"), dict) else None
 
-def _prepare(prompt: str, model_ids: list[str], budget_cap_usd: float):
+def _prepare(prompt: str, model_ids: list[str], budget_cap_usd: float, proposal_chars: int | None = None, critique_chars: int | None = None):
     if len(set(model_ids)) != len(model_ids):
         raise HTTPException(status_code=400, detail="Choose different models for each team role.")
     configured = _models()
@@ -72,7 +72,7 @@ def _prepare(prompt: str, model_ids: list[str], budget_cap_usd: float):
     if any("text" not in model.get("input_modalities", ["text"]) for model in models):
         raise HTTPException(status_code=400, detail="Collective Intelligence currently supports text models.")
     try:
-        estimate = estimate_collective_cost(prompt, models)
+        estimate = estimate_collective_cost(prompt, models, proposal_chars=proposal_chars, critique_chars=critique_chars)
     except ValueError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     if estimate["estimated_max_cost_usd"] > budget_cap_usd:
@@ -100,7 +100,7 @@ async def lead_stage(body: CollectiveBody, request: Request) -> dict[str, Any]:
 @router.post("/challenge")
 async def challenge_stage(body: ChallengeBody, request: Request) -> dict[str, Any]:
     _require_session(request)
-    models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd)
+    models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd, proposal_chars=len(body.proposal))
     try:
         answer, usage = await _call(models[1],
             "You are the independent challenger. Be rigorous, skeptical and constructive. Do not merely agree.",
@@ -115,7 +115,7 @@ async def challenge_stage(body: ChallengeBody, request: Request) -> dict[str, An
 @router.post("/synthesize")
 async def synthesis_stage(body: SynthesisBody, request: Request) -> dict[str, Any]:
     _require_session(request)
-    models, estimate = _prepare(body.prompt,body.model_ids,body.budget_cap_usd)
+    models, estimate = _prepare(body.prompt,body.model_ids,body.budget_cap_usd,proposal_chars=len(body.proposal),critique_chars=len(body.critique))
     try:
         answer, usage = await _call(models[2],
             "You are the coordinator. Reconcile two perspectives; do not conceal disagreement or uncertainty.",
