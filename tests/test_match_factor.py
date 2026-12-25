@@ -22,9 +22,10 @@ class MatchFactorDisabledTests(unittest.TestCase):
             "/api/match-factor/sports",
             "/api/match-factor/odds",
             "/api/search/mfq-discover",
+            "/assets/match-factor.html",
         ):
             with self.subTest(path=path):
-                response = self.client.get(path) if path != "/api/search/mfq-discover" else self.client.post(path, json={})
+                response = self.client.post(path, json={}) if path == "/api/search/mfq-discover" else self.client.get(path)
                 self.assertEqual(response.status_code, 404)
 
     def test_ai_hub_health_remains_available(self):
