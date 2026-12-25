@@ -159,6 +159,10 @@ The chat composer supports optional browser speech-to-text when available, and a
 
 The model catalogue shows configured input/output prices and flags missing pricing. AI Team and Deep Research provide no-cost preflight estimates and require confirmation before paid provider calls. If pricing is missing, the app fails closed instead of guessing. See [the cost guide](docs/COST_TRANSPARENCY.md).
 
+## Side-by-side model comparison (early release)
+
+The /compare workspace sends one prompt to 2–4 selected text models in parallel and compares answers, response time and actual token costs. It runs a no-cost estimate and asks for confirmation before provider calls. See [the comparison guide](docs/MODEL_COMPARE.md).
+
 ## Product roadmap
 
 1. Stabilize the web foundation, provider configuration, tests, and deployment.
