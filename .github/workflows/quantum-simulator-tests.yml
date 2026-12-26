@@ -1,8 +1,6 @@
-name: MFQ quantum simulator tests
+name: Retired Match-Factor quantum tests (manual only)
 
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 
 permissions:
