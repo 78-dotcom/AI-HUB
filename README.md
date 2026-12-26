@@ -116,15 +116,14 @@ Only configure providers for which you have valid credentials and permission to 
 
 ## Deploy on Render
 
-The repository includes a Render Blueprint in `render.yaml`. It describes the existing web service configuration and expects secrets to be added in Render's environment settings:
+The repository includes a Render Blueprint in `render.yaml` for the web service. The Blueprint currently declares the workspace-password/session settings and the default provider key. The Supabase account-bridge variables below must be added manually in the Render service's environment settings; they are not currently declared in the Blueprint:
 
-- `HUB_ACCESS_PASSWORD`
-- `HUB_SESSION_SECRET`
-- `OPENROUTER_API_KEY`
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN` (protected account storage bridge)
-- `HUB_SIGNUP_CODE` (private invitation code)
+- `HUB_ACCESS_PASSWORD` and `HUB_SESSION_SECRET` — private preview access.
+- `OPENROUTER_API_KEY` — default OpenRouter provider, if used.
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN` — required account storage bridge.
+- `HUB_SIGNUP_CODE` — private invitation code.
 
-Never commit real credentials, `.env` files, or API keys. The web service uses the root `Dockerfile`; the container starts Uvicorn on Render's `PORT`.
+The Blueprint still contains a legacy `DATABASE_URL` placeholder for historical compatibility. The current account-storage code intentionally ignores it; do not treat it as an alternative to the Supabase bridge. Never commit real credentials, `.env` files, or API keys. The web service uses the root `Dockerfile`; the container starts Uvicorn on Render's `PORT`.
 
 ## Archived Match-Factor code
 
