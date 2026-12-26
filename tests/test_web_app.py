@@ -181,6 +181,49 @@ class WebAppAccessTests(unittest.TestCase):
         self.assertNotIn("provider-secret",response.text)
         self.assertNotIn("patient mathematics tutor",response.text)
 
+    def test_chat_returns_paid_answer_when_account_history_storage_fails(self):
+        self.login()
+        provider_requests = []
+
+        class ProviderResponse:
+            def raise_for_status(self):
+                return None
+            def json(self):
+                return {"choices":[{"message":{"content":"The generated answer is available."}}],
+                        "usage":{"prompt_tokens":12,"completion_tokens":8}}
+
+        class ProviderClient:
+            def __init__(self,*args,**kwargs):
+                pass
+            async def __aenter__(self):
+                return self
+            async def __aexit__(self,*args):
+                return False
+            async def post(self,url,headers,json):
+                provider_requests.append(json)
+                return ProviderResponse()
+
+        configured = {"test:model":{"model":"test-model","base_url":"https://provider.invalid/v1",
+                                    "api_key":"provider-secret"}}
+        with patch("web_app.load_models",return_value=configured):
+            with patch("web_app.httpx.AsyncClient",ProviderClient):
+                with patch("web_app.account_user",return_value={"id":"user-1","email":"test@example.test"}):
+                    with patch("web_app.persist_chat",side_effect=__import__("fastapi").HTTPException(
+                        status_code=503, detail="private storage endpoint details"
+                    )):
+                        response = self.client.post("/api/chat",json={
+                            "model":"test:model",
+                            "messages":[{"role":"user","content":"Do the work once."}],
+                        })
+
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()["answer"],"The generated answer is available.")
+        self.assertFalse(response.json()["history_saved"])
+        self.assertIsNone(response.json()["conversation_id"])
+        self.assertEqual(len(provider_requests),1)
+        self.assertNotIn("private storage endpoint details",response.text)
+        self.assertNotIn("provider-secret",response.text)
+
     def test_image_attachment_is_sent_to_vision_model_but_not_persisted_as_payload(self):
         self.login()
         import base64

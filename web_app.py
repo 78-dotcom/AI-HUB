@@ -419,8 +419,9 @@ def _validate_image_data_url(data_url: str) -> str:
 
 
 @app.post("/api/chat")
-async def chat(body: ChatBody, request: Request) -> dict[str, str]:
+async def chat(body: ChatBody, request: Request) -> dict[str, Any]:
     require_session(request)
+    account_session = bool(account_user(request))
     model = load_models().get(body.model)
     if not model:
         raise HTTPException(status_code=400, detail="That model is not configured.")
@@ -456,8 +457,28 @@ async def chat(body: ChatBody, request: Request) -> dict[str, str]:
             result.raise_for_status()
             data = result.json()
         answer = _extract_assistant_text(data)
-        conversation_id = persist_chat(request, body.conversation_id, body.model, persisted_messages, answer, data.get("usage") if isinstance(data.get("usage"), dict) else None)
-        return {"answer": answer, "conversation_id": conversation_id}
+        conversation_id = None
+        history_saved: bool | None = None
+        try:
+            conversation_id = persist_chat(
+                request, body.conversation_id, body.model, persisted_messages, answer,
+                data.get("usage") if isinstance(data.get("usage"), dict) else None,
+            )
+            if account_session:
+                history_saved = conversation_id is not None
+        except Exception as exc:
+            # Never turn a paid, successful model response into a retryable chat failure
+            # just because the separate history store is temporarily unavailable.
+            logging.getLogger(__name__).warning(
+                "chat history persistence failed (%s)", type(exc).__name__
+            )
+            history_saved = False if account_session else None
+            conversation_id = None
+        return {
+            "answer": answer,
+            "conversation_id": conversation_id,
+            "history_saved": history_saved,
+        }
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
         raise HTTPException(status_code=502, detail=f"AI provider returned HTTP {status}. Check the API key, model access and provider balance.") from exc
