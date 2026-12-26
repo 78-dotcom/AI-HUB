@@ -53,6 +53,18 @@ def _model_capabilities(model: Mapping[str, Any]) -> set[str]:
         values.add(category)
     return values
 
+def _supports_vision_input(model: Mapping[str, Any]) -> bool:
+    """Require image-input support; image generation/output alone is insufficient."""
+    input_modalities=model.get("input_modalities",[])
+    if isinstance(input_modalities,(list,tuple,set)):
+        if {str(item).strip().lower() for item in input_modalities}.intersection({"image","vision"}):
+            return True
+    capabilities=model.get("capabilities",[])
+    if isinstance(capabilities,(list,tuple,set)):
+        declared={str(item).strip().lower() for item in capabilities}
+        return bool(declared.intersection({"vision","image_input"}))
+    return False
+
 def _score_model(model: Mapping[str, Any], classification: TaskClassification,
                  preferred_model: str | None) -> tuple[int,str]:
     capabilities=_model_capabilities(model)
@@ -82,7 +94,7 @@ def select_model(models: Mapping[str,Mapping[str,Any]],prompt: str,
                  preferred_model: str | None=None, requires_vision: bool=False) -> RoutingDecision | None:
     if requires_vision:
         models = {model_id:model for model_id,model in models.items()
-                  if _model_capabilities(model).intersection({"image","vision"})}
+                  if _supports_vision_input(model)}
     if not models:
         return None
     classification=classify_task(prompt)
