@@ -17,15 +17,22 @@ AI HUB is a multilingual early-access AI workspace that brings models from multi
 
 The live Render service currently runs the web app from the repository's `Dockerfile`. The Telegram bot prototype in `app.py` is separate and is not part of that web deployment.
 
-## PostgreSQL database foundation
+## Account storage and database bridge
 
-The Render project includes a provisioned PostgreSQL database named `AI-HUB-DB` in the same Oregon region as the web service. The application supports account-owned chat history, messages, preferences, and usage events in PostgreSQL; cross-session sync requires the database's **Internal Database URL** to be configured as `DATABASE_URL` in the Render service environment.
+Individual account authentication and account-owned data use the protected Supabase Edge Function `aihub-db`. The web backend calls this function for account sessions, conversations, messages, preferences, and usage records. The current application deliberately disables the legacy direct SQLAlchemy `DATABASE_URL` fallback; setting a Render PostgreSQL URL alone does not enable account storage.
 
-Follow [the Render PostgreSQL connection checklist](docs/RENDER_POSTGRES.md) to connect the existing database, enable invitation-only registration, and configure an AI provider. The app creates its SQLAlchemy tables on first account-related database access. A portable SQL migration and a Supabase alternative are also included under `supabase/` and [`docs/SUPABASE.md`](docs/SUPABASE.md). The shared-workspace preview still keeps its history in the browser; synced history requires an individual account.
+Configure these server-side Render environment variables:
+
+- `SUPABASE_URL` — Supabase project URL.
+- `SUPABASE_ANON_KEY` — Supabase anon/public API key, used by the backend to call the Edge Function.
+- `AI_HUB_DB_BRIDGE_TOKEN` — private 64-character bridge token shared with the deployed `aihub-db` function.
+- `HUB_SIGNUP_CODE` — private invitation code; registration remains closed without it.
+
+The `/api/auth/status` endpoint checks whether the bridge is reachable and whether invitation-based registration is enabled. Never expose the bridge token, database credentials, or provider API keys to browser code. See [the current Supabase bridge guide](docs/SUPABASE.md). The old Render direct-PostgreSQL instructions are retained as a historical reference only: [legacy Render PostgreSQL guide](docs/RENDER_POSTGRES.md).
 
 ## Known MVP limitations
 
-- Individual account registration and login remain invitation-only and require a PostgreSQL `DATABASE_URL` plus private `HUB_SIGNUP_CODE` in the hosting environment.
+- Individual account registration and login remain invitation-only and require the Supabase `aihub-db` bridge (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN`) plus private `HUB_SIGNUP_CODE` in the hosting environment.
 - Account-owned chat history is stored server-side and syncs when the same individual account signs in on another device. The shared-workspace preview still uses browser-local history.
 - Account signup is invitation-only; email verification, password recovery, distributed abuse protection, and admin account management are not implemented yet.
 - No subscription checkout, payment processing, or user wallet/billing portal yet. Model price metadata and preflight estimates exist for supported multi-model workflows, but estimates are not provider-enforced hard spending caps.
@@ -48,8 +55,8 @@ Do not expose a paid provider key through an unrestricted public deployment. Add
 
    - `HUB_ACCESS_PASSWORD` — password for the private preview.
    - `HUB_SESSION_SECRET` — long, random secret used to sign legacy preview sessions.
-   - `DATABASE_URL` — optional PostgreSQL URL for individual accounts.
-   - `HUB_SIGNUP_CODE` — private invitation code; registration stays disabled unless this is set.
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN` — server-side account storage bridge settings.
+   - `HUB_SIGNUP_CODE` — private invitation code; registration stays disabled unless the bridge and code are configured.
    - `OPENROUTER_API_KEY` — optional provider key for the default OpenRouter model.
    - `AI_PROVIDERS_JSON=[]` — use the simple OpenRouter setup when its key is present.
    - `OPENROUTER_MODEL` — optional model override; defaults to `openai/gpt-4.1-mini`.
@@ -114,7 +121,7 @@ The repository includes a Render Blueprint in `render.yaml`. It describes the ex
 - `HUB_ACCESS_PASSWORD`
 - `HUB_SESSION_SECRET`
 - `OPENROUTER_API_KEY`
-- `DATABASE_URL` (after a persistent PostgreSQL database is provisioned)
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN` (protected account storage bridge)
 - `HUB_SIGNUP_CODE` (private invitation code)
 
 Never commit real credentials, `.env` files, or API keys. The web service uses the root `Dockerfile`; the container starts Uvicorn on Render's `PORT`.
