@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Verify public health and Supabase bridge
+      - name: Verify health, Supabase bridge and model comparison routes
         env:
           BASE_URL: https://ai-hub-w6h6.onrender.com
         run: |
@@ -26,6 +26,7 @@ jobs:
           python - <<'PY'
           import json
           import os
+          import urllib.error
           import time
           import urllib.request
 
@@ -88,8 +89,8 @@ jobs:
               "all_passed": True,
               "health": health,
               "supabase_bridge": "reachable",
-            "model_compare_page": "reachable",
-            "model_compare_api_auth": "protected (401 without session)",
+              "model_compare_page": "reachable",
+              "model_compare_api_auth": "protected (401 without session)",
               "registration_enabled": account["registration_enabled"],
               "data_mutated": False,
               "note": "Read-only production smoke test; no account or chat was created.",
