@@ -13,7 +13,6 @@ AI HUB is a multilingual early-access AI workspace that brings models from multi
 - Configurable per-model input/output pricing and preflight cost estimates for supported multi-model workflows; workflows fail closed when required prices are missing.
 - Invitation-based individual account registration and login, plus a signed HTTP-only session cookie, baseline security headers, and process-local login throttling.
 - Implemented early-release workflows in the current codebase: AI HUB Auto model routing, custom assistants, text-file context, image understanding, browser voice input/read-aloud, Collective Intelligence, Deep Research, and side-by-side comparison of 2–4 text models.
-- Signed HTTP-only session cookie, baseline security headers, and process-local login throttling.
 - GitHub Actions runs unit tests and Python compilation checks.
 
 The live Render service currently runs the web app from the repository's `Dockerfile`. The Telegram bot prototype in `app.py` is separate and is not part of that web deployment.
