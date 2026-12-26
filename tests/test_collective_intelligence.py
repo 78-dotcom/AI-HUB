@@ -137,6 +137,7 @@ class CollectiveIntelligenceTests(unittest.TestCase):
         response=self.client.get("/collective")
         self.assertEqual(response.status_code,200)
         self.assertIn("Collective Intelligence",response.text)
+        self.assertIn("does not independently verify claims against external sources", response.text)
 
     def test_three_model_team_adds_synthesis(self):
         calls=[]
