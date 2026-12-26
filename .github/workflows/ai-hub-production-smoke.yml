@@ -57,10 +57,39 @@ jobs:
           assert account.get("database_configured") is True, account
           assert account.get("registration_enabled") is True, account
 
+          compare_request = urllib.request.Request(base + "/compare", headers={"Accept": "text/html", "Cache-Control": "no-cache"})
+          with urllib.request.urlopen(compare_request, timeout=20) as response:
+              assert response.status == 200, f"/compare: HTTP {response.status}"
+              assert b"Compare AI models" in response.read(), "/compare page content missing"
+
+          def expect_unauthorized(path):
+              payload = json.dumps({
+                  "prompt": "production smoke authentication check",
+                  "model_ids": ["smoke:model-a", "smoke:model-b"],
+                  "budget_cap_usd": 0.25,
+              }).encode()
+              request = urllib.request.Request(
+                  base + path,
+                  data=payload,
+                  headers={"Accept": "application/json", "Content-Type": "application/json"},
+                  method="POST",
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      raise AssertionError(f"{path}: expected HTTP 401, got {response.status}")
+              except urllib.error.HTTPError as exc:
+                  assert exc.code == 401, f"{path}: expected HTTP 401, got {exc.code}"
+
+          # Authentication checks return before model configuration or provider calls.
+          expect_unauthorized("/api/compare/estimate")
+          expect_unauthorized("/api/compare/run")
+
           print(json.dumps({
               "all_passed": True,
               "health": health,
               "supabase_bridge": "reachable",
+            "model_compare_page": "reachable",
+            "model_compare_api_auth": "protected (401 without session)",
               "registration_enabled": account["registration_enabled"],
               "data_mutated": False,
               "note": "Read-only production smoke test; no account or chat was created.",
