@@ -380,6 +380,39 @@ async def models(request: Request) -> dict[str, Any]:
     return {"models": public_models, "default": os.getenv("DEFAULT_MODEL", "") or (public_models[0]["id"] if public_models else "")}
 
 
+@app.get("/api/models/fallbacks")
+async def model_fallbacks(request: Request, model: str) -> dict[str, Any]:
+    """List user-selectable alternatives; never invokes another provider."""
+    require_session(request)
+    configured = load_models()
+    failed = configured.get(model)
+    if not failed:
+        raise HTTPException(status_code=404, detail="The original model is no longer configured.")
+    needs_vision = _supports_vision(failed)
+    alternatives = []
+    for item in configured.values():
+        if item.get("id") == model or item.get("provider") == failed.get("provider"):
+            continue
+        if needs_vision and not _supports_vision(item):
+            continue
+        input_price = item.get("input_cost_per_1m_usd")
+        output_price = item.get("output_cost_per_1m_usd")
+        pricing_configured = all(
+            isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(float(value)) and float(value) >= 0
+            for value in (input_price, output_price)
+        )
+        alternatives.append({
+            "id": item.get("id"),
+            "provider_name": item.get("provider_name", item.get("provider", "")),
+            "display_name": item.get("display_name", item.get("model", "")),
+            "pricing_configured": pricing_configured,
+            "input_cost_per_1m_usd": input_price if pricing_configured else None,
+            "output_cost_per_1m_usd": output_price if pricing_configured else None,
+        })
+    return {"models": alternatives, "automatic_retry": False}
+
+
 @app.post("/api/intelligence/route")
 async def intelligence_route(body: RoutingBody, request: Request) -> dict[str, Any]:
     require_session(request)

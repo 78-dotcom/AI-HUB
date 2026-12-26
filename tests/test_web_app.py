@@ -124,6 +124,28 @@ class WebAppAccessTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     web_app._extract_assistant_text(payload)
 
+    def test_model_fallbacks_require_authentication(self):
+        response = self.client.get("/api/models/fallbacks?model=first:model")
+        self.assertEqual(response.status_code, 401)
+
+    def test_model_fallbacks_exclude_same_provider_and_preserve_vision_compatibility(self):
+        self.login()
+        configured = {
+            "p1:text": {"id":"p1:text","provider":"p1","provider_name":"Provider One","display_name":"Text","model":"text","input_modalities":["text"]},
+            "p1:vision": {"id":"p1:vision","provider":"p1","provider_name":"Provider One","display_name":"Vision","model":"vision","input_modalities":["text","image"]},
+            "p2:text": {"id":"p2:text","provider":"p2","provider_name":"Provider Two","display_name":"Text backup","model":"text-backup","input_modalities":["text"]},
+            "p2:vision": {"id":"p2:vision","provider":"p2","provider_name":"Provider Two","display_name":"Vision backup","model":"vision-backup","input_modalities":["text","image"],"input_cost_per_1m_usd":0.2,"output_cost_per_1m_usd":0.4,"api_key":"never-expose","base_url":"https://private.invalid"},
+        }
+        with patch("web_app.load_models", return_value=configured):
+            response = self.client.get("/api/models/fallbacks?model=p1:vision")
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertFalse(payload["automatic_retry"])
+        self.assertEqual([item["id"] for item in payload["models"]], ["p2:vision"])
+        self.assertTrue(payload["models"][0]["pricing_configured"])
+        self.assertNotIn("api_key", response.text)
+        self.assertNotIn("base_url", response.text)
+
     def test_chat_requires_authentication(self):
         response = self.client.post(
             "/api/chat",
