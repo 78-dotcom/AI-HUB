@@ -40,6 +40,17 @@ class SmartRoutingTests(unittest.TestCase):
         self.assertEqual(decision.model_id,"p:vision")
         self.assertIsNone(select_model(catalogue(),"Describe this picture",requires_vision=True))
 
+    def test_image_output_only_model_is_not_selected_for_vision_input(self):
+        models=catalogue()
+        models["p:image-generator"]={"id":"p:image-generator","display_name":"Image Generator",
+            "category":"creative","capabilities":["image_generation","chat"],
+            "input_modalities":["text"],"output_modalities":["text","image"]}
+        self.assertIsNone(select_model(models,"Describe this picture",requires_vision=True))
+
+    def test_vision_capability_can_declare_input_support_without_modalities(self):
+        models={"p:vision":{"id":"p:vision","capabilities":["vision"],"input_modalities":["text"]}}
+        self.assertEqual(select_model(models,"Describe this picture",requires_vision=True).model_id,"p:vision")
+
     def test_empty_catalogue_is_handled(self):
         self.assertIsNone(select_model({},"hello"))
         self.assertFalse(public_routing_payload(None,{})["available"])
