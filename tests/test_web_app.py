@@ -146,6 +146,10 @@ class WebAppAccessTests(unittest.TestCase):
         self.assertNotIn("api_key", response.text)
         self.assertNotIn("base_url", response.text)
 
+    def test_vision_support_accepts_explicit_image_input_capability(self):
+        self.assertTrue(web_app._supports_vision({"capabilities": ["image_input"]}))
+        self.assertFalse(web_app._supports_vision({"output_modalities": ["image"]}))
+
     def test_chat_requires_authentication(self):
         response = self.client.post(
             "/api/chat",
