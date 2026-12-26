@@ -1,6 +1,6 @@
 # AI HUB
 
-AI HUB is a multilingual workspace for using AI models from multiple providers through one interface. The product is being developed in stages: the current web app is a private early-access MVP, not yet a public multi-user platform.
+AI HUB is a multilingual early-access AI workspace that brings models from multiple providers into one interface. The codebase supports invitation-based individual accounts and shared product workflows; it is not yet a public general-availability launch.
 
 ## Current state
 
@@ -9,25 +9,33 @@ AI HUB is a multilingual workspace for using AI models from multiple providers t
 - OpenAI-compatible provider adapter, with OpenRouter available as the simple default integration.
 - Server-side model list and model selection.
 - Account preferences sync for language and preferred model.
-- Per-account successful request and provider-reported token usage tracking; cost estimates stay disabled until provider pricing is configured.
-- Password-protected single-workspace access.
-- Signed HTTP-only session cookie, baseline security headers, and process-local login throttling.
+- Per-account successful request and provider-reported token usage tracking.
+- Configurable per-model input/output pricing and preflight cost estimates for supported multi-model workflows; workflows fail closed when required prices are missing.
+- Invitation-based individual account registration and login, plus a signed HTTP-only session cookie, baseline security headers, and process-local login throttling.
+- Implemented early-release workflows in the current codebase: AI HUB Auto model routing, custom assistants, text-file context, image understanding, browser voice input/read-aloud, Collective Intelligence, Deep Research, and side-by-side comparison of 2–4 text models.
 - GitHub Actions runs unit tests and Python compilation checks.
 
 The live Render service currently runs the web app from the repository's `Dockerfile`. The Telegram bot prototype in `app.py` is separate and is not part of that web deployment.
 
-## PostgreSQL database foundation
+## Account storage and database bridge
 
-The Render project includes a provisioned PostgreSQL database named `AI-HUB-DB` in the same Oregon region as the web service. Account-owned chat history, messages, preferences, and usage events are wired to PostgreSQL and sync across sessions once the database's **Internal Database URL** is set as `DATABASE_URL` in the Render service environment.
+Individual account authentication and account-owned data use the protected Supabase Edge Function `aihub-db`. The web backend calls this function for account sessions, conversations, messages, preferences, and usage records. The current application deliberately disables the legacy direct SQLAlchemy `DATABASE_URL` fallback; setting a Render PostgreSQL URL alone does not enable account storage.
 
-Follow [the Render PostgreSQL connection checklist](docs/RENDER_POSTGRES.md) to connect the existing database, enable invitation-only registration, and configure an AI provider. The app creates its SQLAlchemy tables on first account-related database access. A portable SQL migration and a Supabase alternative are also included under `supabase/` and [`docs/SUPABASE.md`](docs/SUPABASE.md). The shared-workspace preview still keeps its history in the browser; synced history requires an individual account.
+Configure these server-side Render environment variables:
+
+- `SUPABASE_URL` — Supabase project URL.
+- `SUPABASE_ANON_KEY` — Supabase anon/public API key, used by the backend to call the Edge Function.
+- `AI_HUB_DB_BRIDGE_TOKEN` — private 64-character bridge token shared with the deployed `aihub-db` function.
+- `HUB_SIGNUP_CODE` — private invitation code; registration remains closed without it.
+
+The `/api/auth/status` endpoint checks whether the bridge is reachable and whether invitation-based registration is enabled. Never expose the bridge token, database credentials, or provider API keys to browser code. See [the current Supabase bridge guide](docs/SUPABASE.md). The old Render direct-PostgreSQL instructions are retained as a historical reference only: [legacy Render PostgreSQL guide](docs/RENDER_POSTGRES.md).
 
 ## Known MVP limitations
 
-- Individual account registration and login remain invitation-only and require a PostgreSQL `DATABASE_URL` plus private `HUB_SIGNUP_CODE` in the hosting environment.
+- Individual account registration and login remain invitation-only and require the Supabase `aihub-db` bridge (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN`) plus private `HUB_SIGNUP_CODE` in the hosting environment.
 - Account-owned chat history is stored server-side and syncs when the same individual account signs in on another device. The shared-workspace preview still uses browser-local history.
 - Account signup is invitation-only; email verification, password recovery, distributed abuse protection, and admin account management are not implemented yet.
-- No subscriptions, billing, provider price catalogue, or user-level spending limits yet. Token usage is recorded, but monetary cost is not guessed.
+- No subscription checkout, payment processing, or user wallet/billing portal yet. Model price metadata and preflight estimates exist for supported multi-model workflows, but estimates are not provider-enforced hard spending caps.
 - Only OpenAI-compatible chat-completion providers are supported by the current web backend.
 - No native Android or iOS apps yet.
 
@@ -47,8 +55,8 @@ Do not expose a paid provider key through an unrestricted public deployment. Add
 
    - `HUB_ACCESS_PASSWORD` — password for the private preview.
    - `HUB_SESSION_SECRET` — long, random secret used to sign legacy preview sessions.
-   - `DATABASE_URL` — optional PostgreSQL URL for individual accounts.
-   - `HUB_SIGNUP_CODE` — private invitation code; registration stays disabled unless this is set.
+   - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN` — server-side account storage bridge settings.
+   - `HUB_SIGNUP_CODE` — private invitation code; registration stays disabled unless the bridge and code are configured.
    - `OPENROUTER_API_KEY` — optional provider key for the default OpenRouter model.
    - `AI_PROVIDERS_JSON=[]` — use the simple OpenRouter setup when its key is present.
    - `OPENROUTER_MODEL` — optional model override; defaults to `openai/gpt-4.1-mini`.
@@ -113,7 +121,7 @@ The repository includes a Render Blueprint in `render.yaml`. It describes the ex
 - `HUB_ACCESS_PASSWORD`
 - `HUB_SESSION_SECRET`
 - `OPENROUTER_API_KEY`
-- `DATABASE_URL` (after a persistent PostgreSQL database is provisioned)
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AI_HUB_DB_BRIDGE_TOKEN` (protected account storage bridge)
 - `HUB_SIGNUP_CODE` (private invitation code)
 
 Never commit real credentials, `.env` files, or API keys. The web service uses the root `Dockerfile`; the container starts Uvicorn on Render's `PORT`.
@@ -165,12 +173,11 @@ The /compare workspace sends one prompt to 2–4 selected text models in paralle
 
 ## Product roadmap
 
-1. Stabilize the web foundation, provider configuration, tests, and deployment.
-2. Provision PostgreSQL and enable individual accounts in the deployed environment.
-3. Add usage metering, quotas, email verification, password recovery, and admin controls.
-4. Add more provider adapters and model capabilities with transparent pricing.
-5. Add subscriptions and payment processing.
-6. Expand into image, video, audio, research, coding, and agent workflows.
-7. Deliver Android and iOS clients on the shared backend.
+1. Complete end-to-end stability, security, cost-control, and production smoke testing for the implemented workflows.
+2. Strengthen account lifecycle controls: email verification, password recovery, distributed abuse protection, and administration.
+3. Add more provider-native adapters and capability-aware model routing with tested fallback behavior.
+4. Introduce quotas, subscription plans, and payment processing only after reliable usage and cost accounting is established.
+5. Expand research, coding, media-generation, and agent workflows with clear permissions and cost controls.
+6. Deliver Android and iOS clients on the shared backend.
 
 Crypto-arbitrage is not part of the built-in product scope; users choose their own tools and workflows.

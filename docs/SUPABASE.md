@@ -1,62 +1,40 @@
-# Supabase free PostgreSQL setup
+# Supabase account storage bridge
 
-AI HUB uses ordinary PostgreSQL through SQLAlchemy/psycopg. Supabase is the initial
-managed PostgreSQL host; the application does not depend on Supabase-specific
-database features, so the same schema can be moved to another PostgreSQL host later.
+AI HUB currently stores individual-account data through the Supabase Edge Function `aihub-db`. The FastAPI backend calls the function for account registration/login sessions, conversations, messages, preferences, and usage records.
 
-## Create the free project
+**Important:** the legacy direct SQLAlchemy `DATABASE_URL` fallback is intentionally disabled in `accounts.py`. Do not follow old instructions that say to configure a PostgreSQL connection string in Render to enable account storage. The existing SQLAlchemy models remain useful for tests and migration/reference work, but are not the active deployed storage path.
 
-1. Sign in at https://supabase.com and create a new project on the Free plan.
-2. Choose a region close to the application server (for the current Render deployment,
-   Frankfurt is a sensible first choice if available).
-3. Save the database password in a password manager. Do not put it in GitHub or chat.
-4. In the Supabase dashboard open **SQL Editor**, create a query, paste the contents
-   of `supabase/migrations/20261104140000_initial_schema.sql`, and run it.
-5. In **Project Settings → Database → Connection string**, select the URI format.
-   Prefer the session pooler or direct connection when supported by the hosting network.
-   If using the transaction pooler, use its pooler connection string and test it with
-   the deployed app. Replace the password placeholder locally.
+## Required Render environment variables
 
-## Configure the application
+Set these values in the AI HUB web service environment. Never paste credentials into GitHub, client-side JavaScript, or public documentation.
 
-Set these secrets in the web service's environment settings (never commit them):
+- `SUPABASE_URL`: the Supabase project URL, for example `https://<project-ref>.supabase.co`.
+- `SUPABASE_ANON_KEY`: the project's anon/public API key. The backend sends it as the `apikey` and bearer authorization headers when calling the Edge Function.
+- `AI_HUB_DB_BRIDGE_TOKEN`: a private high-entropy 64-character token. It is sent only in the `x-ai-hub-db-token` header and must match the bridge's configured token.
+- `HUB_SIGNUP_CODE`: a separate private invitation code. Registration stays disabled unless the storage bridge is configured and this code is present.
 
-- `DATABASE_URL`: PostgreSQL connection URI from Supabase. The app accepts
-  `postgresql://` and normalizes it for psycopg 3.
-- `HUB_SIGNUP_CODE`: a long, random invitation code. Keep registration closed
-  until the database is configured and the app is ready for invited testers.
+The Edge Function endpoint called by the backend is `<SUPABASE_URL>/functions/v1/aihub-db`. It must be deployed and reachable. Do not replace the anon key with a service-role key in the browser or expose any database credential to users.
 
-The existing account endpoints become available when both values are present. Account-owned
-chat history is saved to PostgreSQL after each successful model response and loaded
-from the server when the user signs in. Restart/redeploy the web service after adding them.
+## Verify the bridge
 
-## What the initial schema contains
+1. Open `https://ai-hub-w6h6.onrender.com/api/auth/status`.
+2. Confirm `database_configured: true`. This means the backend successfully reached the configured bridge's ping action.
+3. Confirm `registration_enabled: true` only when invitation registration is intentionally enabled.
+4. Sign in with an existing test account and verify that account-owned conversations and preferences load.
+5. If testing registration, use a private invitation code and a test email address. Do not create real user accounts merely to test deployment health.
 
-- `users` and `account_sessions`: the existing invitation-only account system.
-- `conversations` and `messages`: server-side chat history, integrated with the web chat.
-- `user_preferences`: language and selected-model preferences.
-- `usage_events`: per-request provider/model/token/cost records for future quotas
-  and transparent usage accounting.
+The production smoke workflow checks the health endpoint and the account status endpoint without creating accounts, chats, or database records.
 
-The web chat writes conversation and message records for signed-in individual accounts.
-The app also synchronizes language/model preferences and records provider-reported
-input/output token usage. Monetary cost is deliberately reported as unavailable until
-verified provider pricing is configured. Billing/subscriptions are not included until
-product limits and payment rules are defined.
+## Data and security notes
 
-## Free-tier and migration notes
+- The backend, not the browser, calls the Edge Function.
+- Account session tokens are hashed before they are stored by the backend/bridge workflow.
+- Passwords are hashed with Argon2 before account creation.
+- The bridge token is separate from the Supabase anon key and must remain private.
+- Keep Supabase Row Level Security and the Edge Function's own authorization checks enabled. Do not expose service-role credentials or unrestricted table access to the client.
+- Provider API keys are separate from Supabase credentials and must remain in the Render secret environment.
+- Database backups, retention, free-tier quotas, and project pause policies depend on the current Supabase plan. Before public launch, verify backup/restore procedures and recovery objectives.
 
-Free plans have provider-specific quotas, inactivity/pause rules, and backup limits
-that can change. Treat this as development/early-access infrastructure, not the
-only copy of production data. Before public launch, enable a paid plan or move to
-managed PostgreSQL with automated backups and verify a restore.
+## Historical direct PostgreSQL setup
 
-To migrate later, export PostgreSQL with `pg_dump`, restore into the target
-PostgreSQL service, update only `DATABASE_URL`, and verify row counts and login/chat
-flows. Keep application SQL portable and avoid relying on Supabase-only extensions.
-
-## Security
-
-The app connects from its trusted backend using a server-side database credential.
-Never expose the database URI, database password, or provider API keys to browser
-JavaScript or a mobile app. Do not enable unrestricted public database access.
+The previous direct-PostgreSQL setup used SQLAlchemy with `DATABASE_URL`. That path is intentionally disabled for the current application. The SQL schema and model definitions remain in the repository for test fixtures, compatibility, and migration/reference purposes; they do not prove that the deployed app is currently using a direct PostgreSQL connection.
