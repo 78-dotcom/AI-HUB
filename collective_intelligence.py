@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from ai_council import (MAX_COLLECTIVE_BUDGET_USD, MAX_OUTPUT_TOKENS,
                         MAX_SYNTHESIS_TOKENS, actual_cost_usd,
+                        LEAD_SYSTEM_PROMPT, CRITIC_SYSTEM_PROMPT, SYNTHESIS_SYSTEM_PROMPT,
                         critic_prompt, estimate_collective_cost, synthesis_prompt)
 
 router = APIRouter(prefix="/api/collective", tags=["Collective Intelligence"])
@@ -106,7 +107,7 @@ async def lead_stage(body: CollectiveBody, request: Request) -> dict[str, Any]:
     models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd)
     try:
         answer, usage = await _call(models[0],
-            "You are the lead thinker in AI HUB's team. Solve the task carefully. State assumptions and uncertainty. Do not invent facts or sources.",
+            LEAD_SYSTEM_PROMPT,
             body.prompt, MAX_OUTPUT_TOKENS)
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="The lead model could not complete the task.") from exc
@@ -121,7 +122,7 @@ async def challenge_stage(body: ChallengeBody, request: Request) -> dict[str, An
     models, estimate = _prepare(body.prompt, body.model_ids, body.budget_cap_usd, proposal_chars=len(body.proposal))
     try:
         answer, usage = await _call(models[1],
-            "You are the independent challenger. Be rigorous, skeptical and constructive. Do not merely agree.",
+            CRITIC_SYSTEM_PROMPT,
             critic_prompt(body.prompt,body.proposal),MAX_OUTPUT_TOKENS)
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="The independent challenger could not complete the review.") from exc
@@ -136,7 +137,7 @@ async def synthesis_stage(body: SynthesisBody, request: Request) -> dict[str, An
     models, estimate = _prepare(body.prompt,body.model_ids,body.budget_cap_usd,proposal_chars=len(body.proposal),critique_chars=len(body.critique))
     try:
         answer, usage = await _call(models[2],
-            "You are the coordinator. Reconcile two perspectives; do not conceal disagreement or uncertainty.",
+            SYNTHESIS_SYSTEM_PROMPT,
             synthesis_prompt(body.prompt,body.proposal,body.critique),MAX_SYNTHESIS_TOKENS)
     except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="The coordinator could not complete synthesis.") from exc
@@ -153,7 +154,7 @@ async def run_collective(body: CollectiveBody, request: Request) -> dict[str, An
     outputs, usages = [], []
     try:
         proposal, usage = await _call(models[0],
-            "You are the lead thinker in AI HUB's team. Solve the task carefully. State assumptions and uncertainty. Do not invent facts or sources.",
+            LEAD_SYSTEM_PROMPT,
             body.prompt,MAX_OUTPUT_TOKENS)
         outputs.append({"role":"Lead thinker","model":models[0].get("display_name",body.model_ids[0]),"answer":proposal})
         usages.append(usage)
@@ -162,7 +163,7 @@ async def run_collective(body: CollectiveBody, request: Request) -> dict[str, An
     critique=None
     try:
         critique,usage=await _call(models[1],
-            "You are the independent challenger. Be rigorous, skeptical and constructive. Do not merely agree.",
+            CRITIC_SYSTEM_PROMPT,
             critic_prompt(body.prompt,proposal),MAX_OUTPUT_TOKENS)
         outputs.append({"role":"Independent challenger","model":models[1].get("display_name",body.model_ids[1]),"review":critique})
         usages.append(usage)
@@ -174,7 +175,7 @@ async def run_collective(body: CollectiveBody, request: Request) -> dict[str, An
     if len(models)==3 and critique is not None:
         try:
             final_answer,usage=await _call(models[2],
-                "You are the coordinator. Reconcile two perspectives; do not conceal disagreement or uncertainty.",
+                SYNTHESIS_SYSTEM_PROMPT,
                 synthesis_prompt(body.prompt,proposal,critique),MAX_SYNTHESIS_TOKENS)
             outputs.append({"role":"Coordinator","model":models[2].get("display_name",body.model_ids[2]),"answer":final_answer})
             usages.append(usage)
@@ -191,4 +192,4 @@ async def run_collective(body: CollectiveBody, request: Request) -> dict[str, An
             "estimated_max_cost_usd":estimate["estimated_max_cost_usd"],
             "actual_cost_usd":round(actual_total,8) if actual_total is not None else None,
             "budget_cap_usd":body.budget_cap_usd,
-            "note":"Cross-model review is not external fact verification. Verify important claims independently."}
+            "note":"Cross-model review checks reasoning and internal consistency; it is not external source verification. Claims marked unverifiable require independent evidence."}

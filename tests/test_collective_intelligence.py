@@ -137,6 +137,7 @@ class CollectiveIntelligenceTests(unittest.TestCase):
         response=self.client.get("/collective")
         self.assertEqual(response.status_code,200)
         self.assertIn("Collective Intelligence",response.text)
+        self.assertIn("does not independently verify claims against external sources", response.text)
 
     def test_three_model_team_adds_synthesis(self):
         calls=[]
@@ -160,6 +161,31 @@ class CollectiveIntelligenceTests(unittest.TestCase):
         self.assertEqual(calls,["m0","m1","m2"])
         self.assertEqual(response.json()["status"],"complete")
         self.assertIsNotNone(response.json()["final_answer"])
+
+
+class CollectivePromptProtocolTests(unittest.TestCase):
+    def test_lead_requires_claim_ledger_and_uncertainty(self):
+        from ai_council import LEAD_SYSTEM_PROMPT
+        self.assertIn("claim ledger", LEAD_SYSTEM_PROMPT)
+        self.assertIn("confidence", LEAD_SYSTEM_PROMPT)
+        self.assertIn("Do not invent facts", LEAD_SYSTEM_PROMPT)
+
+    def test_challenger_classifies_claims_and_rejects_fake_verification(self):
+        from ai_council import CRITIC_SYSTEM_PROMPT, critic_prompt
+        for label in ("SUPPORTED BY PROVIDED EVIDENCE", "UNSUPPORTED", "CONTRADICTED", "UNVERIFIABLE"):
+            self.assertIn(label, CRITIC_SYSTEM_PROMPT)
+        self.assertIn("not external fact verification", CRITIC_SYSTEM_PROMPT)
+        prompt = critic_prompt("Task", "Proposal")
+        self.assertIn("USER TASK:", prompt)
+        self.assertIn("PROPOSAL:", prompt)
+
+    def test_synthesis_requires_explicit_contradiction_register(self):
+        from ai_council import SYNTHESIS_SYSTEM_PROMPT, synthesis_prompt
+        self.assertIn("contradiction register", SYNTHESIS_SYSTEM_PROMPT)
+        self.assertIn("unresolved", SYNTHESIS_SYSTEM_PROMPT)
+        self.assertIn("confidence (high/medium/low)", SYNTHESIS_SYSTEM_PROMPT)
+        prompt = synthesis_prompt("Task", "Proposal", "Critique")
+        self.assertIn("INDEPENDENT CRITIQUE:", prompt)
 
 if __name__=="__main__":
     unittest.main()
