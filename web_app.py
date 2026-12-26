@@ -427,7 +427,7 @@ def _supports_vision(model: dict[str, Any]) -> bool:
         raw = model.get(key, [])
         if isinstance(raw, (list, tuple, set)):
             values.update(str(item).strip().lower() for item in raw)
-    return bool(values.intersection({"image", "vision"}))
+    return bool(values.intersection({"image", "vision", "image_input"}))
 
 
 def _validate_image_data_url(data_url: str) -> str:
