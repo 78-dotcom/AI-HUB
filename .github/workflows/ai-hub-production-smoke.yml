@@ -95,6 +95,17 @@ jobs:
               "model_ids": ["smoke:model-a", "smoke:model-b"],
               "budget_cap_usd": 0.25,
           }
+          collective_three_payload = {
+              "prompt": "production smoke authentication check",
+              "model_ids": ["smoke:model-a", "smoke:model-b", "smoke:model-c"],
+              "budget_cap_usd": 0.25,
+              "proposal": "smoke proposal",
+              "critique": "smoke critique",
+          }
+          challenge_payload = {
+              **collective_payload,
+              "proposal": "smoke proposal",
+          }
           research_payload = {
               "question": "Production smoke authentication check?",
               "model_id": "smoke:model",
@@ -107,6 +118,8 @@ jobs:
               expect_unauthorized(path, compare_payload)
           for path in ("/api/collective/estimate", "/api/collective/lead"):
               expect_unauthorized(path, collective_payload)
+          expect_unauthorized("/api/collective/challenge", challenge_payload)
+          expect_unauthorized("/api/collective/synthesize", collective_three_payload)
           for path in ("/api/research/estimate", "/api/research/run"):
               expect_unauthorized(path, research_payload)
 
