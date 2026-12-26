@@ -6,6 +6,7 @@ AI HUB Auto is a deterministic, authenticated model recommendation endpoint used
 
 - Classifies a request into coding, research, document, creative, business or general work using transparent English/Russian keyword rules.
 - Compares the task requirements with model capabilities, input/output modalities, declared category and context window.
+- Vision requests require image input support (or an explicit `vision`/`image_input` capability); image generation output alone is not sufficient.
 - Returns the selected model, up to three alternatives and a human-readable reason.
 - Uses stable tie-breaking so the same catalogue and prompt produce the same recommendation.
 - Does not call an AI provider during routing. The selected model is called only after the user presses Send.
