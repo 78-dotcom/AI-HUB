@@ -138,9 +138,10 @@ def build_team_features(events, target_event_id, n=10):
         "event_id": target_event_id, "sport": target["sport"],
         "target_kickoff_utc": kickoff.isoformat(), "lookback": n, "teams": output,
         "leakage_guard": (
-            "Only completed events with start_time_utc < captured_at_utc < target kickoff "
-            "were used; each historical Elo snapshot includes only results captured "
-            "strictly before that historical kickoff."
+            "Only completed events strictly earlier than the target kickoff with "
+            "start_time_utc < captured_at_utc < target kickoff were used; each "
+            "historical Elo snapshot includes only results captured strictly "
+            "before that historical kickoff."
         ),
     }
 
