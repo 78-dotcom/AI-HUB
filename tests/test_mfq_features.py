@@ -7,8 +7,8 @@ features=importlib.util.module_from_spec(SPEC); sys.modules[SPEC.name]=features;
 class FeatureTests(unittest.TestCase):
  def setUp(self):
   self.events=[
-   {"event_id":"old1","sport":"FOOTBALL","start_time_utc":"2026-11-01T12:00:00Z","home_name":"A","away_name":"C","status":"FINISHED","home_score":2,"away_score":0},
-   {"event_id":"old2","sport":"FOOTBALL","start_time_utc":"2026-11-08T12:00:00Z","home_name":"B","away_name":"A","status":"FINISHED","home_score":1,"away_score":1},
+   {"event_id":"old1","sport":"FOOTBALL","start_time_utc":"2026-11-01T12:00:00Z","captured_at_utc":"2026-11-01T14:00:00Z","home_name":"A","away_name":"C","status":"FINISHED","home_score":2,"away_score":0},
+   {"event_id":"old2","sport":"FOOTBALL","start_time_utc":"2026-11-08T12:00:00Z","captured_at_utc":"2026-11-08T14:00:00Z","home_name":"B","away_name":"A","status":"FINISHED","home_score":1,"away_score":1},
    {"event_id":"target","sport":"FOOTBALL","start_time_utc":"2026-11-15T12:00:00Z","home_name":"A","away_name":"B","status":"SCHEDULED","home_score":None,"away_score":None},
    {"event_id":"future","sport":"FOOTBALL","start_time_utc":"2026-11-22T12:00:00Z","home_name":"A","away_name":"B","status":"FINISHED","home_score":0,"away_score":5},
   ]
@@ -16,7 +16,7 @@ class FeatureTests(unittest.TestCase):
   result=features.build_team_features(self.events,"target",10)
   a=result["teams"]["A"]
   self.assertEqual(a["sample_size"],2)
-  self.assertNotIn("future",[g["opponent"] for g in a["last_games"]])
+  self.assertNotIn("future", [g["opponent"] for g in a["last_games"]])
   self.assertIn("strictly earlier",result["leakage_guard"])
  def test_results_and_goal_rates(self):
   result=features.build_team_features(self.events,"target",10)
