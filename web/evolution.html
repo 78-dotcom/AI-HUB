@@ -21,7 +21,8 @@ input,select,textarea{width:100%;background:#10151f;border:1px solid #394355;bor
 <div class="top"><div class="brand">✳ AI HUB / EVOLUTION LAB</div><a href="/">← AI HUB</a></div>
 <h1>Evolution Lab</h1><p class="muted">One bounded experiment. A generated specialist is compared with a direct-answer baseline, then tested on a separate holdout set. No automatic production changes.</p>
 <div class="panel">
-<h2>Experiment setup</h2>\n<p class="stat">Free-only mode: both models are pinned to OpenRouter :free endpoints. Paid fallbacks are not used.</p>
+<h2>Experiment setup</h2>
+<p class="stat">Free-only mode: both models are pinned to OpenRouter :free endpoints. Paid fallbacks are not used.</p>
 <div class="field"><label for="objective">Optimization objective</label><textarea id="objective">Improve factual reliability, evidence discipline, and calibrated uncertainty.</textarea></div>
 <div class="grid">
 <div class="field"><label for="solver">Solver / agent generator</label><select id="solver"></select></div>
@@ -71,7 +72,9 @@ function renderEstimate(){
 }
 function setStatus(msg,kind=""){$("status").textContent=msg;$("status").className="status "+kind}
 async function loadModels(){
- const d=await api("/api/models");models=(d.models||[]).filter(m=>m.pricing_configured&&m.input_modalities?.includes("text"));\n const freeModels=models.filter(m=>m.provider==="openrouter-free"&&String(m.model||"").endsWith(":free"));\n models=freeModels;
+ const d=await api("/api/models");models=(d.models||[]).filter(m=>m.pricing_configured&&m.input_modalities?.includes("text"));
+ const freeModels=models.filter(m=>m.provider==="openrouter-free"&&String(m.model||"").endsWith(":free"));
+ models=freeModels;
  const ordered=[...models].sort((a,b)=>(price(a,"input_cost_per_1m_usd")+price(a,"output_cost_per_1m_usd"))-(price(b,"input_cost_per_1m_usd")+price(b,"output_cost_per_1m_usd")));
  for(const id of ["solver","judge"]){const select=$(id);select.replaceChildren();ordered.forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.provider_name||m.provider)+" · "+(m.display_name||m.model)+" ($"+price(m,"input_cost_per_1m_usd")+"/"+price(m,"output_cost_per_1m_usd")+" per 1M in/out)";select.append(o)})}
  if(ordered.length<2)throw new Error("Free mode requires OPENROUTER_API_KEY and two available OpenRouter :free text models.");
