@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, validator
 
 router = APIRouter(prefix="/api/evolution", tags=["Evolution Lab"])
 MAX_BUDGET_USD = 0.50
@@ -64,11 +64,11 @@ class EvolutionBody(BaseModel):
     budget_cap_usd: float = Field(default=0.15, gt=0, le=MAX_BUDGET_USD)
     minimum_gain: float = Field(default=0.5, ge=0.1, le=2.0)
 
-    @model_validator(mode="after")
-    def distinct_models(self):
-        if len(set(self.model_ids)) != 2:
+    @validator("model_ids")
+    def distinct_models(cls, value):
+        if len(set(value)) != 2:
             raise ValueError("Select two different models: solver and independent judge.")
-        return self
+        return value
 
 
 def _require_session(request: Request) -> None:
@@ -189,7 +189,6 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
         raise HTTPException(status_code=402, detail="Worst-case estimated cost exceeds your budget cap.")
 
     # Rotate through a fixed, auditable candidate set. Baseline is unchanged.
-    from evolution_lab import _next_candidate
     candidate = _next_candidate(body.objective)
     midpoint = len(body.benchmark) // 2
     development = body.benchmark[:midpoint]
