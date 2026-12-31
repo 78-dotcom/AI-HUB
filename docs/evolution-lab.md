@@ -25,9 +25,10 @@ missing or the worst-case estimate exceeds the user's cap.
 - Does not modify model weights or system-level restrictions.
 - Does not auto-deploy candidates.
 - Does not claim model-judge scores are ground truth.
-- Promotion is reported for the current experiment only. Persistent experiment history,
-  scheduled background execution, and automatic strategy rollout are intentionally
-  deferred until durable storage and monitoring are added.
+- Experiment summaries are stored in Supabase through the existing authenticated server-side database bridge.
+- Candidate selection queries prior attempts for the same account and objective, then tests the least-tested strategy.
+- The history endpoint returns only the current account's rows (or the shared-password workspace's null-owner rows).
+- Scheduled background execution and automatic production strategy rollout remain deferred until a separate worker and monitoring are added.
 
 ## Run tests
 `python -m unittest tests.test_evolution_lab`
