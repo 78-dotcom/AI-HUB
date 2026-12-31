@@ -59,15 +59,21 @@ class BenchmarkCase(BaseModel):
 
 class EvolutionBody(BaseModel):
     objective: str = Field(min_length=8, max_length=1200)
-    model_ids: list[str] = Field(min_length=2, max_length=2)
-    benchmark: list[BenchmarkCase] = Field(min_length=MIN_CASES, max_length=MAX_CASES)
+    model_ids: list[str]
+    benchmark: list[BenchmarkCase]
     budget_cap_usd: float = Field(default=0.15, gt=0, le=MAX_BUDGET_USD)
     minimum_gain: float = Field(default=0.5, ge=0.1, le=2.0)
 
     @validator("model_ids")
     def distinct_models(cls, value):
-        if len(set(value)) != 2:
-            raise ValueError("Select two different models: solver and independent judge.")
+        if len(value) != 2 or len(set(value)) != 2:
+            raise ValueError("Select exactly two different models: solver and independent judge.")
+        return value
+
+    @validator("benchmark")
+    def valid_benchmark_size(cls, value):
+        if not MIN_CASES <= len(value) <= MAX_CASES:
+            raise ValueError(f"Provide between {MIN_CASES} and {MAX_CASES} benchmark cases.")
         return value
 
 
@@ -135,11 +141,11 @@ async def _call(model: dict[str, Any], system: str, prompt: str, max_tokens: int
     return _extract_text(data), data.get("usage")
 
 
-async def _score_case(solver, judge, case: BenchmarkCase, strategy: dict[str, str]):
+async def _score_case(solver, judge, case: BenchmarkCase, strategy: dict[str, str], objective: str):
     answer, solve_usage = await _call(
         solver,
         "You are an AI HUB task solver. " + strategy["system"],
-        "OBJECTIVE: " + strategy["label"] + "\\nTASK:\\n" + case.task,
+        "OPTIMIZATION GOAL: " + objective + "\nWORKFLOW: " + strategy["label"] + "\nTASK:\n" + case.task,
         SOLVER_OUTPUT_TOKENS,
     )
     verdict_text, judge_usage = await _call(
@@ -199,10 +205,10 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
             await _score_case(solver, judge, case, {
                 "id": "baseline", "label": "Direct solve",
                 "system": "Answer directly and carefully. Distinguish facts from assumptions.",
-            }) for case in development
+            }, body.objective) for case in development
         ]
         candidate_dev = [
-            await _score_case(solver, judge, case, candidate)
+            await _score_case(solver, judge, case, candidate, body.objective)
             for case in development
         ]
         dev_gain = _mean(candidate_dev) - _mean(baseline_dev)
@@ -213,10 +219,10 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
                 await _score_case(solver, judge, case, {
                     "id": "baseline", "label": "Direct solve",
                     "system": "Answer directly and carefully. Distinguish facts from assumptions.",
-                }) for case in holdout
+                }, body.objective) for case in holdout
             ]
             candidate_holdout = [
-                await _score_case(solver, judge, case, candidate)
+                await _score_case(solver, judge, case, candidate, body.objective)
                 for case in holdout
             ]
             holdout_gain = _mean(candidate_holdout) - _mean(baseline_holdout)
