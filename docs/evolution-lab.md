@@ -43,3 +43,7 @@ missing or the worst-case estimate exceeds the user's cap.
 - Optional `EVOLUTION_BUDGET_CAP_USD` (default $0.15; maximum $0.50)
 
 The runner authenticates to AI HUB, reads its sanitized model catalogue (no provider keys are copied to the cron service), prefers solver and judge models from different providers, chooses the lowest estimated-cost eligible pair, and exits after one experiment. A Render Cron Job can invoke `python evolution_worker.py` daily (UTC). Cron compute is billable, so no Render service or recurring schedule is created by this PR; enable it only after approving the current Render plan cost. The runner also requires the Evolution Lab API to be deployed before scheduling.
+
+## Zero-cost provider mode
+
+The Evolution Lab UI can run with `free_only: true` using two explicitly pinned OpenRouter free chat models. The backend rejects any model that is not configured under the `openrouter-free` provider with a model ID ending in `:free`. This prevents a paid-model fallback. Add `OPENROUTER_API_KEY` to the AI HUB Render service as a secret to expose the free models; do not add credits or enable paid fallback. OpenRouter free endpoints remain subject to provider availability and rate limits. Two model families from one gateway are not fully independent evidence sources, so treat judge scores as a screening signal, not ground truth.

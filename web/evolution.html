@@ -22,6 +22,7 @@ input,select,textarea{width:100%;background:#10151f;border:1px solid #394355;bor
 <h1>Evolution Lab</h1><p class="muted">One bounded experiment. A generated specialist is compared with a direct-answer baseline, then tested on a separate holdout set. No automatic production changes.</p>
 <div class="panel">
 <h2>Experiment setup</h2>
+<p class="stat">Free-only mode: both models are pinned to OpenRouter :free endpoints. Paid fallbacks are not used.</p>
 <div class="field"><label for="objective">Optimization objective</label><textarea id="objective">Improve factual reliability, evidence discipline, and calibrated uncertainty.</textarea></div>
 <div class="grid">
 <div class="field"><label for="solver">Solver / agent generator</label><select id="solver"></select></div>
@@ -72,9 +73,11 @@ function renderEstimate(){
 function setStatus(msg,kind=""){$("status").textContent=msg;$("status").className="status "+kind}
 async function loadModels(){
  const d=await api("/api/models");models=(d.models||[]).filter(m=>m.pricing_configured&&m.input_modalities?.includes("text"));
+ const freeModels=models.filter(m=>m.provider==="openrouter-free"&&String(m.model||"").endsWith(":free"));
+ models=freeModels;
  const ordered=[...models].sort((a,b)=>(price(a,"input_cost_per_1m_usd")+price(a,"output_cost_per_1m_usd"))-(price(b,"input_cost_per_1m_usd")+price(b,"output_cost_per_1m_usd")));
  for(const id of ["solver","judge"]){const select=$(id);select.replaceChildren();ordered.forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.provider_name||m.provider)+" · "+(m.display_name||m.model)+" ($"+price(m,"input_cost_per_1m_usd")+"/"+price(m,"output_cost_per_1m_usd")+" per 1M in/out)";select.append(o)})}
- if(ordered.length<2)throw new Error("At least two differently selectable priced text models are required. Configure model pricing in AI HUB.");
+ if(ordered.length<2)throw new Error("Free mode requires OPENROUTER_API_KEY and two available OpenRouter :free text models.");
  const pair=[];for(const s of ordered)for(const j of ordered)if(s.id!==j.id)pair.push({s,j,different:s.provider!==j.provider,cost:estimate(s,j)});
  pair.sort((a,b)=>(b.different-a.different)||(a.cost-b.cost));
  $("solver").value=pair[0].s.id;$("judge").value=pair[0].j.id;
@@ -103,7 +106,7 @@ $("run").onclick=async()=>{
  if(!confirm("Start one experiment? Estimated maximum model cost: $"+cost.toFixed(5)+". No production prompts or model weights will change."))return;
  $("run").disabled=true;setStatus("Running experiment. This can take several minutes…");
  try{
- const d=await api("/api/evolution/run",{method:"POST",body:JSON.stringify({objective:$("objective").value,model_ids:[s.id,j.id],benchmark,budget_cap_usd:cap,minimum_gain:Number($("gain").value)})});
+ const d=await api("/api/evolution/run",{method:"POST",body:JSON.stringify({objective:$("objective").value,model_ids:[s.id,j.id],benchmark,budget_cap_usd:cap,minimum_gain:Number($("gain").value),free_only:true})});
  showResult(d);setStatus("Experiment completed and saved to history.","ok");await loadHistory();
  }catch(e){setStatus(e.message,"error")}
  finally{$("run").disabled=false}

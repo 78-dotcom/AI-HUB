@@ -198,6 +198,28 @@ def load_models() -> dict[str, dict[str, Any]]:
                 "output_cost_per_1m_usd": metadata.get("output_cost_per_1m_usd"),
                 "base_url": base, "api_key": key,
             }
+    # Explicit zero-cost Evolution Lab catalogue. The :free suffix pins requests
+    # to free endpoints; no paid fallback model is configured for these entries.
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    if openrouter_key:
+        free_models = (
+            ("nvidia/nemotron-3.5-super-vl:free", "NVIDIA Nemotron 3.5 Super VL (free)"),
+            ("z-ai/glm-5.3:free", "Z.ai GLM 5.3 (free)"),
+        )
+        for model_id, display_name in free_models:
+            model_key = f"openrouter-free:{model_id}"
+            models[model_key] = {
+                "id": model_key, "provider": "openrouter-free",
+                "provider_name": "OpenRouter Free", "model": model_id,
+                "display_name": display_name,
+                "description": "Pinned OpenRouter :free endpoint; no paid fallback.",
+                "category": "reasoning", "capabilities": [],
+                "input_modalities": ["text"], "output_modalities": ["text"],
+                "context_window": None,
+                "input_cost_per_1m_usd": 0.0, "output_cost_per_1m_usd": 0.0,
+                "base_url": os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/"),
+                "api_key": openrouter_key,
+            }
     return models
 
 

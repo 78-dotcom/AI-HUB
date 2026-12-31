@@ -103,6 +103,21 @@ class EvolutionRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
 
+    def test_free_only_rejects_non_free_models_before_provider_calls(self):
+        models = {
+            "p:solver": {**model("solver"), "provider": "paid", "model": "paid/model"},
+            "p:judge": {**model("judge"), "provider": "paid", "model": "paid/judge"},
+        }
+        with patch("evolution_lab._models", return_value=models):
+            with patch("evolution_lab._generate_candidate", new=AsyncMock()) as generate_candidate:
+                response = self.client.post(
+                    "/api/evolution/run",
+                    json={**self.payload(), "free_only": True},
+                )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Free-only", response.json()["detail"])
+        generate_candidate.assert_not_awaited()
+
     def test_candidate_requires_holdout_improvement_before_promotion(self):
         models = {"p:solver": model("solver"), "p:judge": model("judge")}
         sequence = [
