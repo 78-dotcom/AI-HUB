@@ -39,7 +39,7 @@ missing or the worst-case estimate exceeds the user's cap.
 - `EVOLUTION_WORKER_ENABLED=1`
 - `AI_HUB_BASE_URL`
 - `HUB_SESSION_SECRET`
-- Existing provider configuration with two distinct priced text models
+- The deployed AI HUB model catalogue must expose two distinct priced text models
 - Optional `EVOLUTION_BUDGET_CAP_USD` (default $0.15; maximum $0.50)
 
-The runner prefers solver and judge models from different providers, chooses the lowest estimated-cost eligible pair, and exits after one experiment. A Render Cron Job can invoke `python evolution_worker.py` daily (UTC). Cron compute is billable, so no Render service or recurring schedule is created by this PR; enable it only after approving the current Render plan cost. The runner also requires the Evolution Lab API to be deployed before scheduling.
+The runner authenticates to AI HUB, reads its sanitized model catalogue (no provider keys are copied to the cron service), prefers solver and judge models from different providers, chooses the lowest estimated-cost eligible pair, and exits after one experiment. A Render Cron Job can invoke `python evolution_worker.py` daily (UTC). Cron compute is billable, so no Render service or recurring schedule is created by this PR; enable it only after approving the current Render plan cost. The runner also requires the Evolution Lab API to be deployed before scheduling.
