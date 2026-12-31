@@ -32,3 +32,14 @@ missing or the worst-case estimate exceeds the user's cap.
 
 ## Run tests
 `python -m unittest tests.test_evolution_lab`
+
+
+## Scheduled runner (opt-in; not deployed)
+`evolution_worker.py` runs one bounded experiment against the deployed API. It is disabled by default and requires:
+- `EVOLUTION_WORKER_ENABLED=1`
+- `AI_HUB_BASE_URL`
+- `HUB_SESSION_SECRET`
+- Existing provider configuration with two distinct priced text models
+- Optional `EVOLUTION_BUDGET_CAP_USD` (default $0.15; maximum $0.50)
+
+The runner prefers solver and judge models from different providers, chooses the lowest estimated-cost eligible pair, and exits after one experiment. A Render Cron Job can invoke `python evolution_worker.py` daily (UTC). Cron compute is billable, so no Render service or recurring schedule is created by this PR; enable it only after approving the current Render plan cost. The runner also requires the Evolution Lab API to be deployed before scheduling.
