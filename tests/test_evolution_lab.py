@@ -26,9 +26,13 @@ class EvolutionSchemaTests(unittest.TestCase):
             EvolutionBody(objective="Improve reliability", model_ids=["x", "y"],
                           benchmark=[case] * 3)
 
-    def test_candidate_selector_cycles_through_distinct_strategies(self):
-        selected = {_next_candidate("research")["id"] for _ in range(3)}
-        self.assertEqual(len(selected), 3)
+    def test_candidate_selector_prefers_least_tested_strategy(self):
+        with patch("evolution_lab._bridge_call", return_value={
+            "candidates": [{"candidate_id": "structured_plan", "attempts": 2, "promotions": 0},
+                           {"candidate_id": "counterexample_first", "attempts": 1, "promotions": 0}]
+        }):
+            selected = _next_candidate("research", None)
+        self.assertEqual(selected["id"], "evidence_ledger")
 
     def test_cost_estimate_increases_with_case_count(self):
         a, b = model("a"), model("b")
@@ -40,17 +44,32 @@ class EvolutionSchemaTests(unittest.TestCase):
 
 
 class EvolutionRouteTests(unittest.TestCase):
+    def fake_bridge(self, action, **payload):
+        if action == "get_evolution_candidate_counts":
+            return {"candidates": []}
+        if action == "persist_evolution_experiment":
+            return {"experiment": {"id": "test-experiment", "created_at": "2026-12-31T00:00:00Z"}}
+        if action == "list_evolution_experiments":
+            return {"experiments": []}
+        raise AssertionError("Unexpected bridge action: " + action)
+
     def setUp(self):
         self.env = patch.dict(os.environ, {
             "HUB_ACCESS_PASSWORD": "test-password",
             "HUB_SESSION_SECRET": "test-secret",
         }, clear=False)
         self.env.start()
+        self.bridge_config = patch("evolution_lab._bridge_configured", return_value=True)
+        self.bridge_config.start()
+        self.bridge = patch("evolution_lab._bridge_call", side_effect=self.fake_bridge)
+        self.bridge.start()
         self.client = TestClient(web_app.app)
         self.client.post("/api/login", json={"password": "test-password"})
 
     def tearDown(self):
         self.client.close()
+        self.bridge.stop()
+        self.bridge_config.stop()
         self.env.stop()
 
     def payload(self):
@@ -91,6 +110,7 @@ class EvolutionRouteTests(unittest.TestCase):
         self.assertFalse(response.json()["promoted"])
         self.assertEqual(response.json()["status"], "candidate_rejected")
         self.assertIsNotNone(response.json()["holdout"])
+        self.assertEqual(response.json()["experiment"]["id"], "test-experiment")
 
     def test_promotes_only_when_development_and_holdout_both_improve(self):
         models = {"p:solver": model("solver"), "p:judge": model("judge")}
@@ -112,6 +132,12 @@ class EvolutionRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["promoted"])
         self.assertEqual(response.json()["status"], "candidate_promoted")
+        self.assertEqual(response.json()["experiment"]["id"], "test-experiment")
+
+    def test_history_endpoint_is_authenticated_and_returns_saved_rows(self):
+        response = self.client.get("/api/evolution/history")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["experiments"], [])
 
     def test_rejects_over_budget_before_provider_calls(self):
         models = {"p:solver": model("solver"), "p:judge": model("judge")}
