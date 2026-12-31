@@ -66,6 +66,7 @@ class EvolutionBody(BaseModel):
     benchmark: list[BenchmarkCase]
     budget_cap_usd: float = Field(default=0.15, gt=0, le=MAX_BUDGET_USD)
     minimum_gain: float = Field(default=0.5, ge=0.1, le=2.0)
+    free_only: bool = False
 
     @validator("model_ids")
     def distinct_models(cls, value):
@@ -198,6 +199,12 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
     solver, judge = [configured.get(model_id) for model_id in body.model_ids]
     if solver is None or judge is None:
         raise HTTPException(status_code=400, detail="One or more selected models are unavailable.")
+    if body.free_only and any(
+        model.get("provider") != "openrouter-free"
+        or not str(model.get("model", "")).endswith(":free")
+        for model in (solver, judge)
+    ):
+        raise HTTPException(status_code=400, detail="Free-only experiments require two pinned OpenRouter :free models.")
     for model in (solver, judge):
         if "text" not in model.get("input_modalities", ["text"]):
             raise HTTPException(status_code=400, detail="Evolution Lab currently supports text models.")
