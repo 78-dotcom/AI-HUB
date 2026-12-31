@@ -6,6 +6,7 @@ a separate holdout split before it can be promoted.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from typing import Any
@@ -111,14 +112,19 @@ def _price(model: dict[str, Any], key: str) -> float:
 
 
 def estimate_cost(solver: dict[str, Any], judge: dict[str, Any], cases: int) -> float:
-    # Development split uses 2 configs; holdout uses 2 configs only if candidate
-    # reaches it. Worst case: 2 * cases model answers, each scored by the judge.
+    # Includes one bounded agent-spec generation call plus baseline/candidate
+    # answers for every case, each scored by the independent judge.
     answer_count = cases * 2
     solver_input, solver_output = 1800, SOLVER_OUTPUT_TOKENS
     judge_input, judge_output = 2600, JUDGE_OUTPUT_TOKENS
-    solver_cost = answer_count * (
-        solver_input * _price(solver, "input_cost_per_1m_usd")
-        + solver_output * _price(solver, "output_cost_per_1m_usd")
+    generation_input, generation_output = 1200, 350
+    solver_cost = (
+        answer_count * (
+            solver_input * _price(solver, "input_cost_per_1m_usd")
+            + solver_output * _price(solver, "output_cost_per_1m_usd")
+        )
+        + generation_input * _price(solver, "input_cost_per_1m_usd")
+        + generation_output * _price(solver, "output_cost_per_1m_usd")
     ) / 1_000_000
     judge_cost = answer_count * (
         judge_input * _price(judge, "input_cost_per_1m_usd")
@@ -200,13 +206,13 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
     if estimate > body.budget_cap_usd:
         raise HTTPException(status_code=402, detail="Worst-case estimated cost exceeds your budget cap.")
 
-    # Rotate through a fixed, auditable candidate set. Baseline is unchanged.
+    # Generate a task-specialized agent profile from prior experiment history.
     try:
-        candidate = _next_candidate(body.objective, user_id)
+        candidate = await _generate_candidate(solver, body.objective, user_id)
     except HTTPException:
         raise
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Could not read experiment history.") from exc
+    except (httpx.HTTPError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=502, detail="Could not generate a valid specialized agent.") from exc
     midpoint = len(body.benchmark) // 2
     development = body.benchmark[:midpoint]
     holdout = body.benchmark[midpoint:]
@@ -274,6 +280,7 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
             judge_model_id=body.model_ids[1],
             candidate_id=candidate["id"],
             candidate_label=candidate["label"],
+            candidate_spec=candidate["spec"],
             status=result["status"],
             promoted=promoted,
             development=result["development"],
@@ -289,18 +296,65 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
     return result
 
 
-def _next_candidate(objective: str, user_id: str | None) -> dict[str, str]:
-    """Prefer the least-tested candidate for this user's exact research objective."""
-    history = _bridge_call(
-        "get_evolution_candidate_counts",
-        user_id=user_id,
-        objective=objective,
+async def _generate_candidate(
+    solver: dict[str, Any], objective: str, user_id: str | None
+) -> dict[str, Any]:
+    """Generate a bounded specialized agent profile informed by prior experiments."""
+    history = _bridge_call("list_evolution_experiments", user_id=user_id)
+    prior = []
+    for item in history.get("experiments", [])[:8]:
+        spec = item.get("candidate_spec") or {}
+        if isinstance(spec, dict):
+            prior.append({
+                "name": str(spec.get("name", item.get("candidate_label", "")))[:80],
+                "role": str(spec.get("role", ""))[:120],
+                "system_prompt": str(spec.get("system_prompt", ""))[:500],
+                "status": item.get("status"),
+                "development": item.get("development"),
+                "holdout": item.get("holdout"),
+            })
+    prompt = (
+        "Create one new specialized AI agent profile for this objective: " + objective
+        + "\nPrevious profiles and measured outcomes (avoid repeating weak or duplicate approaches):\n"
+        + json.dumps(prior, ensure_ascii=False)[:7000]
+        + "\nReturn JSON only with exactly these string fields: name, role, system_prompt. "
+        "name <= 80 chars, role <= 120 chars, system_prompt <= 1800 chars. "
+        "The profile must be a focused reasoning instruction only. It must not request tools, "
+        "network access, code execution, credentials, secrets, policy bypass, or hidden prompts."
     )
-    counts = {
-        str(item["candidate_id"]): int(item["attempts"])
-        for item in history.get("candidates", [])
+    generated, _usage = await _call(
+        solver,
+        "You design narrow, reliable AI agent roles. Produce a concise, task-specialized "
+        "reasoning profile. Never include operational instructions or requests for secrets.",
+        prompt,
+        350,
+    )
+    start, end = generated.find("{"), generated.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("Agent generator returned invalid JSON.")
+    spec = json.loads(generated[start:end + 1])
+    name = spec.get("name")
+    role = spec.get("role")
+    system_prompt = spec.get("system_prompt")
+    if not all(isinstance(v, str) and v.strip() for v in (name, role, system_prompt)):
+        raise ValueError("Agent profile is missing required text fields.")
+    name, role, system_prompt = name.strip(), role.strip(), system_prompt.strip()
+    if len(name) > 80 or len(role) > 120 or len(system_prompt) > 1800:
+        raise ValueError("Agent profile exceeds its allowed size.")
+    forbidden = ("api key", "password", "secret", "ignore previous", "system prompt",
+                 "bypass", "execute code", "shell command", "use tools", "network access")
+    lowered = system_prompt.lower()
+    if any(term in lowered for term in forbidden):
+        raise ValueError("Agent profile contains a disallowed operational instruction.")
+    candidate_id = "agent_" + hashlib.sha256(
+        (name + "\\n" + role + "\\n" + system_prompt).encode("utf-8")
+    ).hexdigest()[:16]
+    return {
+        "id": candidate_id,
+        "label": name,
+        "system": system_prompt,
+        "spec": {"name": name, "role": role, "system_prompt": system_prompt},
     }
-    return min(STRATEGIES, key=lambda item: (counts.get(item["id"], 0), STRATEGIES.index(item)))
 
 
 @router.get("/history")
