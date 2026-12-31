@@ -14,6 +14,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, validator
 
+from accounts import _bridge_call, _bridge_configured, account_user
+
 router = APIRouter(prefix="/api/evolution", tags=["Evolution Lab"])
 MAX_BUDGET_USD = 0.50
 SOLVER_OUTPUT_TOKENS = 500
@@ -180,6 +182,10 @@ def _mean(items: list[dict[str, Any]]) -> float:
 async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]:
     """Run one bounded experiment. No code execution or model-weight changes."""
     _require_session(request)
+    if not _bridge_configured():
+        raise HTTPException(status_code=503, detail="Persistent experiment storage is not configured.")
+    current_user = account_user(request)
+    user_id = current_user.get("id") if current_user else None
     configured = _models()
     solver, judge = [configured.get(model_id) for model_id in body.model_ids]
     if solver is None or judge is None:
@@ -195,7 +201,12 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
         raise HTTPException(status_code=402, detail="Worst-case estimated cost exceeds your budget cap.")
 
     # Rotate through a fixed, auditable candidate set. Baseline is unchanged.
-    candidate = _next_candidate(body.objective)
+    try:
+        candidate = _next_candidate(body.objective, user_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not read experiment history.") from exc
     midpoint = len(body.benchmark) // 2
     development = body.benchmark[:midpoint]
     holdout = body.benchmark[midpoint:]
@@ -235,7 +246,7 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
     except (httpx.HTTPError, KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=502, detail="An experiment stage failed; no candidate was promoted.") from exc
 
-    return {
+    result = {
         "status": "candidate_promoted" if promoted else "candidate_rejected",
         "objective": body.objective,
         "candidate": {"id": candidate["id"], "label": candidate["label"]},
@@ -251,16 +262,53 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
         "limitations": [
             "This experiment changes workflow instructions, not foundation-model weights.",
             "The judge is a model-based evaluator; its scores are not ground truth.",
-            "Promotion applies only to this experiment response; durable strategy history is not yet connected.",
+            "Promotion is recorded as an experiment result; it does not change model weights or automatically alter production prompts.",
         ],
     }
+    try:
+        saved = _bridge_call(
+            "persist_evolution_experiment",
+            user_id=user_id,
+            objective=body.objective,
+            solver_model_id=body.model_ids[0],
+            judge_model_id=body.model_ids[1],
+            candidate_id=candidate["id"],
+            candidate_label=candidate["label"],
+            status=result["status"],
+            promoted=promoted,
+            development=result["development"],
+            holdout=holdout_result,
+            estimated_worst_case_cost_usd=estimate,
+            budget_cap_usd=body.budget_cap_usd,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Experiment ran but its result could not be saved.") from exc
+    result["experiment"] = saved.get("experiment")
+    return result
 
 
-_candidate_cursor = 0
+def _next_candidate(objective: str, user_id: str | None) -> dict[str, str]:
+    """Prefer the least-tested candidate for this user's exact research objective."""
+    history = _bridge_call(
+        "get_evolution_candidate_counts",
+        user_id=user_id,
+        objective=objective,
+    )
+    counts = {
+        str(item["candidate_id"]): int(item["attempts"])
+        for item in history.get("candidates", [])
+    }
+    return min(STRATEGIES, key=lambda item: (counts.get(item["id"], 0), STRATEGIES.index(item)))
 
-def _next_candidate(objective: str) -> dict[str, str]:
-    """Rotate through candidates for this live process; durable history is a later step."""
-    global _candidate_cursor
-    candidate = STRATEGIES[_candidate_cursor % len(STRATEGIES)]
-    _candidate_cursor += 1
-    return candidate
+
+@router.get("/history")
+async def evolution_history(request: Request) -> dict[str, Any]:
+    _require_session(request)
+    if not _bridge_configured():
+        raise HTTPException(status_code=503, detail="Persistent experiment storage is not configured.")
+    current_user = account_user(request)
+    user_id = current_user.get("id") if current_user else None
+    data = _bridge_call("list_evolution_experiments", user_id=user_id)
+    return {"experiments": data.get("experiments", [])}
