@@ -109,13 +109,14 @@ class EvolutionRouteTests(unittest.TestCase):
             "p:judge": {**model("judge"), "provider": "paid", "model": "paid/judge"},
         }
         with patch("evolution_lab._models", return_value=models):
-            response = self.client.post(
-                "/api/evolution/run",
-                json={**self.payload(), "free_only": True},
-            )
+            with patch("evolution_lab._generate_candidate", new=AsyncMock()) as generate_candidate:
+                response = self.client.post(
+                    "/api/evolution/run",
+                    json={**self.payload(), "free_only": True},
+                )
         self.assertEqual(response.status_code, 400)
         self.assertIn("Free-only", response.json()["detail"])
-        self.agent.assert_not_awaited()
+        generate_candidate.assert_not_awaited()
 
     def test_candidate_requires_holdout_improvement_before_promotion(self):
         models = {"p:solver": model("solver"), "p:judge": model("judge")}
