@@ -1,6 +1,6 @@
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 from fastapi.testclient import TestClient
 
 import web_app
@@ -67,6 +67,50 @@ class EvolutionRouteTests(unittest.TestCase):
         response = client.post("/api/evolution/run", json=self.payload())
         client.close()
         self.assertEqual(response.status_code, 401)
+
+
+    def test_candidate_requires_holdout_improvement_before_promotion(self):
+        models = {"p:solver": model("solver"), "p:judge": model("judge")}
+        sequence = [
+            {"score": 6.0, "reason": "baseline"},
+            {"score": 6.0, "reason": "baseline"},
+            {"score": 8.0, "reason": "candidate"},
+            {"score": 8.0, "reason": "candidate"},
+            {"score": 6.0, "reason": "holdout baseline"},
+            {"score": 6.0, "reason": "holdout baseline"},
+            {"score": 6.2, "reason": "holdout candidate"},
+            {"score": 6.2, "reason": "holdout candidate"},
+        ]
+        async def fake_score(*args, **kwargs):
+            return sequence.pop(0)
+        with patch("evolution_lab._models", return_value=models):
+            with patch("evolution_lab._score_case", new=AsyncMock(side_effect=fake_score)):
+                response = self.client.post("/api/evolution/run", json=self.payload())
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["promoted"])
+        self.assertEqual(response.json()["status"], "candidate_rejected")
+        self.assertIsNotNone(response.json()["holdout"])
+
+    def test_promotes_only_when_development_and_holdout_both_improve(self):
+        models = {"p:solver": model("solver"), "p:judge": model("judge")}
+        sequence = [
+            {"score": 6.0, "reason": "baseline"},
+            {"score": 6.0, "reason": "baseline"},
+            {"score": 8.0, "reason": "candidate"},
+            {"score": 8.0, "reason": "candidate"},
+            {"score": 6.0, "reason": "holdout baseline"},
+            {"score": 6.0, "reason": "holdout baseline"},
+            {"score": 8.0, "reason": "holdout candidate"},
+            {"score": 8.0, "reason": "holdout candidate"},
+        ]
+        async def fake_score(*args, **kwargs):
+            return sequence.pop(0)
+        with patch("evolution_lab._models", return_value=models):
+            with patch("evolution_lab._score_case", new=AsyncMock(side_effect=fake_score)):
+                response = self.client.post("/api/evolution/run", json=self.payload())
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["promoted"])
+        self.assertEqual(response.json()["status"], "candidate_promoted")
 
     def test_rejects_over_budget_before_provider_calls(self):
         models = {"p:solver": model("solver"), "p:judge": model("judge")}
