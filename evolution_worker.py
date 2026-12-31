@@ -68,7 +68,7 @@ def choose_model_pair(models: dict[str, dict[str, Any]], budget: float) -> tuple
             except ValueError:
                 continue
             if cost <= budget:
-                pairs.append((solver["provider"] == judge["provider"], cost, solver_id, judge_id))
+                pairs.append((solver["provider"] != judge["provider"], cost, solver_id, judge_id))
     if not pairs:
         raise RuntimeError("No two distinct priced text models fit the configured experiment budget.")
     # Prefer different providers; among those, choose the lowest estimated cost.
