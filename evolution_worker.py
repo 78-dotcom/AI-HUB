@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 
 from evolution_lab import estimate_cost
-from web_app import _make_session, load_models
+from web_app import _make_session
 
 logger = logging.getLogger("aihub.evolution_worker")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -91,9 +91,18 @@ async def run_once() -> dict[str, Any]:
     if not math.isfinite(budget) or not 0 < budget <= 0.50:
         raise RuntimeError("EVOLUTION_BUDGET_CAP_USD must be between 0 and 0.50 USD.")
 
-    models = load_models()
-    solver_id, judge_id = choose_model_pair(models, budget)
     cookie = _make_session()
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=15.0)) as client:
+        catalog_response = await client.get(
+            base_url + "/api/models", cookies={"aihub_session": cookie}
+        )
+        catalog_response.raise_for_status()
+        catalog = catalog_response.json()
+    models = {
+        item["id"]: item for item in catalog.get("models", [])
+        if item.get("pricing_configured") and isinstance(item.get("id"), str)
+    }
+    solver_id, judge_id = choose_model_pair(models, budget)
     payload = {
         "objective": OBJECTIVE,
         "model_ids": [solver_id, judge_id],
