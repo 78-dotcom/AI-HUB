@@ -26,8 +26,9 @@ class EvolutionSchemaTests(unittest.TestCase):
             EvolutionBody(objective="Improve reliability", model_ids=["x", "y"],
                           benchmark=[case] * 3)
 
-    def test_candidate_rotation_is_deterministic(self):
-        self.assertEqual(_next_candidate("research"), _next_candidate("research"))
+    def test_candidate_selector_cycles_through_distinct_strategies(self):
+        selected = {_next_candidate("research")["id"] for _ in range(3)}
+        self.assertEqual(len(selected), 3)
 
     def test_cost_estimate_increases_with_case_count(self):
         a, b = model("a"), model("b")
