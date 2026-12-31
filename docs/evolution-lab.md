@@ -25,8 +25,8 @@ missing or the worst-case estimate exceeds the user's cap.
 - Does not modify model weights or system-level restrictions.
 - Does not auto-deploy candidates.
 - Does not claim model-judge scores are ground truth.
-- Experiment summaries are stored in Supabase through the existing authenticated server-side database bridge.
-- Candidate selection queries prior attempts for the same account and objective, then tests the least-tested strategy.
+- Experiment summaries and generated agent specifications are stored in Supabase through the existing authenticated server-side database bridge.
+- The generator receives recent profiles and their measured outcomes for the same account, helping it avoid repeating weak or duplicate approaches.
 - The history endpoint returns only the current account's rows (or the shared-password workspace's null-owner rows).
 - Scheduled background execution and automatic production strategy rollout remain deferred until a separate worker and monitoring are added.
 
