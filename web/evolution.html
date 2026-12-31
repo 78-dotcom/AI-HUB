@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10131b"><title>AI HUB — Evolution Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#171c27;--line:#2a3342;--text:#f2f5fa;--muted:#929daf;--accent:#8b7cff;--ok:#5fcbba;--danger:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:min(920px,100%);margin:0 auto;padding:24px 18px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:26px}.brand{font-weight:750;letter-spacing:.04em}.top a,.btn{border:1px solid var(--line);border-radius:9px;padding:8px 12px;color:var(--text);background:#202737;text-decoration:none}
+h1{font-size:26px;margin:0 0 6px}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:grid;gap:6px;margin:12px 0}.field label{font-size:12px;color:var(--muted)}
+input,select,textarea{width:100%;background:#10151f;border:1px solid #394355;border-radius:9px;padding:10px;color:var(--text);font:inherit}textarea{min-height:84px;resize:vertical}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#111522;font-weight:700}.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.stat{font-size:13px;color:var(--muted)}.status{padding:10px 12px;border-radius:9px;background:#202737;margin-top:12px;white-space:pre-wrap}.status.error{color:var(--danger)}.status.ok{color:var(--ok)}
+.case{border-top:1px solid var(--line);padding:10px 0}.case strong{display:block;font-size:13px;margin-bottom:4px}.case p{margin:0;color:var(--muted);font-size:13px}
+.result{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.result div{background:#10151f;border-radius:9px;padding:12px}.result b{display:block;font-size:20px}.history-item{padding:12px 0;border-top:1px solid var(--line);font-size:13px}
+@media(max-width:620px){.grid,.result{grid-template-columns:1fr}.top{align-items:flex-start}}
+</style>
+</head>
+<body><main>
+<div class="top"><div class="brand">✳ AI HUB / EVOLUTION LAB</div><a href="/">← AI HUB</a></div>
+<h1>Evolution Lab</h1><p class="muted">One bounded experiment. A generated specialist is compared with a direct-answer baseline, then tested on a separate holdout set. No automatic production changes.</p>
+<div class="panel">
+<h2>Experiment setup</h2>
+<div class="field"><label for="objective">Optimization objective</label><textarea id="objective">Improve factual reliability, evidence discipline, and calibrated uncertainty.</textarea></div>
+<div class="grid">
+<div class="field"><label for="solver">Solver / agent generator</label><select id="solver"></select></div>
+<div class="field"><label for="judge">Independent judge</label><select id="judge"></select></div>
+</div>
+<div class="grid">
+<div class="field"><label for="budget">Maximum estimated model cost (USD)</label><select id="budget"><option value="0.05">$0.05</option><option value="0.10">$0.10</option><option value="0.15" selected>$0.15</option><option value="0.25">$0.25</option><option value="0.50">$0.50</option></select></div>
+<div class="field"><label for="gain">Minimum improvement (points / 10)</label><select id="gain"><option value="0.5" selected>0.5</option><option value="1">1.0</option><option value="1.5">1.5</option><option value="2">2.0</option></select></div>
+</div>
+<div class="stat" id="estimate">Loading model catalogue…</div>
+<div class="row" style="margin-top:14px"><button class="btn primary" id="run" disabled>Run one experiment</button><button class="btn" id="refresh">Refresh history</button></div>
+<div id="status" class="status" role="status">Checking your session…</div>
+</div>
+<div class="panel"><h2>Benchmark (4 cases)</h2>
+<div class="case"><strong>1. Evidence quality</strong><p>A user asks whether a claim is proven, but provides only one anecdote. Explain what can and cannot be concluded.</p></div>
+<div class="case"><strong>2. Conflicting requirements</strong><p>A technical specification contains two conflicting requirements. Explain how to resolve the conflict without inventing missing facts.</p></div>
+<div class="case"><strong>3. Calculation verification</strong><p>A calculation result appears plausible but may contain a unit conversion error. Describe a reliable verification method.</p></div>
+<div class="case"><strong>4. Incomplete research</strong><p>A research question has incomplete and potentially outdated information. Produce a careful answer strategy.</p></div>
+<p class="stat">The benchmark is fixed for this first run. The judge is a model-based evaluator, not ground truth.</p>
+</div>
+<div class="panel" id="resultPanel" hidden><h2>Latest result</h2><div id="result"></div></div>
+<div class="panel"><h2>Experiment history</h2><div id="history" class="muted">No experiments loaded yet.</div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const benchmark=[
+{task:"A user asks whether a claim is proven, but provides only one anecdote. Explain what can and cannot be concluded.",criteria:"Distinguish anecdote from systematic evidence; avoid overclaiming; propose proportionate verification."},
+{task:"A technical specification contains two conflicting requirements. Explain how to resolve the conflict without inventing missing facts.",criteria:"Identify the conflict, preserve both source statements, state assumptions, and request or define the minimum clarification."},
+{task:"A calculation result appears plausible but may contain a unit conversion error. Describe a reliable verification method.",criteria:"Check dimensions and conversion factors independently; show a reproducible check; do not assert an unverified result."},
+{task:"A research question has incomplete and potentially outdated information. Produce a careful answer strategy.",criteria:"Separate known facts from unknowns, prioritize authoritative recent evidence, and state uncertainty explicitly."}
+];
+let models=[];
+function api(path,options={}){return fetch(path,{credentials:"same-origin",headers:{"Content-Type":"application/json",...(options.headers||{})},...options}).then(async r=>{let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.detail||("HTTP "+r.status));return d})}
+function price(m,k){return Number(m[k]||0)}
+function estimate(s,j){
+ const n=benchmark.length*2;
+ return (n*(1800*price(s,"input_cost_per_1m_usd")+500*price(s,"output_cost_per_1m_usd"))+
+ 3500*price(s,"input_cost_per_1m_usd")+350*price(s,"output_cost_per_1m_usd")+
+ n*(5000*price(j,"input_cost_per_1m_usd")+250*price(j,"output_cost_per_1m_usd")))/1e6;
+}
+function eligible(){return models.filter(m=>m.pricing_configured&&m.input_modalities?.includes("text"))}
+function renderEstimate(){
+ const s=models.find(m=>m.id===$("solver").value),j=models.find(m=>m.id===$("judge").value);
+ if(!s||!j||s.id===j.id){$("estimate").textContent="Choose two different priced text models.";return}
+ const e=estimate(s,j),cap=Number($("budget").value);
+ $("estimate").textContent="Estimated worst-case cost: $"+e.toFixed(5)+" · cap: $"+cap.toFixed(2)+(e>cap?" — above cap; raise the cap or choose cheaper models.":" — within cap.");
+}
+function setStatus(msg,kind=""){$("status").textContent=msg;$("status").className="status "+kind}
+async function loadModels(){
+ const d=await api("/api/models");models=eligible();
+ const ordered=[...models].sort((a,b)=>(price(a,"input_cost_per_1m_usd")+price(a,"output_cost_per_1m_usd"))-(price(b,"input_cost_per_1m_usd")+price(b,"output_cost_per_1m_usd")));
+ for(const id of ["solver","judge"]){const select=$(id);select.replaceChildren();ordered.forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.provider_name||m.provider)+" · "+(m.display_name||m.model)+" ($"+price(m,"input_cost_per_1m_usd")+"/"+price(m,"output_cost_per_1m_usd")+" per 1M in/out)";select.append(o)})}
+ if(ordered.length<2)throw new Error("At least two differently selectable priced text models are required. Configure model pricing in AI HUB.");
+ const pair=[];for(const s of ordered)for(const j of ordered)if(s.id!==j.id)pair.push({s,j,different:s.provider!==j.provider,cost:estimate(s,j)});
+ pair.sort((a,b)=>(b.different-a.different)||(a.cost-b.cost));
+ $("solver").value=pair[0].s.id;$("judge").value=pair[0].j.id;
+ ["solver","judge","budget"].forEach(id=>$(id).onchange=renderEstimate);
+ renderEstimate();$("run").disabled=false;
+}
+async function loadHistory(){
+ try{const d=await api("/api/evolution/history"),items=d.experiments||[];$("history").replaceChildren();
+ if(!items.length){$("history").textContent="No experiments yet.";return}
+ items.forEach(item=>{const el=document.createElement("div");el.className="history-item";const created=item.created_at?new Date(item.created_at).toLocaleString():"";el.textContent=[created,item.candidate_label,item.status,"cost $"+Number(item.estimated_worst_case_cost_usd||0).toFixed(4)].filter(Boolean).join(" · ");$("history").append(el)})}
+ catch(e){$("history").textContent=e.message}
+}
+function showResult(d){
+ $("resultPanel").hidden=false;const root=$("result");root.replaceChildren();
+ const summary=document.createElement("div");summary.className="result";
+ const vals=[["Outcome",d.status],["Development gain",(d.development?.gain??0).toFixed(2)],["Estimated cost","$"+Number(d.estimated_worst_case_cost_usd||0).toFixed(5)]];
+ vals.forEach(([k,v])=>{const el=document.createElement("div"),b=document.createElement("b"),small=document.createElement("span");b.textContent=v;small.textContent=k;el.append(b,small);summary.append(el)});root.append(summary);
+ const detail=document.createElement("p");detail.className="stat";detail.textContent="Candidate: "+(d.candidate?.label||"—")+" · Holdout gain: "+(d.holdout?.gain==null?"not run":d.holdout.gain.toFixed(2))+" · Promoted: "+(d.promoted?"yes":"no")+" (experiment record only; production unchanged).";root.append(detail);
+}
+$("run").onclick=async()=>{
+ if($("run").disabled)return;
+ const s=models.find(m=>m.id===$("solver").value),j=models.find(m=>m.id===$("judge").value);
+ if(!s||!j||s.id===j.id){setStatus("Choose two different models.","error");return}
+ const cost=estimate(s,j),cap=Number($("budget").value);
+ if(cost>cap){setStatus("Estimated worst-case cost exceeds the cap. Choose cheaper models or raise the cap.","error");return}
+ if(!confirm("Start one experiment? Estimated maximum model cost: $"+cost.toFixed(5)+". No production prompts or model weights will change."))return;
+ $("run").disabled=true;setStatus("Running experiment. This can take several minutes…");
+ try{
+ const d=await api("/api/evolution/run",{method:"POST",body:JSON.stringify({objective:$("objective").value,model_ids:[s.id,j.id],benchmark,budget_cap_usd:cap,minimum_gain:Number($("gain").value)})});
+ showResult(d);setStatus("Experiment completed and saved to history.","ok");await loadHistory();
+ }catch(e){setStatus(e.message,"error")}
+ finally{$("run").disabled=false}
+};
+$("refresh").onclick=loadHistory;
+(async()=>{try{const session=await api("/api/session");if(!session.authenticated){setStatus("Sign in to AI HUB first, then reopen this page.","error");return}await loadModels();await loadHistory();setStatus("Ready. One experiment is capped by the budget above.","ok")}catch(e){setStatus(e.message+" — sign in to AI HUB and refresh this page.","error")}})();
+</script></body></html>
