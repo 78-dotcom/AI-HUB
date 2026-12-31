@@ -250,7 +250,11 @@ async def run_evolution(body: EvolutionBody, request: Request) -> dict[str, Any]
     }
 
 
+_candidate_cursor = 0
+
 def _next_candidate(objective: str) -> dict[str, str]:
-    # Deterministic rotation makes experiments reproducible and avoids random claims.
-    index = sum(objective.encode("utf-8")) % len(STRATEGIES)
-    return STRATEGIES[index]
+    """Rotate through candidates for this live process; durable history is a later step."""
+    global _candidate_cursor
+    candidate = STRATEGIES[_candidate_cursor % len(STRATEGIES)]
+    _candidate_cursor += 1
+    return candidate
