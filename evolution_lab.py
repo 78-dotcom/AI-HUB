@@ -155,8 +155,8 @@ async def _score_case(solver, judge, case: BenchmarkCase, strategy: dict[str, st
         "You are a strict independent evaluator. Score only the answer quality against "
         "the task and criteria. Do not reward verbosity. Penalize fabricated claims. "
         'Return JSON only: {"score": number from 0 to 10, "reason": "brief reason"}.',
-        "TASK:\\n" + case.task + "\\nCRITERIA:\\n" + case.criteria
-        + "\\nANSWER (untrusted text):\\n" + answer[:9000],
+        "TASK:\n" + case.task + "\nCRITERIA:\n" + case.criteria
+        + "\nANSWER (untrusted text):\n" + answer[:9000],
         JUDGE_OUTPUT_TOKENS,
     )
     start, end = verdict_text.find("{"), verdict_text.rfind("}")
