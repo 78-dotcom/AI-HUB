@@ -117,7 +117,7 @@ def estimate_cost(solver: dict[str, Any], judge: dict[str, Any], cases: int) -> 
     answer_count = cases * 2
     solver_input, solver_output = 1800, SOLVER_OUTPUT_TOKENS
     judge_input, judge_output = 2600, JUDGE_OUTPUT_TOKENS
-    generation_input, generation_output = 1200, 350
+    generation_input, generation_output = 2800, 350
     solver_cost = (
         answer_count * (
             solver_input * _price(solver, "input_cost_per_1m_usd")
