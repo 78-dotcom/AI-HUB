@@ -71,7 +71,7 @@ function renderEstimate(){
 }
 function setStatus(msg,kind=""){$("status").textContent=msg;$("status").className="status "+kind}
 async function loadModels(){
- const d=await api("/api/models");models=eligible();
+ const d=await api("/api/models");models=(d.models||[]).filter(m=>m.pricing_configured&&m.input_modalities?.includes("text"));
  const ordered=[...models].sort((a,b)=>(price(a,"input_cost_per_1m_usd")+price(a,"output_cost_per_1m_usd"))-(price(b,"input_cost_per_1m_usd")+price(b,"output_cost_per_1m_usd")));
  for(const id of ["solver","judge"]){const select=$(id);select.replaceChildren();ordered.forEach(m=>{const o=document.createElement("option");o.value=m.id;o.textContent=(m.provider_name||m.provider)+" · "+(m.display_name||m.model)+" ($"+price(m,"input_cost_per_1m_usd")+"/"+price(m,"output_cost_per_1m_usd")+" per 1M in/out)";select.append(o)})}
  if(ordered.length<2)throw new Error("At least two differently selectable priced text models are required. Configure model pricing in AI HUB.");
