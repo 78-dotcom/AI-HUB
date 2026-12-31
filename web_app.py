@@ -26,6 +26,7 @@ from web.tavily_search_api import router as tavily_search_router
 from collective_intelligence import router as collective_router
 from research import router as research_router
 from model_compare import router as compare_router
+from evolution_lab import router as evolution_router
 from intelligence import public_routing_payload, select_model
 
 load_dotenv()
@@ -49,6 +50,7 @@ app.include_router(tavily_search_router)
 app.include_router(collective_router)
 app.include_router(research_router)
 app.include_router(compare_router)
+app.include_router(evolution_router)
 app.mount("/assets", StaticFiles(directory=WEB_DIR), name="assets")
 
 
