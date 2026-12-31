@@ -308,6 +308,11 @@ async def compare_page() -> FileResponse:
     return FileResponse(os.path.join(WEB_DIR, "compare.html"))
 
 
+@app.get("/evolution")
+async def evolution_page() -> FileResponse:
+    return FileResponse(os.path.join(WEB_DIR, "evolution.html"))
+
+
 
 @app.get("/api/health")
 async def health() -> dict[str, str]:
