@@ -1,0 +1,33 @@
+# AI HUB Evolution Lab (v1)
+
+## What it does
+An authenticated, budget-gated experiment endpoint compares a direct-answer baseline
+against one candidate reasoning workflow. It evaluates on a development split and,
+only when the candidate clears the configured gain threshold, checks it on a separate
+holdout split.
+
+## Endpoint
+`POST /api/evolution/run`
+
+Required JSON:
+- `objective`: short optimization objective.
+- `model_ids`: exactly two distinct configured text models; solver first, judge second.
+- `benchmark`: 4–8 cases, each with `task` and `criteria`.
+- `budget_cap_usd`: hard preflight ceiling (default $0.15, maximum $0.50).
+- `minimum_gain`: required score-point gain on both development and holdout sets.
+
+The route uses the existing AI HUB session authentication and configured provider pricing.
+The judge model scores each response from 0–10. No provider calls occur if pricing is
+missing or the worst-case estimate exceeds the user's cap.
+
+## Safety and scope
+- Does not execute generated code.
+- Does not modify model weights or system-level restrictions.
+- Does not auto-deploy candidates.
+- Does not claim model-judge scores are ground truth.
+- Promotion is reported for the current experiment only. Persistent experiment history,
+  scheduled background execution, and automatic strategy rollout are intentionally
+  deferred until durable storage and monitoring are added.
+
+## Run tests
+`python -m unittest tests.test_evolution_lab`
