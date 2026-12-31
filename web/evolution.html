@@ -62,7 +62,7 @@ function estimate(s,j){
  3500*price(s,"input_cost_per_1m_usd")+350*price(s,"output_cost_per_1m_usd")+
  n*(5000*price(j,"input_cost_per_1m_usd")+250*price(j,"output_cost_per_1m_usd")))/1e6;
 }
-function eligible(){return models.filter(m=>m.pricing_configured&&m.input_modalities?.includes("text"))}
+function eligible(){return models.filter(m=>m.pricing_configured&&(m.input_modalities||["text"]).includes("text"))}
 function renderEstimate(){
  const s=models.find(m=>m.id===$("solver").value),j=models.find(m=>m.id===$("judge").value);
  if(!s||!j||s.id===j.id){$("estimate").textContent="Choose two different priced text models.";return}
