@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131b"><meta name="description" content="Бесплатная локальная видеостудия: сценарий, сцены и сборка ролика прямо в браузере.">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="stylesheet" href="./style.css">
+<title>Video Studio — AI HUB</title>
+</head>
+<body>
+<header><div class="brand">AI HUB <span>VIDEO STUDIO</span></div><div class="local">● Локальная обработка</div></header>
+<main>
+<section class="hero"><p class="eyebrow">FREE-FIRST CREATOR</p><h1>Создай своё видео</h1><p>Подготовь сцены, добавь изображения и собери ролик прямо на телефоне. Без оплаты и без загрузки файлов на сервер.</p></section>
+<section class="panel">
+<label for="idea">Идея или описание ролика</label><textarea id="idea" rows="3" maxlength="3000" placeholder="Например: Аль Пачино заходит в шаурмичную и пытается сделать заказ как мафиози..."></textarea>
+<div class="row"><label for="duration">Длительность сцены</label><select id="duration"><option value="3">3 секунды</option><option value="5" selected>5 секунд</option><option value="8">8 секунд</option></select></div>
+<div class="actions"><button id="makeScenes" class="primary">Разбить идею на сцены</button><button id="addScene" class="secondary">＋ Добавить сцену</button></div>
+</section>
+<section class="section-head"><div><p class="eyebrow">STORYBOARD</p><h2>Сцены ролика</h2></div><span id="sceneCount">0 сцен</span></section>
+<div id="scenes" class="scenes"><div class="empty">Пока нет сцен. Введи идею и нажми «Разбить идею на сцены».</div></div>
+<section class="panel export">
+<h2>Сборка видео</h2><p>Собирает сцены с изображениями в видеофайл прямо в браузере. Это локальный монтаж, не генерация новых AI-кадров.</p>
+<div class="row"><label for="format">Формат экспорта</label><select id="format"><option value="video/webm">WebM — поддерживается браузером</option></select></div>
+<button id="export" class="primary" disabled>Собрать и сохранить видео</button><p id="status" role="status" aria-live="polite"></p><video id="preview" controls playsinline hidden></video>
+</section>
+<footer>Бесплатный режим: файлы остаются на устройстве. Для генерации новых AI-видеокадров потребуется подключить действительно бесплатный и доступный движок; платные API здесь не вызываются.</footer>
+</main><script src="./app.js"></script>
+</body></html>
